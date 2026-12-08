@@ -4,6 +4,8 @@ import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
 import { findProduct } from "../core/products";
+import { rectInfo, type Sketch } from "../core/sketch";
+import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
@@ -117,6 +119,43 @@ export const actions = {
         n.transform.rotation = { ...n.transform.rotation, z: (((n.transform.rotation.z + deg) % 360) + 540) % 360 - 180 };
       }
     });
+  },
+  /** Skizze übernehmen (ein Undo-Schritt) */
+  addSketch(sk: Omit<Sketch, "id" | "name">) {
+    st().commit("Skizze", (d) => {
+      const list = (d.sketches ??= []);
+      const label = sk.kind === "free" ? "Freihand" : sk.kind === "rect" ? "Rechteck" : "Linie";
+      const n = list.filter((x) => x.kind === sk.kind).length + 1;
+      list.push({ ...sk, id: newId("s"), name: `${label} ${n}` });
+    });
+  },
+  deleteSketch(id: string) {
+    st().commit("Skizze löschen", (d) => {
+      d.sketches = (d.sketches ?? []).filter((x) => x.id !== id);
+    });
+  },
+  toggleSketch(id: string) {
+    st().commit("Skizze ein/aus", (d) => {
+      const s = d.sketches?.find((x) => x.id === id);
+      if (s) s.visible = !s.visible;
+    });
+  },
+  /** Achsparalleles Rechteck als Holzplatte übernehmen (liegt auf/an der Zeichenebene). */
+  sketchToPanel(id: string, thickness = 15) {
+    const sk = st().project.sketches?.find((x) => x.id === id);
+    const r = sk ? rectInfo(sk) : null;
+    if (!sk || !r) return;
+    let nid = "";
+    st().commit("Platte aus Skizze", (d) => {
+      const pl = sk.plane;
+      if (pl.kind === "floor" || pl.kind === "height") {
+        nid = addPanel(d, { name: `Platte aus ${sk.name}`, size: { x: r.w, y: r.h, z: thickness }, position: { x: r.min.u, y: r.min.v, z: pl.offset }, thicknessAxis: "z" }).id;
+      } else {
+        const x = pl.kind === "wallLeft" ? pl.offset : pl.offset - thickness;
+        nid = addPanel(d, { name: `Platte aus ${sk.name}`, size: { x: thickness, y: r.w, z: r.h }, position: { x, y: r.min.u, z: r.min.v }, thicknessAxis: "x" }).id;
+      }
+    });
+    if (nid) st().select([nid]);
   },
   deleteSelection() {
     const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked);

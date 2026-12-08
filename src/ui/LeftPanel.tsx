@@ -8,6 +8,7 @@ import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
 import { actions } from "./actions";
+import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
@@ -167,6 +168,49 @@ function Tree() {
       {(byParent.get(null) ?? []).map((n) => (
         <TreeNode key={n.id} node={n} depth={0} byParent={byParent} />
       ))}
+      <SketchList />
+    </div>
+  );
+}
+
+const PLANE_LABEL: Record<string, string> = { floor: "Boden", height: "Höhe", wallLeft: "Wand links", wallRight: "Wand rechts" };
+
+function SketchList() {
+  const sketches = useStore((s) => s.project.sketches ?? []);
+  const setUi = useStore((s) => s.setUi);
+  return (
+    <div className="sketch-list" data-testid="sketch-list">
+      <h4>
+        Skizzen{" "}
+        <button className="mini" title="Zeichnen (B)" onClick={() => setUi({ sketchTool: "line" })}>
+          ✎ Zeichnen
+        </button>
+      </h4>
+      {sketches.length === 0 && <p className="hint">Noch keine Skizzen. Mit „✎ Zeichnen“ (Taste B) auf Boden oder Wand skizzieren – Längen lassen sich direkt eintippen.</p>}
+      {sketches.map((s) => {
+        const len = polylineLength(s.points, s.closed);
+        const r = rectInfo(s);
+        return (
+          <div key={s.id} className={`sketch-row ${s.visible ? "" : "off"}`} data-testid={`sketch-row-${s.id}`}>
+            <span className="sk-dot" style={{ background: s.color }} />
+            <span className="sk-name" title={PLANE_LABEL[s.plane.kind] + (s.plane.kind === "height" ? ` ${s.plane.offset} mm` : "")}>
+              {s.name}
+            </span>
+            <span className="sk-len">{r ? `${fmtNum(r.w)} × ${fmtNum(r.h)}` : `${fmtNum(Math.round(len))} mm`}</span>
+            {r && (
+              <button className="mini" title="Als 15-mm-Platte übernehmen" onClick={() => actions.sketchToPanel(s.id)} data-testid={`sketch-panel-${s.id}`}>
+                Als Platte
+              </button>
+            )}
+            <button className="mini" title={s.visible ? "Ausblenden" : "Einblenden"} onClick={() => actions.toggleSketch(s.id)}>
+              {s.visible ? "👁" : "–"}
+            </button>
+            <button className="mini" title="Löschen" onClick={() => actions.deleteSketch(s.id)}>
+              ✕
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

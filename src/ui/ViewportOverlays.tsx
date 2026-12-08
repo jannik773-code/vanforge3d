@@ -1,0 +1,102 @@
+import { useStore } from "../state/store";
+import { useSketchDraft } from "../viewport/SketchLayer";
+import type { SketchPlaneKind, SketchTool } from "../core/sketch";
+
+const TOOLS: { t: SketchTool; label: string; title: string }[] = [
+  { t: "line", label: "📏 Lineal", title: "Gerade Linien / Linienzug. Klick setzt Punkte, 15°-Winkelfang (Umschalt = frei), Länge eintippen + Enter" },
+  { t: "free", label: "✍ Freihand", title: "Mit gedrückter Maustaste frei zeichnen" },
+  { t: "rect", label: "▭ Rechteck", title: "Zwei Ecken klicken oder Maße eintippen, z. B. 600x400 + Enter" },
+];
+const PLANES: { k: SketchPlaneKind; label: string }[] = [
+  { k: "floor", label: "Boden" },
+  { k: "height", label: "Höhe …" },
+  { k: "wallLeft", label: "Wand links" },
+  { k: "wallRight", label: "Wand rechts" },
+];
+const COLORS = ["#e0532f", "#2f6fe0", "#16a34a", "#111827", "#d97706"];
+
+/** Werkzeugpalette und Eingabeanzeige für den Zeichenmodus. */
+export function SketchPalette() {
+  const tool = useStore((s) => s.ui.sketchTool);
+  const plane = useStore((s) => s.ui.sketchPlane);
+  const color = useStore((s) => s.ui.sketchColor);
+  const setUi = useStore((s) => s.setUi);
+  const typed = useSketchDraft((s) => s.typed);
+  const nPoints = useSketchDraft((s) => s.points.length);
+  if (!tool) return null;
+  const hint =
+    tool === "line"
+      ? nPoints === 0
+        ? "Startpunkt klicken"
+        : "Nächster Punkt: klicken oder Länge tippen (z. B. 1200 oder 1200<45) + Enter · Doppelklick/Esc beendet · Klick auf Startpunkt schließt"
+      : tool === "rect"
+        ? nPoints === 0
+          ? "Erste Ecke klicken"
+          : "Gegenecke klicken oder Maße tippen (z. B. 600x400) + Enter"
+        : "Mit gedrückter linker Maustaste zeichnen";
+  return (
+    <div className="sketch-palette" data-testid="sketch-palette" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="sp-row">
+        {TOOLS.map((x) => (
+          <button key={x.t} className={`tb ${tool === x.t ? "active" : ""}`} title={x.title} onClick={() => setUi({ sketchTool: x.t })} data-testid={`sketch-tool-${x.t}`}>
+            {x.label}
+          </button>
+        ))}
+        <span className="sp-sep" />
+        <select className="tb-select" value={plane.kind} title="Zeichenebene" data-testid="sketch-plane" onChange={(e) => setUi({ sketchPlane: { kind: e.target.value as SketchPlaneKind, offset: plane.kind === "height" ? plane.offset : 800 } })}>
+          {PLANES.map((p) => (
+            <option key={p.k} value={p.k}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        {plane.kind === "height" && (
+          <label className="sp-height">
+            Z
+            <input type="number" step={10} value={plane.offset} onChange={(e) => setUi({ sketchPlane: { kind: "height", offset: Number(e.target.value) || 0 } })} />
+            mm
+          </label>
+        )}
+        <span className="sp-sep" />
+        {COLORS.map((c) => (
+          <button key={c} className={`sp-color ${color === c ? "active" : ""}`} style={{ background: c }} title="Strichfarbe" onClick={() => setUi({ sketchColor: c })} />
+        ))}
+        <span className="sp-sep" />
+        <button className="tb primary" onClick={() => setUi({ sketchTool: null })} data-testid="sketch-done">
+          Fertig
+        </button>
+      </div>
+      <div className="sp-hint">
+        {typed ? (
+          <span className="sp-typed" data-testid="sketch-typed">
+            Eingabe: <b>{typed}</b> mm ⏎
+          </span>
+        ) : (
+          hint
+        )}
+        <span className="sp-mouse"> · Kamera: rechte Maustaste drehen, mittlere verschieben, W/A/S/D</span>
+      </div>
+    </div>
+  );
+}
+
+/** Fahrzeug-Steuerung im Ansichtsfenster: Schiebetür und Blech-Transparenz. */
+export function VehicleControls() {
+  const exteriorHidden = useStore((s) => s.ui.hidden.exterior);
+  const transparency = useStore((s) => s.ui.bodyTransparency);
+  const open = useStore((s) => s.ui.slideDoorOpen);
+  const setUi = useStore((s) => s.setUi);
+  if (exteriorHidden) return null;
+  return (
+    <div className="vehicle-controls" data-testid="vehicle-controls">
+      <button className={`tb ${open ? "active" : ""}`} onClick={() => setUi({ slideDoorOpen: !open })} data-testid="slide-door-toggle" title="Schiebetür rechts öffnen/schließen (Darstellung)">
+        {open ? "Schiebetür schließen" : "Schiebetür öffnen"}
+      </button>
+      <label className="vc-slider" title="Wie durchsichtig das Außenblech ist. 0 % = geschlossenes Auto">
+        Blech-Transparenz
+        <input type="range" min={0} max={100} step={5} value={transparency} onChange={(e) => setUi({ bodyTransparency: Number(e.target.value) })} data-testid="body-transparency" />
+        <span className="vc-val">{transparency} %</span>
+      </label>
+    </div>
+  );
+}

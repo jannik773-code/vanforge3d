@@ -71,6 +71,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSol
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         const st = useStore.getState();
+        if (st.ui.sketchTool) return;
         if (st.ui.measureMode) {
           e.stopPropagation();
           const p = worldToCad(e.point.clone());
@@ -98,7 +99,10 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
   const hidden = useStore((s) => s.ui.hidden);
   const xray = useStore((s) => s.ui.xray);
   const view = useStore((s) => s.ui.view);
-  const showDims = useStore((s) => s.ui.showDimensions);
+  const transparency = useStore((s) => s.ui.bodyTransparency);
+  // Blech (nahezu) deckend: geschlossenes Auto – Planungshilfen im Innenraum und Maßbeschriftungen ausblenden
+  const closedCar = !hidden.exterior && !xray && view !== "eye" && transparency <= 10;
+  const showDims = useStore((s) => s.ui.showDimensions) && !closedCar;
   const layers = useStore((s) => s.project.layers);
   const materials = useStore((s) => s.project.materials);
   const layerMat = (s: VehicleSolid): Material | undefined => {
@@ -108,6 +112,8 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
   const layerColor = (s: VehicleSolid): string | undefined => layerMat(s)?.color;
   const visible = geometry.solids.filter((s) => {
     if (hidden[zoneToggle(s)]) return false;
+    // geschlossenes Auto: nur Boden und Ausbauschichten (durch die offene Schiebetür sichtbar)
+    if (closedCar && s.zone !== "floor" && s.kind !== "layer") return false;
     if (s.kind === "layer" && s.layerId) return layers.find((l) => l.id === s.layerId)?.visible !== false;
     return true;
   });

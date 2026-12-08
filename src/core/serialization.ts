@@ -58,6 +58,17 @@ const part = z.object({
 });
 const group = z.object({ ...base, type: z.literal("group"), generator: cabinet.optional(), joint: joint.optional(), role: z.string().optional() });
 
+const sketch = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(["line", "free", "rect"]),
+  plane: z.object({ kind: z.enum(["floor", "height", "wallLeft", "wallRight"]), offset: z.number().finite() }),
+  points: z.array(vec3),
+  closed: z.boolean(),
+  color: z.string(),
+  visible: z.boolean(),
+});
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta: z.object({ name: z.string(), createdAt: z.string(), modifiedAt: z.string(), appVersion: z.string(), notes: z.string() }),
@@ -93,6 +104,7 @@ export const projectSchema = z.object({
     manufacturingTolerance: z.number().min(0),
   }),
   nodes: z.array(z.discriminatedUnion("type", [part, group])),
+  sketches: z.array(sketch).optional(),
   counters: z.object({ part: z.number().int().min(0) }),
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from "@react-three/drei";
-import { Box3, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
+import { Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } from "../core/units";
 import { useStore } from "../state/store";
@@ -11,6 +11,8 @@ import { NodesView } from "./NodesView";
 import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
 import { findNode } from "../core/project";
 import { formatMm } from "../core/units";
+import { SketchLayer } from "./SketchLayer";
+import { SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 
 /** Prozedurale Studio-Umgebung (offline) für realistische Spiegelungen auf Metall und Holz. */
 function StudioEnvironment() {
@@ -86,6 +88,73 @@ function CameraRig({ L, H }: { L: number; H: number }) {
   return null;
 }
 
+/** Tastatur-Kamerasteuerung: W/S vor/zurück, A/D seitlich, Q/E runter/hoch, Shift = schneller. */
+const flyKeys = new Set<string>();
+function isTypingTarget(t: EventTarget | null) {
+  const el = t as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
+}
+export function FlyControls() {
+  const { camera, controls } = useThree();
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
+      if (document.querySelector(".modal-back")) return;
+      const k = e.key.toLowerCase();
+      if (["w", "a", "s", "d", "q", "e"].includes(k)) {
+        flyKeys.add(k);
+        e.preventDefault();
+      }
+      if (e.key === "Shift") flyKeys.add("shift");
+    };
+    const up = (e: KeyboardEvent) => {
+      flyKeys.delete(e.key.toLowerCase());
+      if (e.key === "Shift") flyKeys.delete("shift");
+    };
+    const clear = () => flyKeys.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, []);
+  useFrame((_, dt) => {
+    if (flyKeys.size === 0 || (flyKeys.size === 1 && flyKeys.has("shift"))) return;
+    const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
+    const fwd = new Vector3();
+    camera.getWorldDirection(fwd);
+    const ortho = (camera as { isOrthographicCamera?: boolean }).isOrthographicCamera;
+    const up = new Vector3(0, 1, 0);
+    // Vorwärts in der Bodenebene (Perspektive); in Draufsicht/Ortho: "W" = Bildschirm-oben
+    let forward = fwd.clone().setY(0);
+    if (ortho || forward.lengthSq() < 1e-6) forward = camera.up.clone().applyQuaternion(camera.quaternion);
+    if (ortho && Math.abs(forward.y) > 0.9 && Math.abs(fwd.y) < 0.1) forward = up.clone();
+    forward.normalize();
+    const right = new Vector3().crossVectors(fwd, camera.up).normalize();
+    if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+    const speed = (flyKeys.has("shift") ? 4 : 1.4) * Math.min(dt, 0.05); // m/s
+    const move = new Vector3();
+    if (flyKeys.has("w")) move.add(forward);
+    if (flyKeys.has("s")) move.sub(forward);
+    if (flyKeys.has("d")) move.add(right);
+    if (flyKeys.has("a")) move.sub(right);
+    if (flyKeys.has("e")) move.add(up);
+    if (flyKeys.has("q")) move.sub(up);
+    if (move.lengthSq() === 0) return;
+    move.normalize().multiplyScalar(ortho ? speed * (180 / Math.max(1, (camera as unknown as { zoom: number }).zoom)) : speed);
+    camera.position.add(move);
+    if (ctrl) {
+      ctrl.target.add(move);
+      ctrl.update();
+    }
+  });
+  return null;
+}
+
 function Animator() {
   const step = useStore((s) => s.stepAnimations);
   useFrame(() => step(performance.now()));
@@ -118,11 +187,12 @@ function SelectionGizmo() {
   const project = useStore((s) => s.project);
   const mode = useStore((s) => s.ui.transformMode);
   const measure = useStore((s) => s.ui.measureMode);
+  const sketching = useStore((s) => s.ui.sketchTool !== null);
   useRegistryVersion((s) => s.v);
   const primary = selection.length === 1 ? selection[0]! : null;
   const node = primary ? findNode(project, primary) : undefined;
   // Gelenk-Unterbaugruppen werden über ihr Gelenk bewegt, nicht frei verschoben
-  if (!node || node.locked || measure) return null;
+  if (!node || node.locked || measure || sketching) return null;
   if (node.type === "group" && node.joint) return null;
   const parentHasJoint = node.parentId ? project.nodes.some((n) => n.id === node.parentId && n.type === "group" && !!n.joint) : false;
   if (node.parentId && node.parentId.length > 0 && parentHasJoint) return null;
@@ -223,6 +293,7 @@ export function Viewport() {
   const { geometry, measurements, geometryError } = useVehicle();
   const view = useStore((s) => s.ui.view);
   const theme = useStore((s) => s.ui.theme);
+  const sketching = useStore((s) => s.ui.sketchTool !== null);
   const rootRef = useRef<Group>(null);
   useEffect(() => {
     sceneRootRef.current = rootRef.current;
@@ -247,8 +318,9 @@ export function Viewport() {
       >
         <color attach="background" args={[bg]} />
         {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={200} />}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.12} />
+        <OrbitControls makeDefault enableDamping dampingFactor={0.12} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
         <CameraRig L={L} H={H} />
+        <FlyControls />
         <Animator />
         <SectionPlane />
         <DropBridge floorZ={floorZ} />
@@ -265,12 +337,15 @@ export function Viewport() {
           {geometry && <VehicleView geometry={geometry} measurements={measurements} />}
           <NodesView />
           <MeasureOverlay />
+          <SketchLayer />
         </group>
         <SelectionGizmo />
         <GizmoHelper alignment="bottom-right" margin={[70, 70]}>
           <GizmoViewport axisColors={["#d9534f", "#3aa76d", "#2f6fe0"]} labels={["X", "Z", "−Y"]} labelColor="#fff" />
         </GizmoHelper>
       </Canvas>
+      <SketchPalette />
+      <VehicleControls />
       <div className="axis-legend">
         X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte
       </div>

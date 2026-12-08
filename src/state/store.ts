@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createProject } from "../core/project";
 import type { Project, SceneNode } from "../core/model";
+import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
 
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
@@ -29,6 +30,14 @@ export interface UiState {
   leftTab: "library" | "tree" | "vehicle" | "layers";
   dialog: null | "cabinet" | "bom" | "about" | "newPart";
   cabinetPreset: string | null;
+  /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
+  sketchTool: SketchTool | null;
+  sketchPlane: SketchPlane;
+  sketchColor: string;
+  /** Durchsichtigkeit des Außenblechs in % (0 = geschlossenes Auto, nicht durchsichtig) */
+  bodyTransparency: number;
+  /** Schiebetür rechts: Zielzustand (offen/zu) – die Animation läuft in der Ansicht */
+  slideDoorOpen: boolean;
 }
 
 export interface Toast {
@@ -91,6 +100,11 @@ export const useStore = create<State>((set, get) => ({
     leftTab: "library",
     dialog: null,
     cabinetPreset: null,
+    sketchTool: null,
+    sketchPlane: { kind: "floor", offset: 0 },
+    sketchColor: "#e0532f",
+    bodyTransparency: 80,
+    slideDoorOpen: false,
   },
   commit: (_label, fn) => {
     const cur = get().project;

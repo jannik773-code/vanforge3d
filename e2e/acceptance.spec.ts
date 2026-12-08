@@ -238,3 +238,78 @@ test("N3: Fertige Kühlbox (Dometic CFX3 35) mit Herstellermaßen und Quelle ein
   await expect(page.getByTestId("product-info")).toContainText("16,9 kg");
   await expect(page.getByTestId("product-info")).toContainText("BESTÄTIGT");
 });
+
+async function canvasCenter(page: Page) {
+  const box = (await page.getByTestId("viewport").locator("canvas").boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test("S1: Zeichnen – Linie mit eingetippter Länge, Rechteck mit Maßen, als Platte übernehmen", async ({ page }) => {
+  await page.getByTestId("tb-view").selectOption("top");
+  await page.getByTestId("tb-sketch").click();
+  await expect(page.getByTestId("sketch-palette")).toBeVisible();
+  const c = await canvasCenter(page);
+  // Linie: Startpunkt klicken, Richtung mit der Maus vorgeben, Länge tippen
+  await page.mouse.click(c.x, c.y);
+  await page.mouse.move(c.x + 200, c.y + 3);
+  await page.keyboard.type("1200");
+  await expect(page.getByTestId("sketch-typed")).toContainText("1200");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("tab-tree").click();
+  await expect(page.getByTestId("sketch-list")).toContainText("Linie 1");
+  await expect(page.getByTestId("sketch-list")).toContainText("1200 mm");
+  // Rechteck über Maßeingabe
+  await page.getByTestId("sketch-tool-rect").click();
+  await page.mouse.click(c.x - 150, c.y + 80);
+  await page.mouse.move(c.x + 50, c.y + 200);
+  await page.keyboard.type("600x400");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("sketch-list")).toContainText("600 × 400");
+  await page.screenshot({ path: "docs/screenshot-zeichnen.png" });
+  await page.getByRole("button", { name: "Als Platte" }).click();
+  await expect(page.getByTestId("size-x")).toHaveValue("600");
+  await expect(page.getByTestId("size-y")).toHaveValue("400");
+  // Freihand
+  await page.getByTestId("sketch-tool-free").click();
+  await page.mouse.move(c.x - 300, c.y + 260);
+  await page.mouse.down();
+  for (let i = 1; i <= 20; i++) await page.mouse.move(c.x - 300 + i * 12, c.y + 260 + Math.sin(i / 3) * 30);
+  await page.mouse.up();
+  await expect(page.getByTestId("sketch-list")).toContainText("Freihand 1");
+  await page.getByTestId("sketch-done").click();
+  await expect(page.getByTestId("sketch-palette")).toHaveCount(0);
+});
+
+test("S2: Kamera mit WASD steuern", async ({ page }) => {
+  const canvas = page.getByTestId("viewport").locator("canvas");
+  await page.waitForTimeout(500);
+  const before = await canvas.screenshot();
+  await page.mouse.click(5, 300); // Fokus weg von Eingabefeldern
+  await page.keyboard.down("w");
+  await page.waitForTimeout(700);
+  await page.keyboard.up("w");
+  await page.keyboard.down("d");
+  await page.waitForTimeout(400);
+  await page.keyboard.up("d");
+  await page.waitForTimeout(300);
+  const after = await canvas.screenshot();
+  expect(Buffer.compare(before, after)).not.toBe(0);
+});
+
+test("S3: Schiebetür öffnen/schließen und Blech-Transparenz 0 % (geschlossenes Auto)", async ({ page }) => {
+  await page.getByTestId("tb-view").selectOption("right");
+  await page.getByTestId("body-transparency").fill("0");
+  await expect(page.getByTestId("vehicle-controls")).toContainText("0 %");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "docs/screenshot-geschlossen.png" });
+  await page.getByTestId("slide-door-toggle").click();
+  await expect(page.getByTestId("slide-door-toggle")).toHaveText("Schiebetür schließen");
+  await page.waitForTimeout(1600);
+  await page.screenshot({ path: "docs/screenshot-schiebetuer-offen.png" });
+  await page.getByTestId("tb-view").selectOption("persp");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "docs/screenshot-schiebetuer-offen-persp.png" });
+  await page.getByTestId("slide-door-toggle").click();
+  await expect(page.getByTestId("slide-door-toggle")).toHaveText("Schiebetür öffnen");
+});

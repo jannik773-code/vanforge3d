@@ -36,6 +36,7 @@ export function createProject(name = "Neues Projekt"): Project {
       manufacturingTolerance: 0.5,
     },
     nodes: [],
+    sketches: [],
     counters: { part: 0 },
   };
 }

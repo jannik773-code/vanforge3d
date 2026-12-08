@@ -160,6 +160,7 @@ function usePartPointer(node: PartNode) {
   return useCallback(
     (e: ThreeEvent<PointerEvent>) => {
       if (e.button !== 0) return;
+      if (useStore.getState().ui.sketchTool) return; // Zeichenmodus: Klicks gehören dem Zeichenwerkzeug
       e.stopPropagation();
       partPointer.lastTimeStamp = e.nativeEvent.timeStamp;
       const st = useStore.getState();

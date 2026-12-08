@@ -39,13 +39,30 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - Radausschnitt der Außenhaut nur im Radhaus (270 mm je Seite), keine durchgehende „Rolle“ mehr.
 - Kaufteile (`src/core/products.ts`): Dometic CFX3 35, CFX3 45, CFF 45, Truma Cooler C44 (Herstellerangaben, BESTÄTIGT), Alpicool TWW35 (nur Händlerangabe, GESCHÄTZT), Berger Energy BEPS 1200 (1.024 Wh / 1.200 W) und EcoFlow DELTA 2 (1.024 Wh / 1.800 W). Mit Quelle, Art.-Nr., Gewicht. In der Stückliste zählt das Herstellergewicht. Feld `productId` am Bauteil (optional, Schema unverändert v1). Test N3.
 
+### Ergänzungen 08.12.2026, Teil 2 (Zeichnen, WASD, Schiebetür)
+- **Zeichnen** (Toolbar „✎ Zeichnen“, Taste B; `src/core/sketch.ts`, `src/viewport/SketchLayer.tsx`, Palette in `src/ui/ViewportOverlays.tsx`):
+  Lineal (Linienzug, 15°-Winkelfang, Raster- und Punktfang, Umschalt = frei), Freihand (auf 4 mm ausgedünnt), Rechteck.
+  Längen direkt eintippen: `1200` + Enter (Richtung = Maus), `1200<45` (Länge und Winkel), Rechteck `600x400`.
+  Doppelklick/Esc beendet, Klick auf Startpunkt schließt. Ebenen: Boden (fertiger Boden), frei wählbare Höhe, Wand links/rechts (Innenwand).
+  Skizzen werden im Projekt gespeichert (`Project.sketches`, optional, Schema v1), Liste im Tab „Projekt“: ein/aus, löschen,
+  Rechteck „Als Platte“ (15 mm). Im Zeichenmodus: linke Maustaste zeichnet, rechte dreht, mittlere verschiebt.
+- **Kamera mit Tastatur**: W/S vor/zurück, A/D seitlich, Q/E runter/hoch, Umschalt schneller. Deshalb Werkzeug-Kürzel geändert: Verschieben = V, Drehen = T.
+- **Schiebetür rechts** (Darstellung): eigenes Türblatt mit Griff und Schutzleiste; „Schiebetür öffnen/schließen“ unten links im Ansichtsfenster.
+  Bewegung: erst ca. 55 mm ausstellen, dann um Öffnungsbreite + 60 mm nach hinten. Türausschnitt per Clipping in der Außenhaut.
+  Lage/Größe aus `door.sideFrontEdgeY`, `door.sideWidth`, `door.sideHeight` (Status siehe Maßliste, Vorderkante GESCHÄTZT); Bewegungsbahn selbst GESCHÄTZT.
+- **Regler „Blech-Transparenz“** (0–100 %, Standard 80 %): 0 % = deckend lackiert wie ein geschlossenes Auto; dann werden auch
+  Freihaltezonen, Hüllen und Maßbeschriftungen ausgeblendet (sichtbar bleiben Boden und Ausbauschichten, z. B. durch die offene Tür).
+- Layoutfehler behoben: Ansichtsfenster schrumpfte im Tab „Projekt“ (Gitterzeilen ohne Hinweisbanner verrutscht).
+- Tests: `tests/sketch.test.ts` (10), E2E S1 (Linie 1200 mm getippt, Rechteck 600x400 → Platte, Freihand), S2 (WASD), S3 (Tür, 0 %).
+
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
 | Bereich | Offen |
 |---|---|
-| Fahrzeug | Echte Konturen (Radkastenradius, Wandkrümmung, Bodensicken) als Mesh statt Quader; Zurrösen/Befestigungspunkte; Import von STL/OBJ/GLB/Punktwolken als Referenz inkl. Skalieren/Registrieren über Messstrecken; Fotos; Schiebetür-Bewegungsbahn; Sitzverstellbereiche |
+| Fahrzeug | Echte Konturen (Radkastenradius, Wandkrümmung, Bodensicken) als Mesh statt Quader; Zurrösen/Befestigungspunkte; Import von STL/OBJ/GLB/Punktwolken als Referenz inkl. Skalieren/Registrieren über Messstrecken; Fotos; Schiebetür-Bewegungsbahn vermessen (Darstellung ist GESCHÄTZT, keine Kollisionsprüfung der Tür); Sitzverstellbereiche |
 | Kollision | Narrow-Phase gegen beliebige Meshes (z. B. three-mesh-bvh); Berechnung in Web Worker; Abstände exakt statt konservativ |
 | Platzierung | Fang an Flächen/Kanten/Ecken, Ausrichten an Möbeln/Fahrzeugflächen, Abstandsmaße zwischen Objekten |
+| Skizzen | Bemaßung zwischen Skizzenpunkten nachträglich ändern, Punkte verschieben, Bögen, Fang an Möbelkanten, DXF-Export der Skizzen |
 | Geometrie | Zylinder, Rohre, Profile, polygonale Platten, 2D-Konturen, Bohrungen, Aussparungen, Schrägschnitte, CSG |
 | Mechanik | Oberfläche zum Anlegen eigener Gelenke (Scharniere/Klappen); Ziehen mit der Maus nur für Linearführungen; Überauszug wird nur gewarnt |
 | Baugruppen | Baugruppen-Bibliothek speichern/in anderen Projekten wiederverwenden; Spiegeln erzeugt keine Links/Rechts-Teile |
@@ -72,9 +89,9 @@ CSV-Export (Excel), JSON- und GLB-Export.
 | Prüfung | Ergebnis |
 |---|---|
 | `npm run typecheck` (TypeScript 7, strict) | fehlerfrei |
-| `npm test` (Vitest) | **44/44 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
+| `npm test` (Vitest) | **54/54 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
 | `cargo test` (Rust) | **4/4 bestanden** – atomisches Speichern, Sicherung, beschädigte Datei überschreibt keine Sicherung, Autosave-Rotation |
-| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **11/11 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G, N1, N2, N3 |
+| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **14/14 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G, N1, N2, N3, S1 (Zeichnen), S2 (WASD), S3 (Schiebetür, 0 %) |
 | Desktop-App (Linux, Release, Xvfb) | startet, rendert, Status „Desktop · offline“ (Screenshot docs/screenshot-desktop-linux.png) |
 | Windows-Installer (GitHub-Actions-Build) | **auf Windows x64 des Nutzers installiert und gestartet (08.12.2026)**: Installation nach A:\Programme\VanForge\VanForge 3D, Startmenü-Verknüpfung, `.vanforge`-Dateizuordnung, WebView2 vorhanden, ca. 400 MB RAM |
 | Windows-Oberflächentest (Computer Use) | Beispielprojekt laden, „Alle öffnen/schließen“, Heckschublade mit der Maus bis 600 mm ziehen (Grenze eingehalten, „Bewegungsweg frei“), Stückliste & Materialbedarf geöffnet – **bestanden**. Dabei gefunden und behoben: (1) Fehlwarnung „Abstand zu Laderaumboden 0,0 mm“ für Möbel auf dem Boden, (2) 3D-Beschriftungen lagen über Dialogen. Speichern/Öffnen (A) und Kalibrierung (D) auf Windows noch nicht per Oberfläche geprüft |

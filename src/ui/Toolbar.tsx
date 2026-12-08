@@ -37,6 +37,13 @@ export function Toolbar() {
         <button className="primary tb" title="Neues Bauteil einfügen (Kühlbox, Powerstation, Platte, Schrank …) – Taste N" onClick={() => setUi({ dialog: "newPart" })} data-testid="tb-new-part">
           ＋ Neues Bauteil
         </button>
+        <Btn
+          label="✎ Zeichnen"
+          title="Skizzieren auf Boden/Wand: Linie mit Lineal, Freihand, Rechteck; Längen direkt eintippen (B)"
+          active={ui.sketchTool !== null}
+          onClick={() => setUi({ sketchTool: ui.sketchTool ? null : "line", measureMode: false, measurePoints: [] })}
+          testId="tb-sketch"
+        />
       </div>
       <div className="tb-group">
         <Btn label="Neu" title="Neues Projekt (Strg+N)" onClick={actions.newProject} />
@@ -49,8 +56,8 @@ export function Toolbar() {
         <Btn label="↷" title="Wiederholen (Strg+Y)" onClick={redo} disabled={!canRedo} testId="tb-redo" />
       </div>
       <div className="tb-group">
-        <Btn label="Verschieben" title="Werkzeug Verschieben (W)" active={ui.transformMode === "translate"} onClick={() => setUi({ transformMode: "translate" })} />
-        <Btn label="Drehen" title="Werkzeug Drehen (E)" active={ui.transformMode === "rotate"} onClick={() => setUi({ transformMode: "rotate" })} />
+        <Btn label="Verschieben" title="Werkzeug Verschieben (V)" active={ui.transformMode === "translate"} onClick={() => setUi({ transformMode: "translate" })} />
+        <Btn label="Drehen" title="Werkzeug Drehen (T)" active={ui.transformMode === "rotate"} onClick={() => setUi({ transformMode: "rotate" })} />
         <Btn label={`Raster ${settings.snapEnabled ? "an" : "aus"}`} title="Fangraster beim Verschieben/Drehen ein/aus" active={settings.snapEnabled} onClick={() => commit("Raster", (d) => void (d.settings.snapEnabled = !d.settings.snapEnabled))} />
         <select className="tb-select" title="Rasterweite" value={settings.gridMm} onChange={(e) => commit("Rasterweite", (d) => void (d.settings.gridMm = Number(e.target.value)))}>
           {[1, 5, 10, 25, 50, 100].map((g) => (

@@ -327,7 +327,7 @@ export function RightPanel() {
             {primary.locked && <p className="hint">Gesperrt – zum Bearbeiten im Projektbaum entsperren.</p>}
             {!primary.locked && !isGenerated(primary.id) && (
               <p className="hint move-hint">
-                <b>Verschieben:</b> Möbel einfach mit der Maus ziehen (mit Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen.
+                <b>Verschieben:</b> Möbel einfach mit der Maus ziehen (mit Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch.
               </p>
             )}
             {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && <TransformEditor node={primary} expert={expert} />}

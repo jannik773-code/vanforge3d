@@ -1,3 +1,4 @@
+import type { Sketch } from "./sketch";
 /** Datenmodell eines VanForge-Projekts. Alle Längen in mm, Winkel in Grad. */
 
 export interface Vec3 {
@@ -176,6 +177,8 @@ export interface Project {
   materials: Material[];
   settings: ProjectSettings;
   nodes: SceneNode[];
+  /** Skizzen (Zeichenwerkzeug); optional, ältere Dateien haben keine */
+  sketches?: Sketch[];
   counters: { part: number };
 }
 
