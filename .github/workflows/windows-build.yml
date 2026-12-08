@@ -30,11 +30,44 @@ jobs:
       - run: npm ci
       - name: Rust-Tests (Dateiablage)
         run: cargo test --manifest-path src-tauri/Cargo.toml
-      - name: Tauri-Build (NSIS + MSI, WebView2 offline)
-        run: npx tauri build
+      # Versionsnummer pro Build hochzählen, damit ein Update sauber über die alte Version installiert
+      - name: Build-Konfiguration
+        shell: bash
+        run: |
+          V="0.1.${{ github.run_number }}"
+          echo "{\"version\":\"$V\"}" > full.conf.json
+          echo "{\"version\":\"$V\",\"bundle\":{\"windows\":{\"webviewInstallMode\":{\"type\":\"downloadBootstrapper\",\"silent\":true}}}}" > update.conf.json
+          echo "VF_VERSION=$V" >> "$GITHUB_ENV"
+      # 1) Vollversion: WebView2-Offline-Paket eingebettet (läuft ohne Internet, groß)
+      - name: Tauri-Build Vollversion (NSIS + MSI, WebView2 offline)
+        run: npx tauri build --config full.conf.json
+      - name: Vollversion beiseitelegen
+        shell: bash
+        run: |
+          mkdir -p out/full out/msi
+          for f in src-tauri/target/release/bundle/nsis/*.exe; do cp "$f" "out/full/$(basename "${f%.exe}")_Vollversion.exe"; done
+          cp src-tauri/target/release/bundle/msi/*.msi out/msi/
+      # 2) Update: ohne WebView2-Paket (WebView2 ist auf Windows 10/11 meist vorhanden; fehlt es, lädt der Installer es nach)
+      - name: Tauri-Build Update (NSIS, schlank)
+        run: npx tauri build --bundles nsis --config update.conf.json
+      - name: Update beiseitelegen
+        shell: bash
+        run: |
+          mkdir -p out/update
+          for f in src-tauri/target/release/bundle/nsis/*.exe; do cp "$f" "out/update/$(basename "${f%.exe}")_Update.exe"; done
+          ls -la out/*
       - uses: actions/upload-artifact@v4
         with:
-          name: VanForge3D-Windows-Installer
-          path: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
+          name: VanForge3D-${{ env.VF_VERSION }}-Update-klein
+          path: out/update/*.exe
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VanForge3D-${{ env.VF_VERSION }}-Vollversion-offline
+          path: out/full/*.exe
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VanForge3D-${{ env.VF_VERSION }}-MSI
+          path: out/msi/*.msi
+          compression-level: 0

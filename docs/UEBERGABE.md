@@ -84,6 +84,15 @@ CSV-Export (Excel), JSON- und GLB-Export.
   Windows (`scripts/build-windows.ps1`) bettet stattdessen den WebView2-Offline-Installer ein.
 * Kein MSI aus dem Linux-Build (WiX läuft nur unter Windows).
 
+### Windows-Downloads (GitHub Actions, ab Build 0.1.<Laufnummer>)
+Jeder Push auf `main` erzeugt drei getrennte Artefakte:
+* **Update-klein** – NSIS-Installer ohne WebView2-Paket (WebView2-Bootstrapper; lädt WebView2 nur nach, falls es fehlt). Für Updates über eine bestehende Installation.
+* **Vollversion-offline** – NSIS-Installer mit eingebettetem WebView2-Offline-Paket (groß, läuft ohne Internet).
+* **MSI** – Windows-Installer-Paket (Vollversion), separat.
+Die Version wird pro Build hochgezählt (`0.1.<run_number>`), damit ein Update sauber über die alte Version installiert.
+Automatische Updates in der App (Tauri-Updater) sind **nicht** eingerichtet: Das Repository ist privat, der Updater bräuchte
+eine öffentlich erreichbare Update-Quelle (z. B. öffentliches Release-Repo) und einen Signaturschlüssel.
+
 ## 4. Letzte Testergebnisse (08.12.2026, Linux-Container)
 
 | Prüfung | Ergebnis |
