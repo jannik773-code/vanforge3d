@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useStore } from "../state/store";
-import { cadToThree } from "./registry";
-import { BackSide, BufferGeometry, Plane, type Group, DoubleSide, FrontSide, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, ShapeGeometry, Vector3 } from "three";
+import { BackSide, BufferGeometry, type Group, DoubleSide, FrontSide, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, ShapeGeometry, Vector3 } from "three";
 import { Line, RoundedBox } from "@react-three/drei";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { VehicleGeometry } from "../vehicle/geometry";
@@ -361,19 +360,11 @@ export function VanExterior({ d, xray }: { d: VanDims; xray: boolean }) {
   const panel = slideDoorPanel(d);
   const opacity = paintOpacity(transparency, xray);
   const solid = opacity >= 1;
-  // Türausschnitt in der Außenhaut: nur sichtbar, solange die Tür nicht geschlossen ist
-  const [doorMoving, setDoorMoving] = useDoorMoving();
-  const holePlanes = useMemo(() => {
-    const mk = (n: [number, number, number], p: [number, number, number]) => new Plane().setFromNormalAndCoplanarPoint(cadToThree({ x: n[0], y: n[1], z: n[2] }).normalize(), cadToThree({ x: p[0], y: p[1], z: p[2] }));
-    return [
-      mk([-1, 0, 0], [hw - 170, 0, 0]),
-      mk([0, -1, 0], [0, panel.rear + 2, 0]),
-      mk([0, 1, 0], [0, panel.front - 2, 0]),
-      mk([0, 0, -1], [0, 0, panel.bottom + 2]),
-      mk([0, 0, 1], [0, 0, panel.top - 2]),
-    ];
-  }, [hw, panel.rear, panel.front, panel.bottom, panel.top]);
-  const clip = doorMoving ? holePlanes : [];
+  // Türausschnitte in der Außenhaut (Schiebetür, Hecktüren) – per Shader, nur solange die jeweilige Tür offen ist
+  const holes = useHoles();
+  const slideHole = useMemo(() => ({ min: new Vector3(hw - 170, panel.rear + 2, panel.bottom + 2), max: new Vector3(hw + 60, panel.front - 2, panel.top - 2) }), [hw, panel.rear, panel.front, panel.bottom, panel.top]);
+  const rear = rearDoorDims(d);
+  const rearHole = useMemo(() => ({ min: new Vector3(-rear.edge(rear.z0) - 5, y0 - 80, rear.z0 - 5), max: new Vector3(rear.edge(rear.z0) + 5, y0 + 45, rear.z1 + 5) }), [rear, y0]);
   const contour = useMemo(() => new EdgesGeometry(body, 28), [body]);
   const silhouette = useMemo(() => profileShape(d).getPoints(16).map((p) => [p.x, p.y] as [number, number]), [d]);
   useEffect(() => () => contour.dispose(), [contour]);
@@ -382,18 +373,19 @@ export function VanExterior({ d, xray }: { d: VanDims; xray: boolean }) {
       {/* Schnittansicht: Innenseiten der Karosserie deckend (die zugewandte Wand entfällt automatisch),
           die zugewandte Außenhaut nur als zarte Hülle – so bleibt der Ausbau aus jedem Blickwinkel sichtbar. */}
       <mesh geometry={body} receiveShadow renderOrder={1}>
-        <meshStandardMaterial color="#dfe2e6" roughness={0.7} side={BackSide} transparent={xray} opacity={xray ? 0.15 : 1} depthWrite={!xray} clippingPlanes={clip} clipIntersection />
+        <meshStandardMaterial color="#dfe2e6" roughness={0.7} side={BackSide} transparent={xray} opacity={xray ? 0.15 : 1} depthWrite={!xray} onBeforeCompile={holes.patch} customProgramCacheKey={holes.key} />
       </mesh>
       <mesh geometry={body} castShadow={!xray} renderOrder={2}>
-        <meshPhysicalMaterial key={solid ? "solid" : "glass"} color={PAINT} roughness={0.25} metalness={0.05} clearcoat={1} clearcoatRoughness={0.15} transparent={!solid} opacity={opacity} depthWrite={solid} side={FrontSide} envMapIntensity={0.9} clippingPlanes={clip} clipIntersection />
+        <meshPhysicalMaterial key={solid ? "solid" : "glass"} color={PAINT} roughness={0.25} metalness={0.05} clearcoat={1} clearcoatRoughness={0.15} transparent={!solid} opacity={opacity} depthWrite={solid} side={FrontSide} envMapIntensity={0.9} onBeforeCompile={holes.patch} customProgramCacheKey={holes.key} />
       </mesh>
-      <SlidingDoor d={d} opacity={opacity} onProgress={(t) => setDoorMoving(t > 0.001)} />
+      <SlidingDoor d={d} opacity={opacity} onProgress={(t) => holes.set(0, t > 0.001 ? slideHole : null)} />
+      <RearDoors d={d} opacity={opacity} onProgress={(t) => holes.set(1, t > 0.001 ? rearHole : null)} />
       {/* Silhouette beidseitig – macht die Fahrzeugform auch bei transparenter Haut gut lesbar */}
       {[1, -1].map((side) => (
         <Line key={`sil${side}`} points={silhouette.map(([y, z]) => [side * (halfWidthAt(d, y, z) + 2), y, z] as [number, number, number])} color="#6f7780" lineWidth={1.6} transparent opacity={xray ? 0.4 : solid ? 0.5 : 0.9} />
       ))}
       <lineSegments geometry={contour} renderOrder={4}>
-        <lineBasicMaterial color="#9ba3ab" transparent opacity={xray ? 0.35 : solid ? 0.45 : 0.8} clippingPlanes={clip} clipIntersection />
+        <lineBasicMaterial color="#9ba3ab" transparent opacity={xray ? 0.35 : solid ? 0.45 : 0.8} onBeforeCompile={holes.patch} customProgramCacheKey={holes.key} />
       </lineSegments>
       {/* Seitenscheiben vorn, Windschutzscheibe */}
       {[glass.l, glass.r, glass.ws].map((g, i) => (
@@ -403,7 +395,7 @@ export function VanExterior({ d, xray }: { d: VanDims; xray: boolean }) {
       ))}
       {/* Fugen */}
       {/* Hecktüren 60/40: Teilung rechts der Mitte */}
-      <Line points={[[hw * 0.18, y0 - 3, zg + 540], [hw * 0.18, y0 - 3, zr - 120]]} color="#7d848c" lineWidth={1} />
+
       {[1, -1].map((side) => (
         <group key={side}>
           <Line points={seam([[bPillarY, doorBottom], [bPillarY, zr - 60]], side as 1 | -1)} color="#8a9198" lineWidth={1} />
@@ -450,23 +442,141 @@ export function VanExterior({ d, xray }: { d: VanDims; xray: boolean }) {
   );
 }
 
-/** Zustand "Tür nicht geschlossen" ohne Neurendern pro Frame */
-function useDoorMoving(): [boolean, (v: boolean) => void] {
-  const [v, setV] = useStateRef(false);
-  return [v, setV];
+/**
+ * Aussparungen (Quader in Fahrzeugkoordinaten) in der Außenhaut: Fragmente innerhalb werden verworfen.
+ * Die Karosserie-Geometrie liegt direkt in Fahrzeugkoordinaten, daher genügt die Objekt-Position.
+ */
+function useHoles() {
+  return useMemo(() => {
+    const EMPTY_MIN = new Vector3(1e9, 1e9, 1e9);
+    const EMPTY_MAX = new Vector3(-1e9, -1e9, -1e9);
+    const uniforms = {
+      uHoleMin: { value: [EMPTY_MIN.clone(), EMPTY_MIN.clone()] },
+      uHoleMax: { value: [EMPTY_MAX.clone(), EMPTY_MAX.clone()] },
+    };
+    return {
+      key: () => "vf-holes",
+      patch: (shader: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
+        shader.uniforms.uHoleMin = uniforms.uHoleMin;
+        shader.uniforms.uHoleMax = uniforms.uHoleMax;
+        shader.vertexShader = "varying vec3 vCadPos;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvCadPos = position;");
+        shader.fragmentShader =
+          "varying vec3 vCadPos;\nuniform vec3 uHoleMin[2];\nuniform vec3 uHoleMax[2];\n" +
+          shader.fragmentShader.replace(
+            "void main() {",
+            "void main() {\n  for (int i = 0; i < 2; i++) { if (all(greaterThan(vCadPos, uHoleMin[i])) && all(lessThan(vCadPos, uHoleMax[i]))) discard; }",
+          );
+      },
+      set: (i: number, box: { min: Vector3; max: Vector3 } | null) => {
+        uniforms.uHoleMin.value[i]!.copy(box ? box.min : EMPTY_MIN);
+        uniforms.uHoleMax.value[i]!.copy(box ? box.max : EMPTY_MAX);
+      },
+    };
+  }, []);
 }
-function useStateRef<T>(init: T): [T, (v: T) => void] {
-  const [state, setState] = useState(init);
-  const cur = useRef(init);
-  return [
-    state,
-    (v: T) => {
-      if (cur.current !== v) {
-        cur.current = v;
-        setState(v);
+
+/** Hecktüren 60/40 (Flügeltüren): Lage aus Fahrzeugdaten/Profil, Kontur GESCHÄTZT. */
+export function rearDoorDims(d: VanDims) {
+  const z0 = d.zg + 545; // knapp unter Ladekante (Bodenhöhe 0 = Ladekante)
+  const z1 = d.zr - 165;
+  const edge = (z: number) => halfWidthAt(d, d.y0, z) - 125; // Leuchtenträger außen bleiben stehen
+  const split = d.hw * 0.18; // Teilung rechts der Mitte: links ca. 60 %, rechts ca. 40 %
+  // Heckfläche leicht geneigt (Profil: y0 unten, y0+10 oben)
+  const zb = d.zg + 230;
+  const rearY = (z: number) => d.y0 + (10 * (z - (zb + 120))) / (d.zr - 150 - (zb + 120));
+  return { z0, z1, edge, split, rearY };
+}
+
+/** Öffnungswinkel der Hecktüren in Grad, t = 0 … 1; der linke (große) Flügel öffnet zuerst. */
+export function rearDoorAngles(t: number, maxDeg = 100): { left: number; right: number } {
+  const ss = (a: number, b: number, x: number) => {
+    const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  return { left: maxDeg * ss(0, 0.7, t), right: maxDeg * ss(0.3, 1, t) };
+}
+
+function RearWing({ d, side, opacity, groupRef }: { d: VanDims; side: -1 | 1; opacity: number; groupRef: React.RefObject<Group | null> }) {
+  const r = rearDoorDims(d);
+  const geo = useMemo(() => {
+    // Kontur in (x, z): außen entlang der (eingezogenen) Seitenkante, innen an der Teilung
+    const n = 16;
+    const outer: [number, number][] = Array.from({ length: n + 1 }, (_, i) => {
+      const z = r.z0 + ((r.z1 - r.z0) * i) / n;
+      return [side * r.edge(z), z];
+    });
+    const inner: [number, number][] = [
+      [r.split + side * 3, r.z1],
+      [r.split + side * 3, r.z0],
+    ];
+    const pts = [...outer, ...inner];
+    const hingeX = side * r.edge(r.z0);
+    const make = (dy: number) => {
+      const g = new ShapeGeometry(new Shape(pts.map(([x, z]) => ({ x, y: z }) as never)));
+      const pos = g.attributes.position!;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getY(i);
+        pos.setXYZ(i, x - hingeX, r.rearY(z) - d.y0 + dy, z);
       }
-    },
-  ];
+      pos.needsUpdate = true;
+      g.computeVertexNormals();
+      return g;
+    };
+    const line = [...pts, pts[0]!].map(([x, z]) => [x - hingeX, r.rearY(z) - d.y0 - 7, z] as [number, number, number]);
+    return { outer: make(-4), inner: make(38), line, hingeX };
+  }, [d, side]); // r ist aus d abgeleitet
+  useEffect(() => () => [geo.outer, geo.inner].forEach((g) => g.dispose()), [geo]);
+  const handleX = (side < 0 ? r.split - 70 : r.split + 70) - geo.hingeX;
+  return (
+    <group ref={groupRef} position={[geo.hingeX, d.y0, 0]}>
+      <mesh geometry={geo.outer} castShadow renderOrder={2}>
+        <meshPhysicalMaterial color={PAINT} roughness={0.25} metalness={0.05} clearcoat={1} clearcoatRoughness={0.15} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} side={DoubleSide} />
+      </mesh>
+      <mesh geometry={geo.inner}>
+        <meshStandardMaterial color="#c9ccd0" roughness={0.8} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
+      </mesh>
+      <Line points={geo.line} color="#4b5259" lineWidth={1.6} />
+      {side < 0 && (
+        <mesh position={[handleX, r.rearY(d.zg + 1000) - d.y0 - 14, d.zg + 1000]}>
+          <boxGeometry args={[170, 22, 40]} />
+          <meshStandardMaterial color={TRIM} roughness={0.6} />
+        </mesh>
+      )}
+      {/* Scharniere */}
+      {[r.z0 + 180, r.z1 - 180].map((z) => (
+        <mesh key={z} position={[side * 10, r.rearY(z) - d.y0 - 14, z]}>
+          <boxGeometry args={[40, 28, 90]} />
+          <meshStandardMaterial color="#2b2e33" roughness={0.6} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Hecktüren: zwei Flügel, animiert (links zuerst), Öffnungswinkel 100°. */
+function RearDoors({ d, opacity, onProgress }: { d: VanDims; opacity: number; onProgress: (t: number) => void }) {
+  const open = useStore((s) => s.ui.rearDoorOpen);
+  const left = useRef<Group>(null);
+  const right = useRef<Group>(null);
+  const t = useRef(0);
+  useFrame((_, dt) => {
+    const target = open ? 1 : 0;
+    if (t.current === target) return;
+    const step = Math.min(dt, 0.05) / 1.4;
+    t.current = target > t.current ? Math.min(target, t.current + step) : Math.max(target, t.current - step);
+    const a = rearDoorAngles(t.current);
+    // Linker Flügel schwenkt um sein Scharnier links nach hinten aus, rechter spiegelbildlich
+    if (left.current) left.current.rotation.z = (-a.left * Math.PI) / 180;
+    if (right.current) right.current.rotation.z = (a.right * Math.PI) / 180;
+    onProgress(t.current);
+  });
+  return (
+    <group>
+      <RearWing d={d} side={-1} opacity={opacity} groupRef={left} />
+      <RearWing d={d} side={1} opacity={opacity} groupRef={right} />
+    </group>
+  );
 }
 
 /** Sitz in einem Hüllquader (Fahrzeugkoordinaten, Lehne bei y0, Blick nach +Y). */

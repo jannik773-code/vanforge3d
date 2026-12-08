@@ -102,7 +102,12 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
   const transparency = useStore((s) => s.ui.bodyTransparency);
   // Blech (nahezu) deckend: geschlossenes Auto – Planungshilfen im Innenraum und Maßbeschriftungen ausblenden
   const closedCar = !hidden.exterior && !xray && view !== "eye" && transparency <= 10;
-  const showDims = useStore((s) => s.ui.showDimensions) && !closedCar;
+  const showDims = useStore((s) => s.ui.showDimensions);
+  // Beschriftungen beim geschlossenen Auto nur per CSS ausblenden (Html-Labels nicht aushängen)
+  useEffect(() => {
+    document.body.classList.toggle("vf-closed-car", closedCar);
+    return () => document.body.classList.remove("vf-closed-car");
+  }, [closedCar]);
   const layers = useStore((s) => s.project.layers);
   const materials = useStore((s) => s.project.materials);
   const layerMat = (s: VehicleSolid): Material | undefined => {
@@ -158,13 +163,13 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
           <DimLine a={[-W / 2 - 120, 0, 2]} b={[-W / 2 - 120, L, 2]} text={`${L} mm Bodenlänge bis Trennwandebene`} />
           <DimLine a={[-W / 2 - 60, -40, 0]} b={[-W / 2 - 60, -40, H]} text={`${H} mm Höhe`} />
           <Html position={[0, L, H + 60]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-            <div className="scene-label info">Trennwand entfernt – freier Durchgang</div>
+            <div className="scene-label veh info">Trennwand entfernt – freier Durchgang</div>
           </Html>
           {geometry.solids
-            .filter((s) => s.kind === "wheelarch" || s.id === "opening-side")
+            .filter((s) => (s.kind === "wheelarch" && !hidden.arches) || (s.id === "opening-side" && !hidden.openings))
             .map((s) => (
               <Html key={s.id} position={[s.matrix.elements[12]! + s.size.x / 2, s.matrix.elements[13]! + s.size.y / 2, s.size.z + s.matrix.elements[14]! + 40]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-                <div className={`scene-label ${isUnconfirmed(s.status) ? "warn" : ""}`}>
+                <div className={`scene-label veh ${isUnconfirmed(s.status) ? "warn" : ""}`}>
                   {s.label}
                   <br />
                   {STATUS_LABEL[s.status]}
@@ -193,7 +198,7 @@ export function DimLine({ a, b, text, color = "#2f6fe0" }: { a: [number, number,
     <group>
       <Line points={[a, b]} color={color} lineWidth={1.5} />
       <Html position={mid} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-        <div className="scene-label dim">{text}</div>
+        <div className="scene-label veh dim">{text}</div>
       </Html>
     </group>
   );

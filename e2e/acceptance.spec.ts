@@ -313,3 +313,18 @@ test("S3: Schiebetür öffnen/schließen und Blech-Transparenz 0 % (geschlossene
   await page.getByTestId("slide-door-toggle").click();
   await expect(page.getByTestId("slide-door-toggle")).toHaveText("Schiebetür öffnen");
 });
+
+test("S4: Hecktüren öffnen/schließen, Türzonen ausblenden", async ({ page }) => {
+  await page.getByTestId("tb-openings").click();
+  await expect(page.getByTestId("tb-openings")).not.toHaveClass(/active/);
+  await page.getByTestId("rear-door-toggle").click();
+  await expect(page.getByTestId("rear-door-toggle")).toHaveText("Hecktüren schließen");
+  await page.getByTestId("tb-view").selectOption("persp");
+  await page.waitForTimeout(400);
+  await page.waitForTimeout(1800);
+  await page.getByTestId("body-transparency").fill("0");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "docs/screenshot-hecktueren-offen.png" });
+  await page.getByTestId("rear-door-toggle").click();
+  await expect(page.getByTestId("rear-door-toggle")).toHaveText("Hecktüren öffnen");
+});

@@ -38,6 +38,8 @@ export interface UiState {
   bodyTransparency: number;
   /** Schiebetür rechts: Zielzustand (offen/zu) – die Animation läuft in der Ansicht */
   slideDoorOpen: boolean;
+  /** Hecktüren (60/40): Zielzustand offen/zu */
+  rearDoorOpen: boolean;
 }
 
 export interface Toast {
@@ -105,6 +107,7 @@ export const useStore = create<State>((set, get) => ({
     sketchColor: "#e0532f",
     bodyTransparency: 80,
     slideDoorOpen: false,
+    rearDoorOpen: false,
   },
   commit: (_label, fn) => {
     const cur = get().project;

@@ -52,6 +52,8 @@ CSV-Export (Excel), JSON- und GLB-Export.
   Lage/Größe aus `door.sideFrontEdgeY`, `door.sideWidth`, `door.sideHeight` (Status siehe Maßliste, Vorderkante GESCHÄTZT); Bewegungsbahn selbst GESCHÄTZT.
 - **Regler „Blech-Transparenz“** (0–100 %, Standard 80 %): 0 % = deckend lackiert wie ein geschlossenes Auto; dann werden auch
   Freihaltezonen, Hüllen und Maßbeschriftungen ausgeblendet (sichtbar bleiben Boden und Ausbauschichten, z. B. durch die offene Tür).
+- **Hecktüren 60/40** (Darstellung): zwei Flügel mit Scharnieren und Griff, „Hecktüren öffnen/schließen“; links (groß) öffnet zuerst, 100°. Kontur GESCHÄTZT. Türausschnitte in der Außenhaut jetzt per Shader (zwei Aussparungen gleichzeitig, statt Clipping-Ebenen).
+- Schalter „Türzonen“ blendet die grünen Freihaltezonen aus (nur Anzeige, Kollisionsprüfung bleibt aktiv).
 - Layoutfehler behoben: Ansichtsfenster schrumpfte im Tab „Projekt“ (Gitterzeilen ohne Hinweisbanner verrutscht).
 - Tests: `tests/sketch.test.ts` (10), E2E S1 (Linie 1200 mm getippt, Rechteck 600x400 → Platte, Freihand), S2 (WASD), S3 (Tür, 0 %).
 
@@ -100,7 +102,7 @@ eine öffentlich erreichbare Update-Quelle (z. B. öffentliches Release-Repo) un
 | `npm run typecheck` (TypeScript 7, strict) | fehlerfrei |
 | `npm test` (Vitest) | **54/54 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
 | `cargo test` (Rust) | **4/4 bestanden** – atomisches Speichern, Sicherung, beschädigte Datei überschreibt keine Sicherung, Autosave-Rotation |
-| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **14/14 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G, N1, N2, N3, S1 (Zeichnen), S2 (WASD), S3 (Schiebetür, 0 %) |
+| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **15/15 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G, N1, N2, N3, S1 (Zeichnen), S2 (WASD), S3 (Schiebetür, 0 %), S4 (Hecktüren, Türzonen) |
 | Desktop-App (Linux, Release, Xvfb) | startet, rendert, Status „Desktop · offline“ (Screenshot docs/screenshot-desktop-linux.png) |
 | Windows-Installer (GitHub-Actions-Build) | **auf Windows x64 des Nutzers installiert und gestartet (08.12.2026)**: Installation nach A:\Programme\VanForge\VanForge 3D, Startmenü-Verknüpfung, `.vanforge`-Dateizuordnung, WebView2 vorhanden, ca. 400 MB RAM |
 | Windows-Oberflächentest (Computer Use) | Beispielprojekt laden, „Alle öffnen/schließen“, Heckschublade mit der Maus bis 600 mm ziehen (Grenze eingehalten, „Bewegungsweg frei“), Stückliste & Materialbedarf geöffnet – **bestanden**. Dabei gefunden und behoben: (1) Fehlwarnung „Abstand zu Laderaumboden 0,0 mm“ für Möbel auf dem Boden, (2) 3D-Beschriftungen lagen über Dialogen. Speichern/Öffnen (A) und Kalibrierung (D) auf Windows noch nicht per Oberfläche geprüft |

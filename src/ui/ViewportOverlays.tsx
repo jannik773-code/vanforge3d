@@ -85,12 +85,16 @@ export function VehicleControls() {
   const exteriorHidden = useStore((s) => s.ui.hidden.exterior);
   const transparency = useStore((s) => s.ui.bodyTransparency);
   const open = useStore((s) => s.ui.slideDoorOpen);
+  const rearOpen = useStore((s) => s.ui.rearDoorOpen);
   const setUi = useStore((s) => s.setUi);
   if (exteriorHidden) return null;
   return (
     <div className="vehicle-controls" data-testid="vehicle-controls">
       <button className={`tb ${open ? "active" : ""}`} onClick={() => setUi({ slideDoorOpen: !open })} data-testid="slide-door-toggle" title="Schiebetür rechts öffnen/schließen (Darstellung)">
         {open ? "Schiebetür schließen" : "Schiebetür öffnen"}
+      </button>
+      <button className={`tb ${rearOpen ? "active" : ""}`} onClick={() => setUi({ rearDoorOpen: !rearOpen })} data-testid="rear-door-toggle" title="Hecktüren (60/40) öffnen/schließen (Darstellung)">
+        {rearOpen ? "Hecktüren schließen" : "Hecktüren öffnen"}
       </button>
       <label className="vc-slider" title="Wie durchsichtig das Außenblech ist. 0 % = geschlossenes Auto">
         Blech-Transparenz

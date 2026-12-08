@@ -85,6 +85,7 @@ export function Toolbar() {
         <Btn label="Wand L" title="Linke Seitenwand ein-/ausblenden" active={!hidden.wallLeft} onClick={() => toggleHidden("wallLeft")} />
         <Btn label="Wand R" title="Rechte Seitenwand ein-/ausblenden" active={!hidden.wallRight} onClick={() => toggleHidden("wallRight")} />
         <Btn label="Heck" title="Heckpfosten/Hecköffnung ein-/ausblenden" active={!hidden.rear} onClick={() => toggleHidden("rear")} />
+        <Btn label="Türzonen" title="Grüne Freihaltezonen an Schiebe- und Hecktür ein-/ausblenden (nur Anzeige – die Kollisionsprüfung bleibt aktiv)" active={!hidden.openings} onClick={() => toggleHidden("openings")} testId="tb-openings" />
         <Btn label="Kabine" title="Fahrerkabine ein-/ausblenden" active={!hidden.cab} onClick={() => toggleHidden("cab")} />
         <Btn label="Schnitt" title="Schnittansicht mit verschiebbarer Ebene (Einstellung rechts unten)" active={ui.section.enabled} onClick={() => setUi({ section: { ...ui.section, enabled: !ui.section.enabled } })} />
       </div>
