@@ -121,6 +121,9 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
       }
       if (r.intersects) {
         issues.push({ key: `${p.node.id}|${sol.id}`, kind: "overlap", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ überschneidet sich um ${fmt(r.depth)} mm mit ${sol.label}.${unc}` });
+      } else if (sol.support) {
+        // Aufstehen auf dem Boden ist gewollt: kein Mindestabstand
+        continue;
       } else if (r.gap < margin - 1e-6) {
         addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "clearance", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: `„${groupLabel}“: Abstand zu ${sol.label} ${fmt(r.gap)} mm < Mindestabstand ${fmt(margin)} mm (engste Stelle: ${p.node.name}).${unc}` });
       } else if (tol > 0 && r.gap < margin + tol) {

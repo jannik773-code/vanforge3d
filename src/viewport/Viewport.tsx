@@ -156,7 +156,7 @@ function MeasureOverlay() {
             <meshBasicMaterial color="#ffd166" depthTest={false} />
           </mesh>
           <Line points={[[a.x, a.y, a.z], [b.x, b.y, b.z]]} color="#ffd166" lineWidth={2} depthTest={false} />
-          <Html position={[(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]} center style={{ pointerEvents: "none" }}>
+          <Html position={[(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
             <div className="scene-label measure">
               {formatMm(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z))}
               <br />

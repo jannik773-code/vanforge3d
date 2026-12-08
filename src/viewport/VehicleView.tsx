@@ -133,13 +133,13 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
           <DimLine a={[-Wa / 2, -60, 2]} b={[Wa / 2, -60, 2]} text={`${Wa} mm zw. Radkästen`} />
           <DimLine a={[-W / 2 - 120, 0, 2]} b={[-W / 2 - 120, L, 2]} text={`${L} mm Bodenlänge bis Trennwandebene`} />
           <DimLine a={[-W / 2 - 60, -40, 0]} b={[-W / 2 - 60, -40, H]} text={`${H} mm Höhe`} />
-          <Html position={[0, L, H + 60]} center style={{ pointerEvents: "none" }}>
+          <Html position={[0, L, H + 60]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
             <div className="scene-label info">Trennwand entfernt – freier Durchgang</div>
           </Html>
           {geometry.solids
             .filter((s) => s.kind === "wheelarch" || s.id === "opening-side")
             .map((s) => (
-              <Html key={s.id} position={[s.matrix.elements[12]! + s.size.x / 2, s.matrix.elements[13]! + s.size.y / 2, s.size.z + s.matrix.elements[14]! + 40]} center style={{ pointerEvents: "none" }}>
+              <Html key={s.id} position={[s.matrix.elements[12]! + s.size.x / 2, s.matrix.elements[13]! + s.size.y / 2, s.size.z + s.matrix.elements[14]! + 40]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
                 <div className={`scene-label ${isUnconfirmed(s.status) ? "warn" : ""}`}>
                   {s.label}
                   <br />
@@ -168,7 +168,7 @@ export function DimLine({ a, b, text, color = "#9fb4cc" }: { a: [number, number,
   return (
     <group>
       <Line points={[a, b]} color={color} lineWidth={1.5} />
-      <Html position={mid} center style={{ pointerEvents: "none" }}>
+      <Html position={mid} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
         <div className="scene-label dim">{text}</div>
       </Html>
     </group>

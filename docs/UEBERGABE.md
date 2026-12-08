@@ -62,11 +62,12 @@ CSV-Export (Excel), JSON- und GLB-Export.
 | Prüfung | Ergebnis |
 |---|---|
 | `npm run typecheck` (TypeScript 7, strict) | fehlerfrei |
-| `npm test` (Vitest) | **40/40 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
+| `npm test` (Vitest) | **42/42 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
 | `cargo test` (Rust) | **4/4 bestanden** – atomisches Speichern, Sicherung, beschädigte Datei überschreibt keine Sicherung, Autosave-Rotation |
 | `npm run e2e` (Playwright, Chrome mit SwiftShader) | **8/8 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G |
 | Desktop-App (Linux, Release, Xvfb) | startet, rendert, Status „Desktop · offline“ (Screenshot docs/screenshot-desktop-linux.png) |
-| Windows-Installer | gebaut (NSIS, 2,9 MB), **nicht auf Windows getestet** |
+| Windows-Installer (GitHub-Actions-Build) | **auf Windows x64 des Nutzers installiert und gestartet (08.12.2026)**: Installation nach A:\Programme\VanForge\VanForge 3D, Startmenü-Verknüpfung, `.vanforge`-Dateizuordnung, WebView2 vorhanden, ca. 400 MB RAM |
+| Windows-Oberflächentest (Computer Use) | Beispielprojekt laden, „Alle öffnen/schließen“, Heckschublade mit der Maus bis 600 mm ziehen (Grenze eingehalten, „Bewegungsweg frei“), Stückliste & Materialbedarf geöffnet – **bestanden**. Dabei gefunden und behoben: (1) Fehlwarnung „Abstand zu Laderaumboden 0,0 mm“ für Möbel auf dem Boden, (2) 3D-Beschriftungen lagen über Dialogen. Speichern/Öffnen (A) und Kalibrierung (D) auf Windows noch nicht per Oberfläche geprüft |
 | Akzeptanztest B (Schrank aus Platten gruppieren) | als Unit-Test abgedeckt, nicht als Oberflächentest |
 | Akzeptanztest E (Montage) | **nicht möglich – Montagemodus fehlt** |
 

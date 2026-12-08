@@ -22,6 +22,8 @@ export interface VehicleSolid {
   /** nimmt an der Kollisionsprüfung teil (Öffnungen: Freihaltezonen) */
   collides: boolean;
   layerId?: string;
+  /** Auflagefläche (Boden, Bodenschichten): Möbel dürfen darauf stehen, nur Überschneidungen zählen */
+  support?: boolean;
 }
 
 export interface UsableSpace {
@@ -121,7 +123,7 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const s: VehicleSolid[] = [];
 
   // Boden (Z=0 per Definition; Sicken/Bodenwellen UNBEKANNT)
-  s.push(box("floor", "Laderaumboden (eben vereinfacht)", "body", "floor", { x: -hw - SHELL, y: -SHELL, z: -SHELL }, { x: hw + SHELL, y: cabEnd, z: 0 }, worstStatus(W.s, L.s, "ABGELEITET"), 0));
+  s.push({ ...box("floor", "Laderaumboden (eben vereinfacht)", "body", "floor", { x: -hw - SHELL, y: -SHELL, z: -SHELL }, { x: hw + SHELL, y: cabEnd, z: 0 }, worstStatus(W.s, L.s, "ABGELEITET"), 0), support: true });
 
   // Dach
   s.push(box("roof", "Dach (Innenhöhe max.)", "body", "roof", { x: -hw - SHELL, y: -SHELL, z: H.v }, { x: hw + SHELL, y: cabEnd, z: H.v + SHELL }, H.s, H.tol));
@@ -197,7 +199,7 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const archT = layerThickness(layers, "wheelarch");
   let z = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "floor")) {
-    s.push({ ...box(`layer-${l.id}`, `Schicht: ${l.label}`, "layer", "layers", { x: -hw, y: rDepth.v, z }, { x: hw, y: L.v, z: z + l.thickness }, "ABGELEITET", 0), layerId: l.id });
+    s.push({ ...box(`layer-${l.id}`, `Schicht: ${l.label}`, "layer", "layers", { x: -hw, y: rDepth.v, z }, { x: hw, y: L.v, z: z + l.thickness }, "ABGELEITET", 0), layerId: l.id, support: true });
     z += l.thickness;
   }
   let w = 0;

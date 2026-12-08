@@ -80,6 +80,16 @@ describe("Kollisionsprüfung mit Fahrzeug", () => {
     expect(hit!.message).toContain("8,0 mm");
     expect(hit!.message).toContain("GESCHÄTZT");
   });
+  it("Möbel auf dem Boden: keine Abstandswarnung, aber Eindringen wird gemeldet", () => {
+    const p = createProject();
+    addPanel(p, { name: "Platte", size: { x: 18, y: 300, z: 400 }, position: { x: 0, y: 700, z: 0 } });
+    expect(analyzeStatic(p, geom(p)).filter((i) => i.otherSolidId === "floor")).toHaveLength(0);
+    const q = createProject();
+    addPanel(q, { name: "Platte", size: { x: 18, y: 300, z: 400 }, position: { x: 0, y: 700, z: -3 } });
+    const hit = analyzeStatic(q, geom(q)).find((i) => i.otherSolidId === "floor");
+    expect(hit?.kind).toBe("overlap");
+    expect(hit?.depth).toBeCloseTo(3, 6);
+  });
   it("Kalibrierung ändert Geometrie und Konflikte (Akzeptanztest D)", () => {
     const p = createProject();
     addPanel(p, { name: "Platte", size: { x: 18, y: 300, z: 400 }, position: { x: -614.5 + 30, y: 700, z: 0 } });
