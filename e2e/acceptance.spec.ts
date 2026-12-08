@@ -226,3 +226,15 @@ test("N2: Möbel mit der Maus auf dem Boden verschieben (Raster) und mit Pfeilta
   await page.keyboard.press("Shift+ArrowUp");
   await expect(page.getByTestId("pos-y")).toHaveValue(String(y1 + 100).replace(".", ","));
 });
+
+test("N3: Fertige Kühlbox (Dometic CFX3 35) mit Herstellermaßen und Quelle einfügen", async ({ page }) => {
+  await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-product-dometic-cfx3-35").click();
+  await page.getByTestId("np-create").click();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Dometic CFX3 35");
+  await expect(page.getByTestId("size-x")).toHaveValue("694");
+  await expect(page.getByTestId("size-y")).toHaveValue("398");
+  await expect(page.getByTestId("size-z")).toHaveValue("407");
+  await expect(page.getByTestId("product-info")).toContainText("16,9 kg");
+  await expect(page.getByTestId("product-info")).toContainText("BESTÄTIGT");
+});

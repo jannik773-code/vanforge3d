@@ -1,3 +1,4 @@
+import { findProduct } from "./products";
 import type { Axis, Material, PartNode, Project } from "./model";
 import { indexNodes, topLevelAncestor } from "./transforms";
 
@@ -54,9 +55,10 @@ export function computeBom(project: Project): BomSummary {
     const top = index.get(topLevelAncestor(n.id, index));
     const assembly = top && top.id !== n.id ? top.name : "–";
     const vol = (n.size.x * n.size.y * n.size.z) / 1e9; // m³
-    const kg = vol * (mat?.density ?? 0);
+    const product = findProduct(n.productId);
+    const kg = product ? product.weightKg : vol * (mat?.density ?? 0);
     total += kg;
-    const key = [n.category, n.name.replace(/\s*S\d+$/, ""), r1(d.length), r1(d.width), r1(d.thickness), n.materialId, edgesText(n), assembly].join("|");
+    const key = [n.category, n.productId ?? "", n.name.replace(/\s*S\d+$/, ""), r1(d.length), r1(d.width), r1(d.thickness), n.materialId, edgesText(n), assembly].join("|");
     const row = groups.get(key);
     if (row) {
       row.count += 1;
@@ -70,7 +72,7 @@ export function computeBom(project: Project): BomSummary {
         width: r1(d.width),
         thickness: r1(d.thickness),
         materialId: n.materialId,
-        materialName: mat?.name ?? n.materialId,
+        materialName: product ? `Kaufteil ${product.manufacturer} ${product.model}` : mat?.name ?? n.materialId,
         count: 1,
         edges: edgesText(n),
         assembly,

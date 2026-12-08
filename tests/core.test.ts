@@ -214,3 +214,29 @@ describe("Stückliste (Akzeptanztest F)", () => {
     expect(bom.totalWeightKgEstimated).toBeGreaterThan(0);
   });
 });
+
+describe("Kaufteile (Kühlboxen, Powerstations)", () => {
+  it("haben Quelle, Status und plausible Herstellermaße", async () => {
+    const { PRODUCTS } = await import("../src/core/products");
+    expect(PRODUCTS.filter((p) => p.kind === "fridge").length).toBeGreaterThanOrEqual(3);
+    expect(PRODUCTS.some((p) => p.kind === "power" && /1\.200 W/.test(p.spec))).toBe(true);
+    for (const p of PRODUCTS) {
+      expect(p.sourceUrl).toMatch(/^https:\/\//);
+      expect(p.weightKg).toBeGreaterThan(0);
+      expect(p.size.x).toBeGreaterThanOrEqual(p.size.y);
+    }
+    const cfx = PRODUCTS.find((p) => p.id === "dometic-cfx3-35")!;
+    expect(cfx.size).toEqual({ x: 694, y: 398, z: 407 });
+  });
+  it("Stückliste nutzt das Herstellergewicht; Produktbezug übersteht Speichern/Laden", async () => {
+    const { addSolid } = await import("../src/core/project");
+    const p = createProject();
+    addSolid(p, { name: "Berger Energy BEPS 1200", size: { x: 329, y: 209, z: 262 }, productId: "berger-beps-1200" });
+    const bom = computeBom(p);
+    const row = bom.rows.find((r) => r.name === "Berger Energy BEPS 1200")!;
+    expect(row.weightKgEstimated).toBe(12);
+    expect(row.materialName).toContain("Kaufteil");
+    const back = parseProjectFile(serializeProject(p));
+    expect((back.nodes.find((n) => n.name === "Berger Energy BEPS 1200") as PartNode).productId).toBe("berger-beps-1200");
+  });
+});

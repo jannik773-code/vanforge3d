@@ -8,6 +8,34 @@ import { NumberField, fmtNum } from "./NumberField";
 import { isGenerated } from "./actions";
 import type { CollisionIssue, MotionResult } from "../core/analysis";
 import { descendantIds } from "../core/transforms";
+import { findProduct } from "../core/products";
+
+const STATUS_TEXT: Record<string, string> = { BESTAETIGT: "BESTÄTIGT", GEMESSEN: "GEMESSEN", ABGELEITET: "ABGELEITET", GESCHAETZT: "GESCHÄTZT", UNBEKANNT: "UNBEKANNT" };
+
+function ProductInfo({ id, size }: { id: string; size: { x: number; y: number; z: number } }) {
+  const pr = findProduct(id)!;
+  const changed = pr.size.x !== size.x || pr.size.y !== size.y || pr.size.z !== size.z;
+  return (
+    <div className="derived product-info" data-testid="product-info">
+      <div className="kv">
+        <b>
+          Kaufteil: {pr.manufacturer} {pr.model}
+        </b>
+        <span className={`badge st-${pr.status}`}>{STATUS_TEXT[pr.status]}</span>
+      </div>
+      <div>
+        {pr.spec} · {String(pr.weightKg).replace(".", ",")} kg{pr.sku ? ` · Art.-Nr. ${pr.sku}` : ""}
+      </div>
+      <div className="meas-meta">
+        <span className="src">Quelle: {pr.source}</span>
+        <span className="url">{pr.sourceUrl}</span>
+        {pr.note && <span>{pr.note}</span>}
+        {changed && <span className="st-warn">Maße weichen von der Herstellerangabe ab ({pr.size.x} × {pr.size.y} × {pr.size.z} mm).</span>}
+        <span>Lüftungsabstände laut Bedienungsanleitung zusätzlich einplanen.</span>
+      </div>
+    </div>
+  );
+}
 
 function TransformEditor({ node, expert }: { node: SceneNode; expert: boolean }) {
   const commit = useStore((s) => s.commit);
@@ -52,6 +80,7 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
         <span>Bauteilnummer</span>
         <b data-testid="part-no">{node.partNo}</b>
       </div>
+      {findProduct(node.productId) && <ProductInfo id={node.productId!} size={node.size} />}
       {generated && <p className="hint">Teil einer parametrischen Baugruppe – Maße werden über die Baugruppenparameter gesteuert.</p>}
       <h4>Maße</h4>
       {axes.map((a) => (

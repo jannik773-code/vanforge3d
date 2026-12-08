@@ -96,11 +96,18 @@ function halfWidthAt(d: VanDims, y: number, z: number): number {
   return d.hw * f;
 }
 
+/** Breite des Radhauses (Ausschnitt nur außen, nicht quer durch das Fahrzeug). */
+const WHEELHOUSE = 270;
+
 function useBodyGeometry(d: VanDims) {
   return useMemo(() => {
     const bevel = 55;
+    const depth = d.hw * 2 - bevel * 2;
+    // steps=5: Ringe bei 0, ⅕ … 1 der Tiefe. Sie werden so auf die Breite verteilt, dass die äußeren
+    // Ringe das Radhaus begrenzen; im Mittelteil wird der Radausschnitt geschlossen (Boden eben).
     const g = new ExtrudeGeometry(profileShape(d), {
-      depth: d.hw * 2 - bevel * 2,
+      depth,
+      steps: 5,
       bevelEnabled: true,
       bevelThickness: bevel,
       bevelSize: bevel,
@@ -108,13 +115,29 @@ function useBodyGeometry(d: VanDims) {
       bevelSegments: 5,
       curveSegments: 24,
     });
-    // Shape (u=Y, v=Z, Extrusion=w) -> Fahrzeug (x=w-Mitte, y=u, z=v)
+    const zb = d.zg + 230;
+    const archR = 395;
+    const ac = d.zg + d.wheelR;
+    const onArch = (u: number, v: number) => v > zb + 0.5 && [d.rearAxle, d.frontAxle].some((ax) => Math.abs(Math.hypot(u - ax, v - ac) - archR) < 3);
+    // Tiefe w -> Querlage x (stückweise linear)
+    const wk = [-bevel, 0, depth * 0.2, depth * 0.4, depth * 0.6, depth * 0.8, depth, depth + bevel];
+    const xk = [-d.hw, -d.hw + bevel, -d.hw + WHEELHOUSE, -d.hw + WHEELHOUSE + 2, d.hw - WHEELHOUSE - 2, d.hw - WHEELHOUSE, d.hw - bevel, d.hw];
+    const mapW = (w: number) => {
+      for (let k = 0; k < wk.length - 1; k++) {
+        if (w <= wk[k + 1]! + 1e-6) {
+          const t = (w - wk[k]!) / (wk[k + 1]! - wk[k]!);
+          return xk[k]! + t * (xk[k + 1]! - xk[k]!);
+        }
+      }
+      return d.hw;
+    };
     const pos = g.attributes.position!;
     for (let i = 0; i < pos.count; i++) {
       const u = pos.getX(i);
-      const v = pos.getY(i);
-      const w = pos.getZ(i) - (d.hw - bevel);
-      const xr = w / d.hw; // -1..1
+      let v = pos.getY(i);
+      const x0 = mapW(pos.getZ(i));
+      if (Math.abs(x0) < d.hw - WHEELHOUSE - 1 && onArch(u, v)) v = zb;
+      const xr = x0 / d.hw;
       pos.setXYZ(i, xr * halfWidthAt(d, u, v), u, v);
     }
     pos.needsUpdate = true;

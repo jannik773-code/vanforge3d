@@ -3,6 +3,7 @@ import { addCabinet, addPanel, addSolid, createProject, deleteNodes, duplicateNo
 import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
+import { findProduct } from "../core/products";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
@@ -73,6 +74,16 @@ export const actions = {
     let id = "";
     st().commit("Quader hinzufügen", (d) => {
       id = addSolid(d, { position: at ?? { x: -150, y: 900, z: 0 } }).id;
+    });
+    if (id) st().select([id]);
+  },
+  /** Fertiges Kaufteil (Kühlbox, Powerstation) mit Herstellermaßen einfügen, Standard: Laderaummitte auf dem Boden. */
+  addProduct(productId: string, at?: Vec3) {
+    const pr = findProduct(productId);
+    if (!pr) return;
+    let id = "";
+    st().commit("Bauteil einfügen", (d) => {
+      id = addSolid(d, { name: `${pr.manufacturer} ${pr.model}`, size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
     });
     if (id) st().select([id]);
   },

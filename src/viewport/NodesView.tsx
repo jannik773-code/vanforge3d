@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
+import { findProduct } from "../core/products";
 import { grainAxis, lookOf, makeBoxGeometry, surfaceOf, textureFor, TILE_MM, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
 import type { GroupNode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
@@ -73,8 +74,9 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   const selected = ctx.selection.has(node.id);
   const collided = ctx.collided.has(node.id);
   const onPointerDown = usePartPointer(node);
-  const look = lookOf(mat);
-  const color = mat?.color ?? "#cccccc";
+  const product = findProduct(node.productId);
+  const look = product ? "plastic" : lookOf(mat);
+  const color = product?.color ?? mat?.color ?? "#cccccc";
   const geometry = useMemo(
     () => makeBoxGeometry(node.size, TILE_MM[look], grainAxis(node), node.id),
     [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look],

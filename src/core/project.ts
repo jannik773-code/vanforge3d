@@ -67,9 +67,11 @@ export function addPanel(project: Project, opts: { name?: string; size?: Vec3; p
   return node;
 }
 
-export function addSolid(project: Project, opts: { name?: string; size?: Vec3; position?: Vec3; materialId?: string } = {}): PartNode {
-  const n = addPanel(project, { ...opts, name: opts.name ?? "Quader", size: opts.size ?? { x: 300, y: 300, z: 300 }, materialId: opts.materialId ?? "plastic" });
+export function addSolid(project: Project, opts: { name?: string; size?: Vec3; position?: Vec3; materialId?: string; productId?: string } = {}): PartNode {
+  const { productId, ...rest } = opts;
+  const n = addPanel(project, { ...rest, name: opts.name ?? "Quader", size: opts.size ?? { x: 300, y: 300, z: 300 }, materialId: opts.materialId ?? "plastic" });
   n.category = "solid";
+  if (productId) n.productId = productId;
   return n;
 }
 

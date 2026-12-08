@@ -100,6 +100,8 @@ export interface PartNode extends NodeBase {
   role?: string;
   /** Griff, der per Klick das nächstgelegene Gelenk öffnet/schließt. */
   isHandle?: boolean;
+  /** Fertiges Kaufteil (core/products.ts): Gewicht und Quelle laut Hersteller. */
+  productId?: string;
 }
 
 export interface GroupNode extends NodeBase {

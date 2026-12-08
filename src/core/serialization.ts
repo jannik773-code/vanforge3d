@@ -54,6 +54,7 @@ const part = z.object({
   edges: z.object({ front: z.boolean(), back: z.boolean(), left: z.boolean(), right: z.boolean() }),
   role: z.string().optional(),
   isHandle: z.boolean().optional(),
+  productId: z.string().optional(),
 });
 const group = z.object({ ...base, type: z.literal("group"), generator: cabinet.optional(), joint: joint.optional(), role: z.string().optional() });
 

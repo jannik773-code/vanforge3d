@@ -3,6 +3,7 @@ import { defaultCabinetParams } from "../core/generators";
 import { PANEL_THICKNESS_PRESETS } from "../core/materials";
 import type { CabinetParams, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
+import { PRODUCTS } from "../core/products";
 import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
@@ -31,6 +32,15 @@ function libraryItems(openWizard: (preset: string) => void): { title: string; it
     {
       title: "Möbel & Schubladen",
       items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: `${v.params.width} × ${v.params.depth} × ${v.params.height} mm – Assistent`, run: () => openWizard(k) })),
+    },
+    {
+      title: "Kühlboxen & Powerstations",
+      items: PRODUCTS.map((pr) => ({
+        key: `product-${pr.id}`,
+        label: `${pr.manufacturer} ${pr.model}`,
+        hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg · ${pr.spec}`,
+        run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
+      })),
     },
     {
       title: "Individuelle Objekte",
@@ -92,6 +102,7 @@ export function handleLibraryDrop(e: React.DragEvent) {
     const t = key === "panel-v" ? 15 : Number(key.slice(6));
     actions.addPanel(t, key === "panel-v" ? "vertical" : "horizontal", at);
   } else if (key === "solid") actions.addSolid(at);
+  else if (key.startsWith("product-")) actions.addProduct(key.slice(8), at);
   else if (CABINET_PRESETS[key]) {
     const preset = CABINET_PRESETS[key]!;
     actions.addCabinet(preset.params, preset.name, at ? { x: at.x - preset.params.width / 2, y: at.y, z: at.z } : undefined);

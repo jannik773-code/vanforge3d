@@ -3,6 +3,7 @@ import { computeBom } from "../core/bom";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { addCabinet, addPanel, addSolid } from "../core/project";
+import { PRODUCTS, findProduct } from "../core/products";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { actions } from "./actions";
@@ -275,9 +276,20 @@ export function NewPartDialog() {
   const [size, setSize] = useState<Vec3>(type.size);
   const [materialId, setMaterialId] = useState(type.materialId);
   const [place, setPlace] = useState<"center" | "left" | "right" | "rear">("center");
+  const [productId, setProductId] = useState<string | null>(null);
+  const product = findProduct(productId ?? undefined);
+  const pickProduct = (id: string) => {
+    const pr = findProduct(id)!;
+    setProductId(id);
+    setTypeId(pr.kind === "fridge" ? "fridge" : "power");
+    setName(`${pr.manufacturer} ${pr.model}`);
+    setSize({ ...pr.size });
+    setMaterialId("plastic");
+  };
   const close = () => setUi({ dialog: null });
   const pickType = (id: string) => {
     const t = PART_TYPES.find((x) => x.id === id)!;
+    setProductId(null);
     setTypeId(id);
     setName(t.label.replace(/ \(.*\)$/, ""));
     setSize(t.size);
@@ -299,7 +311,7 @@ export function NewPartDialog() {
       if (type.kind === "panel") {
         const axis = size.z <= size.x && size.z <= size.y ? "z" : size.x <= size.y ? "x" : "y";
         id = addPanel(d, { name, size, position: pos, materialId, thicknessAxis: axis }).id;
-      } else id = addSolid(d, { name, size, position: pos, materialId }).id;
+      } else id = addSolid(d, { name, size, position: pos, materialId, ...(productId ? { productId } : {}) }).id;
     });
     if (id) useStore.getState().select([id]);
     useStore.getState().toast("success", `„${name}“ eingefügt. Zum Verschieben einfach mit der Maus ziehen oder Pfeiltasten nutzen.`);
@@ -311,11 +323,27 @@ export function NewPartDialog() {
       <div className="newpart">
         <div className="type-grid" role="listbox" aria-label="Bauteiltyp">
           {PART_TYPES.map((t) => (
-            <button key={t.id} className={`type-card ${t.id === typeId ? "active-card" : ""}`} onClick={() => pickType(t.id)} data-testid={`np-type-${t.id}`}>
+            <button key={t.id} className={`type-card ${t.id === typeId && !productId ? "active-card" : ""}`} onClick={() => pickType(t.id)} data-testid={`np-type-${t.id}`}>
               {t.label}
             </button>
           ))}
         </div>
+        <h4 className="np-head">Fertige Produkte (Herstellermaße)</h4>
+        <div className="type-grid" role="listbox" aria-label="Fertige Produkte">
+          {PRODUCTS.map((pr) => (
+            <button key={pr.id} className={`type-card ${pr.id === productId ? "active-card" : ""}`} onClick={() => pickProduct(pr.id)} data-testid={`np-product-${pr.id}`}>
+              {pr.manufacturer} {pr.model}
+              <small>
+                {pr.kind === "fridge" ? "Kühlbox" : "Powerstation"} · {pr.spec}
+              </small>
+            </button>
+          ))}
+        </div>
+        {product && (
+          <p className="hint">
+            Quelle: {product.source} – {product.status === "BESTAETIGT" ? "Herstellerangabe" : "nicht vom Hersteller bestätigt"}. {product.note ?? ""}
+          </p>
+        )}
         {type.kind === "cabinet" ? (
           <p className="hint">Möbel mit Schubladen werden im Möbel-Assistenten erstellt (Plattenstärke, Schubladen, Auszug, Kollisionsprüfung).</p>
         ) : (
@@ -346,7 +374,7 @@ export function NewPartDialog() {
                 <option value="rear">Hinten an der Ladekante</option>
               </select>
             </label>
-            <p className="hint">Vorgabemaße sind typische Beispielwerte. Bitte die Maße deines Geräts eintragen.</p>
+            {!product && <p className="hint">Vorgabemaße sind typische Beispielwerte. Bitte die Maße deines Geräts eintragen.</p>}
           </div>
         )}
       </div>

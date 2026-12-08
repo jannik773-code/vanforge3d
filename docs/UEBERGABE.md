@@ -36,6 +36,8 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - Verschieben: Möbel direkt mit der Maus auf der Bodenebene ziehen (Fangraster), Umschalt = Höhe; Pfeiltasten = Rasterschritt (Umschalt ×10), Bild↑/↓ = Höhe, R = 90° drehen. Gizmo vergrößert.
 - „＋ Neues Bauteil“ (Toolbar, Bibliothek, Taste N): Typ (Kühlbox, Powerstation, Batterie, Wassertank, Toilette, Kocher, Staubox, Matratze, Holzplatte, Schrank → Assistent, frei), Maße, Material, Platzierung.
 - E2E-Tests N1 (neues Bauteil) und N2 (Ziehen + Pfeiltasten) ergänzt.
+- Radausschnitt der Außenhaut nur im Radhaus (270 mm je Seite), keine durchgehende „Rolle“ mehr.
+- Kaufteile (`src/core/products.ts`): Dometic CFX3 35, CFX3 45, CFF 45, Truma Cooler C44 (Herstellerangaben, BESTÄTIGT), Alpicool TWW35 (nur Händlerangabe, GESCHÄTZT), Berger Energy BEPS 1200 (1.024 Wh / 1.200 W) und EcoFlow DELTA 2 (1.024 Wh / 1.800 W). Mit Quelle, Art.-Nr., Gewicht. In der Stückliste zählt das Herstellergewicht. Feld `productId` am Bauteil (optional, Schema unverändert v1). Test N3.
 
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
@@ -70,9 +72,9 @@ CSV-Export (Excel), JSON- und GLB-Export.
 | Prüfung | Ergebnis |
 |---|---|
 | `npm run typecheck` (TypeScript 7, strict) | fehlerfrei |
-| `npm test` (Vitest) | **42/42 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
+| `npm test` (Vitest) | **44/44 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
 | `cargo test` (Rust) | **4/4 bestanden** – atomisches Speichern, Sicherung, beschädigte Datei überschreibt keine Sicherung, Autosave-Rotation |
-| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **10/10 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G, N1, N2 |
+| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **11/11 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G, N1, N2, N3 |
 | Desktop-App (Linux, Release, Xvfb) | startet, rendert, Status „Desktop · offline“ (Screenshot docs/screenshot-desktop-linux.png) |
 | Windows-Installer (GitHub-Actions-Build) | **auf Windows x64 des Nutzers installiert und gestartet (08.12.2026)**: Installation nach A:\Programme\VanForge\VanForge 3D, Startmenü-Verknüpfung, `.vanforge`-Dateizuordnung, WebView2 vorhanden, ca. 400 MB RAM |
 | Windows-Oberflächentest (Computer Use) | Beispielprojekt laden, „Alle öffnen/schließen“, Heckschublade mit der Maus bis 600 mm ziehen (Grenze eingehalten, „Bewegungsweg frei“), Stückliste & Materialbedarf geöffnet – **bestanden**. Dabei gefunden und behoben: (1) Fehlwarnung „Abstand zu Laderaumboden 0,0 mm“ für Möbel auf dem Boden, (2) 3D-Beschriftungen lagen über Dialogen. Speichern/Öffnen (A) und Kalibrierung (D) auf Windows noch nicht per Oberfläche geprüft |
