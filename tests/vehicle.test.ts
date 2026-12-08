@@ -141,3 +141,13 @@ describe("Statische Prüfung im ausgezogenen Zustand", () => {
     expect(iss.some((i) => i.kind === "opening" && Math.abs((i.depth ?? 0) - 20) < 1e-6)).toBe(true);
   });
 });
+
+describe("Fahrzeugschein-Daten des Nutzerfahrzeugs", () => {
+  it("neues Projekt: L2, F.2 2400 kg, G konservativ 1692 kg -> 708 kg Zuladung", () => {
+    const p = createProject();
+    const ms = resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides);
+    expect(p.vehicle.variant).toBe("L2");
+    expect(ms.get("ext.length")!.value).toBe(4753);
+    expect(ms.get("weight.gvw")!.value! - ms.get("weight.empty")!.value!).toBe(708);
+  });
+});

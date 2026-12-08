@@ -113,6 +113,7 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const seatOff = need(ms, "cab.seatBackOffsetY");
   const seatW = need(ms, "cab.seatWidth");
   const seatH = need(ms, "cab.seatHeight");
+  const benchW = need(ms, "cab.benchWidth");
 
   const hw = W.v / 2;
   const cabEnd = Lsc.v + 300;
@@ -183,7 +184,10 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const seatTol = Math.max(seatOff.tol, seatW.tol, seatH.tol);
   const seatX = Math.min(hw - 60, 420);
   s.push(box("seat-driver", "Fahrersitz (Lehne, hinterste Stellung)", "seat", "cab", { x: -seatX - seatW.v / 2, y: seatY, z: 0 }, { x: -seatX + seatW.v / 2, y: seatY + 650, z: seatH.v }, seatStatus, seatTol));
-  s.push(box("seat-passenger", "Beifahrersitz (Lehne, hinterste Stellung)", "seat", "cab", { x: seatX - seatW.v / 2, y: seatY, z: 0 }, { x: seatX + seatW.v / 2, y: seatY + 650, z: seatH.v }, seatStatus, seatTol));
+  // Doppel-Beifahrersitzbank (Fahrzeug des Nutzers): von der rechten Wand nach innen
+  const benchX1 = hw - 40;
+  const benchX0 = Math.max(-seatX + seatW.v / 2 + 40, benchX1 - benchW.v);
+  s.push(box("seat-passenger", "Doppel-Beifahrersitzbank (Lehne)", "seat", "cab", { x: benchX0, y: seatY, z: 0 }, { x: benchX1, y: seatY + 650, z: seatH.v }, worstStatus(seatStatus, benchW.s), Math.max(seatTol, benchW.tol)));
   s.push(box("dashboard", "Armaturentafel (Lage aus Smart-Cargo-Länge abgeleitet)", "body", "cab", { x: -hw, y: Lsc.v, z: 350 }, { x: hw, y: cabEnd, z: 950 }, worstStatus(Lsc.s, "GESCHAETZT"), 100));
 
   // Ausbauschichten (vereinfachte Aufbauannahme: konstante Stärke an ebenen Ersatzflächen)

@@ -48,7 +48,7 @@ CSV-Export (Excel), JSON- und GLB-Export.
 
 * Fahrzeugkörper sind vereinfachte Quader. 11 der für die Geometrie verwendeten Maße sind GESCHÄTZT; Ergebnisse in
   deren Nähe werden als „möglicher Konflikt“ gemeldet – das ist Absicht, aber zahlreich, bis gemessen wurde.
-* Kastenwagen oder Doppelkabine sowie L1/L2 sind für HSN 5013/TSN AOM nicht amtlich bestätigt (siehe FAHRZEUGDATEN.md).
+* Fahrzeug laut Fahrzeugschein und Nutzerangabe: L2-Kastenwagen, Fahrersitz + Doppel-Beifahrerbank (Bankbreite GESCHÄTZT). Zuladung konservativ 708 kg (G-Höchstwert 1.692 kg).
 * Gelenkwerte (Schublade auf/zu) sind Bedienzustand und erzeugen keinen Undo-Schritt.
 * Die Bewegungsprüfung läuft im Hauptthread; bei sehr vielen Schubladen und feiner Schrittweite kann die Oberfläche kurz stocken.
 * Messwerkzeug misst zwischen angeklickten Oberflächenpunkten, ohne Fang auf Kanten.

@@ -50,6 +50,7 @@ export interface VehicleDefinition {
   bodyFacts: {
     slidingDoorSide: "right" | "left" | "both";
     partitionRemoved: boolean;
+    frontSeating?: "driver+passenger" | "driver+doubleBench";
   };
   sources: SourceRef[];
   measurements: MeasurementDef[];

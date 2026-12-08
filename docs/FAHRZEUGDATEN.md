@@ -9,15 +9,15 @@ Stand der Prüfung: 08.12.2026. Maschinenlesbar in `src/vehicle/data/toyota-proa
 |---|---|---|
 | HSN 5013 | Toyota | ABGELEITET |
 | TSN AOM | Eine Versicherungs-Typklassen-Datenbank (BavariaDirekt) ordnet 5013/AOM dem **„Proace City Doppelkabine L2 1.5 D-4D, 96 kW (130 PS)“** zu (Schalt- und Automatikvariante). | ABGELEITET, **nicht amtlich** |
-| Kastenwagen oder Doppelkabine | nicht sicher bestimmbar | UNBEKANNT |
-| L1 / L2 | Hinweis auf L2, aber nicht bestätigt | UNBEKANNT |
+| Kastenwagen oder Doppelkabine | **Kastenwagen** mit Fahrersitz und Doppel-Beifahrersitzbank (Angabe des Nutzers, 08.12.2026) | GEMESSEN (Nutzerangabe) |
+| L1 / L2 | **L2** – Zulassungsbescheinigung Feld 18: 4.753 mm | BESTÄTIGT (Fahrzeugschein) |
 
 **Wichtig:** Eine amtliche KBA-Auskunft zu HSN/TSN war online nicht verfügbar. Bitte am Fahrzeug bzw. in der
 Zulassungsbescheinigung Teil I prüfen:
 
 * Feld 18 (Länge): 4.403 mm = L1, 4.753 mm = L2
 * Feld 19 (Breite), Feld 20 (Höhe)
-* Feld F.2 (zulässige Gesamtmasse) und G (Leermasse) – für die Zuladungsprüfung
+* Feld F.2 und G: 2.400 kg bzw. 1.505–1.692 kg (vom Nutzer übermittelt, 08.12.2026); VanForge rechnet konservativ mit 1.692 kg Leermasse = 708 kg Zuladung
 * Ob eine zweite Sitzreihe / ein Trenngitter hinter Reihe 2 verbaut war (Doppelkabine)
 
 Die Software startet mit **L2** (umschaltbar im Reiter „Fahrzeug“).

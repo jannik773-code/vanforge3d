@@ -14,7 +14,16 @@ export function createProject(name = "Neues Projekt"): Project {
   return {
     schemaVersion: SCHEMA_VERSION,
     meta: { name, createdAt: now, modifiedAt: now, appVersion: APP_VERSION, notes: "" },
-    vehicle: { definitionId: PROACE_CITY.id, definitionVersion: PROACE_CITY.version, variant: "L2", overrides: {} },
+    vehicle: {
+      definitionId: PROACE_CITY.id,
+      definitionVersion: PROACE_CITY.version,
+      // L2 laut Zulassungsbescheinigung Feld 18 (4.753 mm) des Nutzerfahrzeugs
+      variant: "L2",
+      overrides: {
+        "weight.gvw": { value: 2400, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: "Zulassungsbescheinigung Feld F.2" },
+        "weight.empty": { value: 1692, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: "Zulassungsbescheinigung Feld G: 1.505–1.692 kg; konservativ der Höchstwert (kleinste Zuladung). Tatsächliches Fahrzeug wiegen!" },
+      },
+    },
     layers: defaultLayers(),
     materials: defaultMaterials(),
     settings: {

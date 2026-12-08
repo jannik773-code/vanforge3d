@@ -2,20 +2,21 @@
   "id": "toyota-proace-city-2019",
   "version": "0.1.0",
   "manufacturer": "Toyota",
-  "model": "Proace City (Typ E, ab 2019) – Kastenwagen",
+  "model": "Proace City (Typ E, ab 2019) – Kastenwagen L2",
   "identification": {
     "hsn": "5013",
     "tsn": "AOM",
-    "status": "ABGELEITET",
+    "status": "GEMESSEN",
     "sourceIds": [
       "bavariadirekt-5013-aom"
     ],
-    "note": "Eine Versicherungs-Datenbank ordnet 5013/AOM dem 'Proace City Doppelkabine L2 1.5 D-4D, 96 kW' (Schalt- und Automatikgetriebe) zu. Das ist keine amtliche KBA-Auskunft. L1/L2 und Aufbau (Kastenwagen oder Doppelkabine) müssen über Zulassungsbescheinigung Feld 18 (Länge) und Sichtprüfung bestätigt werden."
+    "note": "Fahrzeugschein des Nutzers (08.12.2026): Feld 18 Länge 4.753 mm => L2; F.2 2.400 kg; G 1.505–1.692 kg. Laut Nutzer Kastenwagen (keine Doppelkabine) mit Fahrersitz und Doppel-Beifahrersitzbank. Eine Versicherungs-Datenbank ordnet 5013/AOM einer Doppelkabine zu (nicht amtlich, widerspricht der Nutzerangabe)."
   },
   "coordinateSystem": "X Breite (+ rechts, Schiebetürseite), Y Länge (+ nach vorne, 0 = hintere Ladekante), Z Höhe (+ oben, 0 = Laderaumboden-Blech). Einheit mm.",
   "bodyFacts": {
     "slidingDoorSide": "right",
-    "partitionRemoved": true
+    "partitionRemoved": true,
+    "frontSeating": "driver+doubleBench"
   },
   "sources": [
     {
@@ -551,6 +552,20 @@
       "note": "Höhenlage Kabinenboden zu Laderaumboden UNBEKANNT."
     },
     {
+      "key": "cab.benchWidth",
+      "label": "Doppel-Beifahrersitzbank Breite",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "all": 800
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 80,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Laut Nutzer: Fahrersitz + Doppelbank für zwei Beifahrer. Breite nicht dokumentiert – bitte messen."
+    },
+    {
       "key": "weight.gvw",
       "label": "Zulässige Gesamtmasse (F.2)",
       "group": "Gewicht",
@@ -580,12 +595,9 @@
     }
   ],
   "openQuestions": [
-    "L1 oder L2? Feld 18 der Zulassungsbescheinigung (4403 mm = L1, 4753 mm = L2).",
-    "Kastenwagen oder Doppelkabine (zweite Sitzreihe/Trennwand hinter Reihe 2)?",
     "Radkasten: Länge, Höhe, Lage und Kontur.",
     "Lage und Breite der Schiebetüröffnung entlang Y.",
     "Wandkontur/Dachkrümmung in mehreren Querschnitten.",
-    "Lage der Zurrösen und Gewindepunkte.",
-    "Zulässige Gesamtmasse und Leermasse (F.2 / G)."
+    "Lage der Zurrösen und Gewindepunkte."
   ]
 }
