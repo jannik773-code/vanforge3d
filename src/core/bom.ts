@@ -1,0 +1,135 @@
+import type { Axis, Material, PartNode, Project } from "./model";
+import { indexNodes, topLevelAncestor } from "./transforms";
+
+export interface BomRow {
+  partNos: string[];
+  name: string;
+  /** größere Plattenabmessung */
+  length: number;
+  width: number;
+  thickness: number;
+  materialId: string;
+  materialName: string;
+  count: number;
+  edges: string;
+  assembly: string;
+  /** m² je Stück */
+  area: number;
+  /** kg gesamt, GESCHÄTZT aus Richtdichte */
+  weightKgEstimated: number;
+  category: PartNode["category"];
+}
+
+export interface BomSummary {
+  rows: BomRow[];
+  totalWeightKgEstimated: number;
+  materialAreas: { materialName: string; thickness: number; areaM2: number; sheets: number | null; cost: number | null }[];
+}
+
+function panelDims(p: PartNode): { length: number; width: number; thickness: number } {
+  const axes: Axis[] = ["x", "y", "z"];
+  const t = p.size[p.thicknessAxis];
+  const others = axes.filter((a) => a !== p.thicknessAxis).map((a) => p.size[a]);
+  const [a, b] = others as [number, number];
+  return { length: Math.max(a, b), width: Math.min(a, b), thickness: t };
+}
+
+function edgesText(p: PartNode): string {
+  const e = p.edges;
+  const list = [e.front && "vorne", e.back && "hinten", e.left && "links", e.right && "rechts"].filter(Boolean);
+  return list.length ? list.join(", ") : "–";
+}
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+export function computeBom(project: Project): BomSummary {
+  const index = indexNodes(project.nodes);
+  const mats = new Map<string, Material>(project.materials.map((m) => [m.id, m]));
+  const groups = new Map<string, BomRow>();
+  let total = 0;
+  for (const n of project.nodes) {
+    if (n.type !== "part") continue;
+    const d = panelDims(n);
+    const mat = mats.get(n.materialId);
+    const top = index.get(topLevelAncestor(n.id, index));
+    const assembly = top && top.id !== n.id ? top.name : "–";
+    const vol = (n.size.x * n.size.y * n.size.z) / 1e9; // m³
+    const kg = vol * (mat?.density ?? 0);
+    total += kg;
+    const key = [n.category, n.name.replace(/\s*S\d+$/, ""), r1(d.length), r1(d.width), r1(d.thickness), n.materialId, edgesText(n), assembly].join("|");
+    const row = groups.get(key);
+    if (row) {
+      row.count += 1;
+      row.partNos.push(n.partNo);
+      row.weightKgEstimated += kg;
+    } else {
+      groups.set(key, {
+        partNos: [n.partNo],
+        name: n.name,
+        length: r1(d.length),
+        width: r1(d.width),
+        thickness: r1(d.thickness),
+        materialId: n.materialId,
+        materialName: mat?.name ?? n.materialId,
+        count: 1,
+        edges: edgesText(n),
+        assembly,
+        area: (d.length * d.width) / 1e6,
+        weightKgEstimated: kg,
+        category: n.category,
+      });
+    }
+  }
+  const rows = [...groups.values()].sort((a, b) => a.assembly.localeCompare(b.assembly, "de") || a.partNos[0]!.localeCompare(b.partNos[0]!));
+  const areaMap = new Map<string, { materialName: string; thickness: number; areaM2: number; mat?: Material }>();
+  for (const r of rows) {
+    if (r.category !== "panel") continue;
+    const k = `${r.materialId}|${r.thickness}`;
+    const cur = areaMap.get(k) ?? { materialName: r.materialName, thickness: r.thickness, areaM2: 0, ...(mats.get(r.materialId) ? { mat: mats.get(r.materialId)! } : {}) };
+    cur.areaM2 += r.area * r.count;
+    areaMap.set(k, cur);
+  }
+  const materialAreas = [...areaMap.values()].map((a) => {
+    const sf = a.mat?.sheetFormat;
+    // Plattenanzahl nur als Untergrenze (reine Flächenrechnung ohne Verschnittoptimierung)
+    const sheets = sf ? Math.ceil(a.areaM2 / ((sf.length * sf.width) / 1e6)) : null;
+    const cost = a.mat?.pricePerM2 != null ? a.areaM2 * a.mat.pricePerM2 : null;
+    return { materialName: a.materialName, thickness: a.thickness, areaM2: a.areaM2, sheets, cost };
+  });
+  return { rows, totalWeightKgEstimated: total, materialAreas };
+}
+
+const num = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d, minimumFractionDigits: 0, useGrouping: false });
+
+function csvCell(s: string): string {
+  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** CSV für Excel (deutsches Gebietsschema): Semikolon, Dezimalkomma, UTF-8 mit BOM. */
+export function bomToCsv(bom: BomSummary, projectName: string): string {
+  const head = ["Bauteilnummern", "Bezeichnung", "Länge [mm]", "Breite [mm]", "Stärke [mm]", "Material", "Anzahl", "Kantenbearbeitung", "Baugruppe", "Kategorie", "Gewicht gesamt [kg] (GESCHÄTZT)"];
+  const lines = [head.join(";")];
+  for (const r of bom.rows) {
+    lines.push(
+      [
+        r.partNos.join(" "),
+        r.name,
+        num(r.length),
+        num(r.width),
+        num(r.thickness),
+        r.materialName,
+        String(r.count),
+        r.edges,
+        r.assembly,
+        r.category === "panel" ? "Platte" : r.category === "hardware" ? "Beschlag" : "Körper",
+        num(r.weightKgEstimated, 2),
+      ]
+        .map(csvCell)
+        .join(";"),
+    );
+  }
+  lines.push("");
+  lines.push(`Projekt;${csvCell(projectName)}`);
+  lines.push(`Gesamtgewicht Einbauten [kg] (GESCHÄTZT aus Richtdichten);${num(bom.totalWeightKgEstimated, 2)}`);
+  return "﻿" + lines.join("\r\n") + "\r\n";
+}

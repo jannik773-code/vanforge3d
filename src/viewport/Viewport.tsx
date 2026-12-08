@@ -1,0 +1,257 @@
+import { useEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from "@react-three/drei";
+import { Box3, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
+import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } from "../core/units";
+import { useStore } from "../state/store";
+import { useVehicle } from "../state/derived";
+import { VehicleView } from "./VehicleView";
+import { NodesView } from "./NodesView";
+import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
+import { findNode } from "../core/project";
+import { formatMm } from "../core/units";
+
+/** Kamera-Voreinstellungen in Fahrzeugkoordinaten (mm): Ziel = Laderaummitte */
+function viewTarget(L: number, H: number) {
+  return cadToThree({ x: 0, y: L / 2 + 300, z: H / 2 });
+}
+
+function CameraRig({ L, H }: { L: number; H: number }) {
+  const view = useStore((s) => s.ui.view);
+  const nonce = useStore((s) => s.ui.viewNonce);
+  const focusNonce = useStore((s) => s.ui.focusNonce);
+  const { camera, controls } = useThree();
+  useEffect(() => {
+    const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
+    const t = viewTarget(L, H);
+    const d = 5.5;
+    const pos: Record<string, Vector3> = {
+      persp: new Vector3(t.x + 3.2, t.y + 2.4, t.z + 3.6),
+      top: new Vector3(t.x, t.y + d, t.z + 0.0001),
+      left: new Vector3(t.x - d, t.y, t.z),
+      right: new Vector3(t.x + d, t.y, t.z),
+      front: new Vector3(t.x, t.y, t.z - d),
+      rear: new Vector3(t.x, t.y, t.z + d),
+      eye: cadToThree({ x: 0, y: -350, z: 1050 }),
+    };
+    let target = t;
+    if (view === "eye") target = cadToThree({ x: 0, y: L, z: 800 });
+    camera.position.copy(pos[view]!);
+    camera.up.set(0, 1, 0);
+    if ("zoom" in camera && (camera as { isOrthographicCamera?: boolean }).isOrthographicCamera) {
+      (camera as unknown as { zoom: number; updateProjectionMatrix: () => void }).zoom = 180;
+      (camera as unknown as { updateProjectionMatrix: () => void }).updateProjectionMatrix();
+    }
+    camera.lookAt(target);
+    if (ctrl) {
+      ctrl.target.copy(target);
+      ctrl.update();
+    }
+  }, [view, nonce, camera, controls, L, H]);
+  // Fokus auf Auswahl
+  useEffect(() => {
+    if (!focusNonce) return;
+    const sel = useStore.getState().selection;
+    const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
+    const box = new Box3();
+    for (const id of sel) {
+      const o = objectRegistry.get(id);
+      if (o) box.expandByObject(o);
+    }
+    if (box.isEmpty() || !ctrl) return;
+    const c = box.getCenter(new Vector3());
+    const size = box.getSize(new Vector3()).length();
+    const dir = new Vector3().subVectors(camera.position, ctrl.target).normalize();
+    camera.position.copy(c.clone().add(dir.multiplyScalar(Math.max(0.8, size * 2.2))));
+    ctrl.target.copy(c);
+    ctrl.update();
+  }, [focusNonce, camera, controls]);
+  return null;
+}
+
+function Animator() {
+  const step = useStore((s) => s.stepAnimations);
+  useFrame(() => step(performance.now()));
+  return null;
+}
+
+/** Globale Schnittebene (wirkt auf alle Materialien, auch Fahrzeug) */
+function SectionPlane() {
+  const section = useStore((s) => s.ui.section);
+  const { gl } = useThree();
+  useEffect(() => {
+    if (!section.enabled) {
+      gl.clippingPlanes = [];
+      return;
+    }
+    // CAD-Achse -> Three-Normal; behalten wird die Seite "kleiner als value" (bzw. größer bei flip)
+    const n = section.axis === "x" ? new Vector3(-1, 0, 0) : section.axis === "y" ? new Vector3(0, 0, 1) : new Vector3(0, -1, 0);
+    const p = cadToThree({ x: section.axis === "x" ? section.value : 0, y: section.axis === "y" ? section.value : 0, z: section.axis === "z" ? section.value : 0 });
+    if (section.flip) n.negate();
+    gl.clippingPlanes = [new Plane().setFromNormalAndCoplanarPoint(n, p)];
+    return () => {
+      gl.clippingPlanes = [];
+    };
+  }, [section, gl]);
+  return null;
+}
+
+function SelectionGizmo() {
+  const selection = useStore((s) => s.selection);
+  const project = useStore((s) => s.project);
+  const mode = useStore((s) => s.ui.transformMode);
+  const measure = useStore((s) => s.ui.measureMode);
+  useRegistryVersion((s) => s.v);
+  const primary = selection.length === 1 ? selection[0]! : null;
+  const node = primary ? findNode(project, primary) : undefined;
+  // Gelenk-Unterbaugruppen werden über ihr Gelenk bewegt, nicht frei verschoben
+  if (!node || node.locked || measure) return null;
+  if (node.type === "group" && node.joint) return null;
+  const parentHasJoint = node.parentId ? project.nodes.some((n) => n.id === node.parentId && n.type === "group" && !!n.joint) : false;
+  if (node.parentId && node.parentId.length > 0 && parentHasJoint) return null;
+  const obj = objectRegistry.get(node.id);
+  if (!obj) return null;
+  const s = project.settings;
+  return (
+    <TransformControls
+      object={obj}
+      mode={mode}
+      space="local"
+      size={0.8}
+      {...(s.snapEnabled ? { translationSnap: s.gridMm, rotationSnap: s.rotationSnapDeg * DEG2RAD } : {})}
+      showX={mode === "translate" || useStore.getState().ui.expert}
+      showY={mode === "translate" || useStore.getState().ui.expert}
+      onMouseUp={() => {
+        const st = useStore.getState();
+        const n = findNode(st.project, node.id);
+        if (!n) return;
+        const grid = st.project.settings.snapEnabled ? st.project.settings.gridMm : 0;
+        const pos = { x: roundTo(snap(obj.position.x, grid), 4), y: roundTo(snap(obj.position.y, grid), 4), z: roundTo(snap(obj.position.z, grid), 4) };
+        const rot = { x: roundTo(obj.rotation.x * RAD2DEG, 4), y: roundTo(obj.rotation.y * RAD2DEG, 4), z: roundTo(obj.rotation.z * RAD2DEG, 4) };
+        st.commit(mode === "translate" ? "Verschieben" : "Drehen", (d) => {
+          const dn = findNode(d, node.id);
+          if (dn) dn.transform = { position: pos, rotation: rot };
+        });
+      }}
+    />
+  );
+}
+
+function MeasureOverlay() {
+  const pts = useStore((s) => s.ui.measurePoints);
+  const active = useStore((s) => s.ui.measureMode);
+  if (!active || pts.length === 0) return null;
+  const a = pts[0]!;
+  const b = pts[1];
+  return (
+    <group>
+      <mesh position={[a.x, a.y, a.z]}>
+        <sphereGeometry args={[8, 12, 12]} />
+        <meshBasicMaterial color="#ffd166" depthTest={false} />
+      </mesh>
+      {b && (
+        <>
+          <mesh position={[b.x, b.y, b.z]}>
+            <sphereGeometry args={[8, 12, 12]} />
+            <meshBasicMaterial color="#ffd166" depthTest={false} />
+          </mesh>
+          <Line points={[[a.x, a.y, a.z], [b.x, b.y, b.z]]} color="#ffd166" lineWidth={2} depthTest={false} />
+          <Html position={[(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]} center style={{ pointerEvents: "none" }}>
+            <div className="scene-label measure">
+              {formatMm(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z))}
+              <br />
+              <small>
+                ΔX {formatMm(b.x - a.x)} · ΔY {formatMm(b.y - a.y)} · ΔZ {formatMm(b.z - a.z)}
+              </small>
+            </div>
+          </Html>
+        </>
+      )}
+    </group>
+  );
+}
+
+/** Ablage per Drag & Drop aus der Bibliothek: Strahl gegen den fertigen Boden */
+export const dropRef: { toCad: ((clientX: number, clientY: number) => { x: number; y: number; z: number } | null) | null } = { toCad: null };
+
+function DropBridge({ floorZ }: { floorZ: number }) {
+  const { camera, gl } = useThree();
+  useEffect(() => {
+    // Hilfsfunktion für automatisierte Oberflächentests: Bildschirmposition eines Knotens (Mitte des Hüllquaders)
+    (window as unknown as { __vanforgeScreenOf?: (id: string) => { x: number; y: number } | null }).__vanforgeScreenOf = (id) => {
+      const o = objectRegistry.get(id);
+      if (!o) return null;
+      const c = new Box3().setFromObject(o).getCenter(new Vector3()).project(camera);
+      const r = gl.domElement.getBoundingClientRect();
+      return { x: r.left + ((c.x + 1) / 2) * r.width, y: r.top + ((1 - c.y) / 2) * r.height };
+    };
+    (window as unknown as { __vanforgeNodes?: () => { id: string; name: string }[] }).__vanforgeNodes = () => useStore.getState().project.nodes.map((n) => ({ id: n.id, name: n.name }));
+    dropRef.toCad = (cx, cy) => {
+      const rect = gl.domElement.getBoundingClientRect();
+      const ndc = new Vector2(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+      const rc = new Raycaster();
+      rc.setFromCamera(ndc, camera);
+      const plane = new Plane(new Vector3(0, 1, 0), -floorZ * SCENE_SCALE);
+      const hit = rc.ray.intersectPlane(plane, new Vector3());
+      return hit ? worldToCad(hit) : null;
+    };
+    return () => {
+      dropRef.toCad = null;
+    };
+  }, [camera, gl, floorZ]);
+  return null;
+}
+
+export function Viewport() {
+  const { geometry, measurements, geometryError } = useVehicle();
+  const view = useStore((s) => s.ui.view);
+  const theme = useStore((s) => s.ui.theme);
+  const rootRef = useRef<Group>(null);
+  useEffect(() => {
+    sceneRootRef.current = rootRef.current;
+  });
+  const L = geometry?.dims.L ?? 2167;
+  const H = geometry?.dims.H ?? 1200;
+  const ortho = view === "top" || view === "left" || view === "right" || view === "front" || view === "rear";
+  const sill = measurements.get("door.rearSillHeight")?.value ?? 560;
+  const bg = theme === "dark" ? "#14171c" : "#e9edf2";
+  const floorZ = geometry?.usable.finishedFloorZ ?? 0;
+  const groundY = useMemo(() => -sill * SCENE_SCALE, [sill]);
+  return (
+    <div className="viewport" data-testid="viewport">
+      {geometryError && <div className="viewport-error">Fahrzeuggeometrie konnte nicht erzeugt werden: {geometryError}</div>}
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        gl={{ localClippingEnabled: true, antialias: true, preserveDrawingBuffer: true }}
+        onPointerMissed={(e) => {
+          if (e.button === 0 && !useStore.getState().ui.measureMode) useStore.getState().select([]);
+        }}
+      >
+        <color attach="background" args={[bg]} />
+        {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={200} />}
+        <OrbitControls makeDefault enableDamping dampingFactor={0.12} />
+        <CameraRig L={L} H={H} />
+        <Animator />
+        <SectionPlane />
+        <DropBridge floorZ={floorZ} />
+        <hemisphereLight args={["#dfe8f5", "#3a3328", 0.9]} />
+        <directionalLight position={[3, 6, 2]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
+        <directionalLight position={[-4, 3, -3]} intensity={0.5} />
+        <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#c6ccd4"} sectionColor={theme === "dark" ? "#3d4552" : "#9aa3ad"} fadeDistance={18} infiniteGrid />
+        <group ref={rootRef} rotation={SCENE_ROOT_ROTATION} scale={SCENE_SCALE}>
+          {geometry && <VehicleView geometry={geometry} measurements={measurements} />}
+          <NodesView />
+          <MeasureOverlay />
+        </group>
+        <SelectionGizmo />
+        <GizmoHelper alignment="bottom-right" margin={[70, 70]}>
+          <GizmoViewport axisColors={["#e5484d", "#3ccf7a", "#4c8dff"]} labels={["X", "Z", "−Y"]} labelColor="#fff" />
+        </GizmoHelper>
+      </Canvas>
+      <div className="axis-legend">
+        X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte
+      </div>
+    </div>
+  );
+}

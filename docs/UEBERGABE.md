@@ -1,0 +1,91 @@
+# VanForge 3D – Technischer Übergabestatus
+
+Stand: 08.12.2026 · Version 0.1.0 · Schema-Version Projektdatei: 1
+
+## 1. Fertige Funktionen (implementiert, getestet)
+
+**Phase 1 – Fundament: vollständig**
+Tauri-2-Shell (Rust), React 19 + TypeScript (strict), Vite, Three.js/React Three Fiber/Drei, Zustand-Store,
+Kamerasteuerung (Orbit, Zoom, Pan, 7 Ansichten inkl. orthografisch und Augenhöhe, Fokus, Reset), Objektauswahl
+(Baugruppe → Einzelteil, Strg-Mehrfachauswahl), parametrische Platten/Quader, Verschieben/Drehen per Gizmo und numerisch,
+Maßänderung numerisch, Speichern/Öffnen/Speichern unter, Undo/Redo, Autosave mit Wiederherstellung.
+
+**Phase 2 – Fahrzeug: großteils**
+Fahrzeugdatenschema mit Nachweisstatus/Quelle/Toleranz/Variante/Prüfdatum, Proace-City-Definition (L1/L2),
+Radkästen, Schiebetür rechts mit Freihaltezone, Hecköffnung/Heckpfosten, Trennwand entfernt, Dacheinzug, Kabine/Sitze
+(geschätzt), Messassistent (Kalibrierung mit Status GEMESSEN), Quellen- und Genauigkeitsanzeige, Ausbauschichten mit
+nutzbarem Innenraum.
+
+**Phase 3 – Möbel: großteils**
+Parametrischer Korpus mit fixierten Außenmaßen (Schrank, Küchenmodul, Sitzbank-Korpus, Bettunterbau, Staubox),
+Baugruppen (gruppieren, auflösen, duplizieren, spiegeln, ausblenden, sperren), Materialzuweisung, Drag & Drop aus der
+Bibliothek, Fangraster, Kollisionsprüfung mit exakter Eindringtiefe.
+
+**Phase 4 – Mechanik: Kern**
+Gelenksystem (Linear und Drehung im Kern), Schubladen mit Teleskopauszug, Grenzen, Maus-Ziehen, Griff-Klick,
+Animation, mehrere gleichzeitig offene Schubladen, Bewegungsprüfung über den ganzen Weg.
+
+**Phase 5 – Fertigung: teilweise**
+Stückliste, Materialbedarf (Flächen-Untergrenze), geschätztes Gewicht, Zuladungsprüfung (sobald F.2/G eingetragen),
+CSV-Export (Excel), JSON- und GLB-Export.
+
+## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
+
+| Bereich | Offen |
+|---|---|
+| Fahrzeug | Echte Konturen (Radkastenradius, Wandkrümmung, Bodensicken) als Mesh statt Quader; Zurrösen/Befestigungspunkte; Import von STL/OBJ/GLB/Punktwolken als Referenz inkl. Skalieren/Registrieren über Messstrecken; Fotos; Schiebetür-Bewegungsbahn; Sitzverstellbereiche |
+| Kollision | Narrow-Phase gegen beliebige Meshes (z. B. three-mesh-bvh); Berechnung in Web Worker; Abstände exakt statt konservativ |
+| Platzierung | Fang an Flächen/Kanten/Ecken, Ausrichten an Möbeln/Fahrzeugflächen, Abstandsmaße zwischen Objekten |
+| Geometrie | Zylinder, Rohre, Profile, polygonale Platten, 2D-Konturen, Bohrungen, Aussparungen, Schrägschnitte, CSG |
+| Mechanik | Oberfläche zum Anlegen eigener Gelenke (Scharniere/Klappen); Ziehen mit der Maus nur für Linearführungen; Überauszug wird nur gewarnt |
+| Baugruppen | Baugruppen-Bibliothek speichern/in anderen Projekten wiederverwenden; Spiegeln erzeugt keine Links/Rechts-Teile |
+| Montage | Montagemodus, Montageschritte, Animationen, Explosionsansicht, Montageanleitung (PDF) – **komplett offen** |
+| Material | Editor für eigene Materialien und Preise in der Oberfläche (Datenmodell vorhanden) |
+| Export | SVG, DXF, STL, OBJ, bemaßte Ansichten, Zuschnittoptimierung; STEP erst mit echtem CAD-Kern |
+| Projekt | Projektvorlagen, Datei-Doppelklick öffnet Projekt (Dateizuordnung ist im Installer registriert, Startargument wird noch nicht ausgewertet) |
+
+## 3. Bekannte Fehler und Einschränkungen
+
+* Fahrzeugkörper sind vereinfachte Quader. 11 der für die Geometrie verwendeten Maße sind GESCHÄTZT; Ergebnisse in
+  deren Nähe werden als „möglicher Konflikt“ gemeldet – das ist Absicht, aber zahlreich, bis gemessen wurde.
+* Kastenwagen oder Doppelkabine sowie L1/L2 sind für HSN 5013/TSN AOM nicht amtlich bestätigt (siehe FAHRZEUGDATEN.md).
+* Gelenkwerte (Schublade auf/zu) sind Bedienzustand und erzeugen keinen Undo-Schritt.
+* Die Bewegungsprüfung läuft im Hauptthread; bei sehr vielen Schubladen und feiner Schrittweite kann die Oberfläche kurz stocken.
+* Messwerkzeug misst zwischen angeklickten Oberflächenpunkten, ohne Fang auf Kanten.
+* Der beiliegende Windows-Installer wurde unter Linux gebaut (Ziel `x86_64-pc-windows-gnu`, experimentell) und ist
+  **auf Windows nicht getestet**. Er lädt WebView2 bei Bedarf aus dem Internet nach (Bootstrapper). Der reguläre Build auf
+  Windows (`scripts/build-windows.ps1`) bettet stattdessen den WebView2-Offline-Installer ein.
+* Kein MSI aus dem Linux-Build (WiX läuft nur unter Windows).
+
+## 4. Letzte Testergebnisse (08.12.2026, Linux-Container)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` (TypeScript 7, strict) | fehlerfrei |
+| `npm test` (Vitest) | **40/40 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
+| `cargo test` (Rust) | **4/4 bestanden** – atomisches Speichern, Sicherung, beschädigte Datei überschreibt keine Sicherung, Autosave-Rotation |
+| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **8/8 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G |
+| Desktop-App (Linux, Release, Xvfb) | startet, rendert, Status „Desktop · offline“ (Screenshot docs/screenshot-desktop-linux.png) |
+| Windows-Installer | gebaut (NSIS, 2,9 MB), **nicht auf Windows getestet** |
+| Akzeptanztest B (Schrank aus Platten gruppieren) | als Unit-Test abgedeckt, nicht als Oberflächentest |
+| Akzeptanztest E (Montage) | **nicht möglich – Montagemodus fehlt** |
+
+## 5. Build-Befehle
+
+```bash
+npm ci
+npm run typecheck && npm test
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run e2e                                   # CHROME_PATH=/pfad/zu/chrome bei Bedarf
+npm run tauri:dev                             # Entwicklung
+npx tauri build                               # Windows: NSIS + MSI (auf Windows ausführen)
+powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
+```
+
+## 6. Nächster konkreter Implementierungsschritt
+
+1. Installer auf Windows 10/11 installieren und Akzeptanztests A–G manuell durchgehen; Ergebnis hier eintragen.
+2. Fahrzeug am echten Proace City vermessen (Liste in FAHRZEUGDATEN.md, Abschnitt 4) und im Messassistenten eintragen.
+3. Danach: Montagemodus (Phase 5) – Datenmodell `AssemblyStep { parts, from, to, duration, description, fasteners, tools, dependsOn }`
+   in `src/core/model.ts`, automatisch vorgeschlagene Reihenfolge aus dem Korpusgenerator (Boden → Seiten → Rückwand → Deckel →
+   Führungen → Schubladen), Zeitleiste mit Play/Pause/Scrubbing in einem neuen `src/ui/AssemblyPanel.tsx`.

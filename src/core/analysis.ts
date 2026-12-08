@@ -1,0 +1,217 @@
+import type { Matrix4 } from "three";
+import type { VehicleGeometry, VehicleSolid } from "../vehicle/geometry";
+import { isUnconfirmed, STATUS_LABEL } from "../vehicle/types";
+import { aabbOfObb, aabbOverlap, obbFromBox, satObb, type AABB, type OBB } from "./collision";
+import type { GroupNode, PartNode, Project } from "./model";
+import { descendantIds, indexNodes, topLevelAncestor, worldMatrix, type NodeIndex } from "./transforms";
+
+export type IssueKind = "overlap" | "clearance" | "opening" | "uncertain" | "motion";
+
+export interface CollisionIssue {
+  key: string;
+  kind: IssueKind;
+  severity: "error" | "warning";
+  nodeId: string;
+  otherNodeId?: string;
+  otherSolidId?: string;
+  depth?: number;
+  gap?: number;
+  jointId?: string;
+  jointValue?: number;
+  message: string;
+}
+
+export interface MotionResult {
+  jointId: string;
+  jointName: string;
+  /** Größter Gelenkwert ab min, der ohne Überschneidung erreichbar ist */
+  freeUntil: number;
+  max: number;
+  blocked: boolean;
+  firstHit?: { value: number; partId: string; partName: string; otherLabel: string; depth: number };
+  samples: number;
+}
+
+interface PartBox {
+  node: PartNode;
+  topId: string;
+  /** nächster Vorfahre mit Gelenk (starrer Körper), sonst topId */
+  bodyId: string;
+  obb: OBB;
+  aabb: AABB;
+}
+
+interface ObstacleBox {
+  label: string;
+  obb: OBB;
+  aabb: AABB;
+  solid?: VehicleSolid;
+  node?: PartNode;
+  topId?: string;
+}
+
+const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+
+export function partLabel(node: PartNode, index: NodeIndex): string {
+  const top = index.get(topLevelAncestor(node.id, index));
+  return top && top.id !== node.id ? `${node.name} (${top.name})` : node.name;
+}
+
+function rigidBodyId(id: string, index: NodeIndex): string {
+  let cur = index.get(id);
+  while (cur) {
+    if (cur.type === "group" && cur.joint) return cur.id;
+    if (!cur.parentId) return cur.id;
+    cur = index.get(cur.parentId);
+  }
+  return id;
+}
+
+function partBoxes(project: Project, index: NodeIndex, overrides?: ReadonlyMap<string, number>, filter?: (p: PartNode) => boolean): PartBox[] {
+  const out: PartBox[] = [];
+  for (const n of project.nodes) {
+    if (n.type !== "part") continue;
+    if (filter && !filter(n)) continue;
+    const m: Matrix4 = worldMatrix(n.id, index, overrides);
+    const obb = obbFromBox(m, n.size);
+    out.push({ node: n, topId: topLevelAncestor(n.id, index), bodyId: rigidBodyId(n.id, index), obb, aabb: aabbOfObb(obb) });
+  }
+  return out;
+}
+
+function solidBoxes(geom: VehicleGeometry): ObstacleBox[] {
+  return geom.solids
+    .filter((s) => s.collides)
+    .map((s) => {
+      const obb = obbFromBox(s.matrix, s.size);
+      return { label: s.label, obb, aabb: aabbOfObb(obb), solid: s };
+    });
+}
+
+/** Statische Prüfung aller Bauteile gegen Fahrzeug und gegen Bauteile anderer Baugruppen. */
+export function analyzeStatic(project: Project, geom: VehicleGeometry): CollisionIssue[] {
+  const index = indexNodes(project.nodes);
+  const parts = partBoxes(project, index);
+  const solids = solidBoxes(geom);
+  const issues: CollisionIssue[] = [];
+  const margin = project.settings.minClearanceBody;
+
+  // Abstands-/Unsicherheitshinweise je Baugruppe und Fahrzeugteil zusammenfassen (kleinster Abstand zählt)
+  const soft = new Map<string, CollisionIssue>();
+  const addSoft = (key: string, issue: CollisionIssue) => {
+    const cur = soft.get(key);
+    if (!cur || (issue.gap ?? Infinity) < (cur.gap ?? Infinity)) soft.set(key, issue);
+  };
+  for (const p of parts) {
+    const label = partLabel(p.node, index);
+    const top = index.get(p.topId);
+    const groupLabel = top && top.id !== p.node.id ? top.name : label;
+    const isMoving = p.bodyId !== p.topId && index.get(p.bodyId)?.type === "group";
+    for (const s of solids) {
+      const sol = s.solid!;
+      const tol = isUnconfirmed(sol.status) ? sol.tolerance : 0;
+      const m = sol.kind === "opening" ? 0 : margin;
+      if (!aabbOverlap(p.aabb, s.aabb, m + tol)) continue;
+      const r = satObb(p.obb, s.obb);
+      const unc = isUnconfirmed(sol.status) ? ` Fahrzeuggeometrie ${STATUS_LABEL[sol.status]} (±${fmt(sol.tolerance)} mm).` : "";
+      if (sol.kind === "opening") {
+        // Ausgezogene bewegliche Teile (z. B. Heckauszug bei geöffneter Tür) dürfen in Öffnungen ragen
+        if (r.intersects && !isMoving) issues.push({ key: `${p.node.id}|${sol.id}`, kind: "opening", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ ragt um ${fmt(r.depth)} mm in die ${sol.label}.${unc}` });
+        continue;
+      }
+      if (r.intersects) {
+        issues.push({ key: `${p.node.id}|${sol.id}`, kind: "overlap", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ überschneidet sich um ${fmt(r.depth)} mm mit ${sol.label}.${unc}` });
+      } else if (r.gap < margin - 1e-6) {
+        addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "clearance", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: `„${groupLabel}“: Abstand zu ${sol.label} ${fmt(r.gap)} mm < Mindestabstand ${fmt(margin)} mm (engste Stelle: ${p.node.name}).${unc}` });
+      } else if (tol > 0 && r.gap < margin + tol) {
+        addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "uncertain", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: `„${groupLabel}“: möglicher Konflikt mit ${sol.label} – Abstand ${fmt(r.gap)} mm liegt innerhalb der Unsicherheit.${unc} Bitte am Fahrzeug messen.` });
+      }
+    }
+  }
+
+  issues.push(...soft.values());
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j < parts.length; j++) {
+      const a = parts[i]!;
+      const b = parts[j]!;
+      // Teile desselben starren Körpers berühren sich konstruktiv -> keine Prüfung.
+      if (a.topId === b.topId && a.bodyId === b.bodyId) continue;
+      const sameAssembly = a.topId === b.topId; // z. B. Schublade gegen Korpus oder gegen andere Schublade
+      if (!aabbOverlap(a.aabb, b.aabb, sameAssembly ? 0 : margin)) continue;
+      const r = satObb(a.obb, b.obb);
+      const la = partLabel(a.node, index);
+      const lb = partLabel(b.node, index);
+      if (r.intersects) {
+        issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "overlap", severity: "error", nodeId: a.node.id, otherNodeId: b.node.id, depth: r.depth, message: `„${la}“ überschneidet sich um ${fmt(r.depth)} mm mit „${lb}“.` });
+      } else if (!sameAssembly && r.gap < margin - 1e-6 && r.gap > 1e-3) {
+        issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "clearance", severity: "warning", nodeId: a.node.id, otherNodeId: b.node.id, gap: r.gap, message: `„${la}“ und „${lb}“: Abstand ${fmt(r.gap)} mm < Mindestabstand ${fmt(margin)} mm.` });
+      }
+    }
+  }
+  return issues;
+}
+
+/** Prüft den Bewegungsweg eines Gelenks in Schritten (inkl. Zwischenpositionen) ab dem unteren Grenzwert. */
+export function analyzeMotion(project: Project, geom: VehicleGeometry, jointId: string): MotionResult | null {
+  const index = indexNodes(project.nodes);
+  const jn = index.get(jointId);
+  if (!jn || jn.type !== "group" || !jn.joint) return null;
+  const j = jn.joint;
+  const moving = descendantIds(project.nodes, jointId);
+  const solids = solidBoxes(geom).filter((s) => s.solid!.kind !== "opening");
+  const stat = partBoxes(project, index, undefined, (p) => !moving.has(p.id)).map<ObstacleBox>((p) => ({ label: partLabel(p.node, index), obb: p.obb, aabb: p.aabb, node: p.node, topId: p.topId }));
+  const obstacles = [...solids, ...stat];
+  const step = Math.max(0.5, project.settings.motionStep);
+  const range = j.max - j.min;
+  const n = Math.max(1, Math.ceil(range / step));
+  let freeUntil = j.min;
+  let firstHit: MotionResult["firstHit"];
+  for (let i = 0; i <= n; i++) {
+    const v = i === n ? j.max : j.min + i * step;
+    const ov = new Map([[jointId, v]]);
+    const movingBoxes = partBoxes(project, index, ov, (p) => moving.has(p.id));
+    let hit: MotionResult["firstHit"];
+    for (const m of movingBoxes) {
+      for (const o of obstacles) {
+        if (!aabbOverlap(m.aabb, o.aabb)) continue;
+        const r = satObb(m.obb, o.obb);
+        if (r.intersects && (!hit || r.depth > hit.depth)) {
+          hit = { value: v, partId: m.node.id, partName: partLabel(m.node, index), otherLabel: o.label, depth: r.depth };
+        }
+      }
+    }
+    if (hit) {
+      firstHit = hit;
+      break;
+    }
+    freeUntil = v;
+  }
+  return { jointId, jointName: jn.name, freeUntil, max: j.max, blocked: !!firstHit, samples: n + 1, ...(firstHit ? { firstHit } : {}) };
+}
+
+export function motionIssues(project: Project, geom: VehicleGeometry): { results: MotionResult[]; issues: CollisionIssue[] } {
+  const results: MotionResult[] = [];
+  const issues: CollisionIssue[] = [];
+  const index = indexNodes(project.nodes);
+  for (const n of project.nodes) {
+    if (n.type !== "group" || !n.joint) continue;
+    const r = analyzeMotion(project, geom, n.id);
+    if (!r) continue;
+    results.push(r);
+    if (r.firstHit) {
+      const unit = (n as GroupNode).joint!.type === "prismatic" ? "mm" : "°";
+      const top = index.get(topLevelAncestor(n.id, index));
+      issues.push({
+        key: `motion|${n.id}`,
+        kind: "motion",
+        severity: "error",
+        nodeId: r.firstHit.partId,
+        jointId: n.id,
+        jointValue: r.firstHit.value,
+        depth: r.firstHit.depth,
+        message: `Bewegung „${n.name}“${top && top.id !== n.id ? ` (${top.name})` : ""} blockiert: bei ${fmt(r.firstHit.value)} ${unit} stößt „${r.firstHit.partName}“ an ${r.firstHit.otherLabel} (Eindringtiefe ${fmt(r.firstHit.depth)} mm). Frei bis ${fmt(r.freeUntil)} ${unit} von ${fmt(r.max)} ${unit}.`,
+      });
+    }
+  }
+  return { results, issues };
+}

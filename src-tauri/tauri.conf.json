@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "VanForge 3D",
+  "version": "0.1.0",
+  "identifier": "de.vanforge3d.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "VanForge 3D",
+        "width": 1600,
+        "height": 960,
+        "minWidth": 1200,
+        "minHeight": 700,
+        "maximized": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src ipc: http://ipc.localhost; worker-src 'self' blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Productivity",
+    "shortDescription": "Maßhaltige Camper-Ausbauplanung",
+    "longDescription": "VanForge 3D – Planung, Konstruktion und Kollisionsprüfung von Camper-Ausbauten für den Toyota Proace City.",
+    "windows": {
+      "webviewInstallMode": { "type": "offlineInstaller" },
+      "nsis": { "languages": ["German"], "installMode": "currentUser" },
+      "wix": { "language": "de-DE" }
+    },
+    "fileAssociations": [
+      { "ext": ["vanforge"], "name": "VanForge-Projekt", "description": "VanForge 3D Projektdatei", "role": "Editor" }
+    ]
+  }
+}

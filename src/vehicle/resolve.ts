@@ -1,0 +1,65 @@
+import type { Project, VerificationStatus } from "../core/model";
+import rawDefinition from "./data/toyota-proace-city.json";
+import type { MeasurementDef, ResolvedMeasurement, VehicleDefinition } from "./types";
+
+export const PROACE_CITY: VehicleDefinition = rawDefinition as VehicleDefinition;
+
+export const VEHICLE_DEFINITIONS: Record<string, VehicleDefinition> = {
+  [PROACE_CITY.id]: PROACE_CITY,
+};
+
+export function getDefinition(id: string): VehicleDefinition {
+  const d = VEHICLE_DEFINITIONS[id];
+  if (!d) throw new Error(`Unbekannte Fahrzeugdefinition: ${id}`);
+  return d;
+}
+
+function baseValue(m: MeasurementDef, variant: "L1" | "L2"): number | null {
+  const v = m.values[variant] ?? m.values.all;
+  return v === undefined ? null : v;
+}
+
+export function resolveMeasurements(
+  def: VehicleDefinition,
+  variant: "L1" | "L2",
+  overrides: Project["vehicle"]["overrides"],
+): Map<string, ResolvedMeasurement> {
+  const out = new Map<string, ResolvedMeasurement>();
+  for (const m of def.measurements) {
+    const o = overrides[m.key];
+    const range = m.range?.[variant] ?? m.range?.all;
+    const base: ResolvedMeasurement = {
+      key: m.key,
+      label: m.label,
+      group: m.group,
+      unit: m.unit,
+      value: baseValue(m, variant),
+      status: m.status,
+      tolerance: m.tolerance,
+      sourceIds: m.sourceIds,
+      note: m.note,
+      usedInGeometry: m.usedInGeometry,
+      overridden: false,
+      ...(range ? { range } : {}),
+    };
+    if (o) {
+      base.value = o.value;
+      base.status = o.status;
+      base.tolerance = o.tolerance;
+      base.overridden = true;
+      base.verifiedAt = o.verifiedAt;
+      if (o.note) base.note = o.note;
+    }
+    out.set(m.key, base);
+  }
+  return out;
+}
+
+/** Liefert Wert + Status; wirft, wenn ein für die Geometrie benötigter Wert fehlt. */
+export function need(ms: Map<string, ResolvedMeasurement>, key: string): { v: number; s: VerificationStatus; tol: number } {
+  const m = ms.get(key);
+  if (!m || m.value === null || !Number.isFinite(m.value)) {
+    throw new Error(`Fahrzeugmaß "${key}" fehlt – Geometrie kann nicht erzeugt werden.`);
+  }
+  return { v: m.value, s: m.status, tol: m.tolerance };
+}

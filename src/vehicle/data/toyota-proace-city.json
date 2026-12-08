@@ -1,0 +1,591 @@
+{
+  "id": "toyota-proace-city-2019",
+  "version": "0.1.0",
+  "manufacturer": "Toyota",
+  "model": "Proace City (Typ E, ab 2019) – Kastenwagen",
+  "identification": {
+    "hsn": "5013",
+    "tsn": "AOM",
+    "status": "ABGELEITET",
+    "sourceIds": [
+      "bavariadirekt-5013-aom"
+    ],
+    "note": "Eine Versicherungs-Datenbank ordnet 5013/AOM dem 'Proace City Doppelkabine L2 1.5 D-4D, 96 kW' (Schalt- und Automatikgetriebe) zu. Das ist keine amtliche KBA-Auskunft. L1/L2 und Aufbau (Kastenwagen oder Doppelkabine) müssen über Zulassungsbescheinigung Feld 18 (Länge) und Sichtprüfung bestätigt werden."
+  },
+  "coordinateSystem": "X Breite (+ rechts, Schiebetürseite), Y Länge (+ nach vorne, 0 = hintere Ladekante), Z Höhe (+ oben, 0 = Laderaumboden-Blech). Einheit mm.",
+  "bodyFacts": {
+    "slidingDoorSide": "right",
+    "partitionRemoved": true
+  },
+  "sources": [
+    {
+      "id": "toyota-de-preisliste-2022-02",
+      "title": "Toyota Proace City – Preise & Fakten",
+      "publisher": "Toyota Deutschland GmbH",
+      "url": "https://www.toyota.de/content/dam/toyota/nmsc/germany/new-cars/proace-city/Toyota_ProaceCity_PREISE_FAKTEN_02_2022_M2PROC%2BP_tcm-17-2454389.pdf",
+      "version": "Artikel-Nr. M2PROC+PA",
+      "documentDate": "Stand 01.02.2022",
+      "variantScope": "Proace City Kastenwagen L1/L2, Modelljahr 2022 (Seiten 22–25)",
+      "checkedAt": "2026-12-08",
+      "note": "Spätere Modelljahre (Facelift ab 2024) nicht geprüft."
+    },
+    {
+      "id": "bavariadirekt-5013-aom",
+      "title": "Fahrzeugdaten Toyota Proace City Doppelkabine L2 1.5 D-4D (HSN 5013 TSN AOM)",
+      "publisher": "BavariaDirekt (Versicherer)",
+      "url": "https://www.bavariadirekt.de/fahrzeugdaten/kfz-suche/toyota/proace_city/e/proace-city-doppelkabine-l2-15-d-4d/",
+      "version": "Webseite",
+      "documentDate": "unbekannt",
+      "variantScope": "HSN 5013 / TSN AOM",
+      "checkedAt": "2026-12-08",
+      "note": "Nicht amtlich; nur Hinweis auf die Variante."
+    }
+  ],
+  "measurements": [
+    {
+      "key": "ext.length",
+      "label": "Fahrzeuglänge",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "L1": 4403,
+        "L2": 4753
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Herstellerangabe Kastenwagen. Prüfbar über Zulassungsbescheinigung Teil I, Feld 18."
+    },
+    {
+      "key": "ext.width",
+      "label": "Fahrzeugbreite ohne Spiegel",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "all": 1848
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Zulassungsbescheinigung Teil I, Feld 19."
+    },
+    {
+      "key": "ext.height",
+      "label": "Fahrzeughöhe",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "L1": 1796,
+        "L2": 1812
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Ausstattungsabhängige Spanne; kleinster Wert eingetragen. Feld 20.",
+      "range": {
+        "L1": [
+          1796,
+          1860
+        ],
+        "L2": [
+          1812,
+          1860
+        ]
+      }
+    },
+    {
+      "key": "ext.wheelbase",
+      "label": "Radstand",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "L1": 2785,
+        "L2": 2975
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": ""
+    },
+    {
+      "key": "ext.overhangFront",
+      "label": "Überhang vorne",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "all": 892
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": ""
+    },
+    {
+      "key": "ext.overhangRear",
+      "label": "Überhang hinten",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "L1": 726,
+        "L2": 886
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Abstand Hinterachse – Heckende außen."
+    },
+    {
+      "key": "cargo.floorLength",
+      "label": "Max. Laderaumlänge am Boden (ohne Smart Cargo)",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "L1": 1817,
+        "L2": 2167
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": "Gemessen bis zur (bei Ihrem Fahrzeug entfernten) Trennwand. Definiert in VanForge die Trennwandebene Y = Wert."
+    },
+    {
+      "key": "cargo.floorLengthSmartCargo",
+      "label": "Max. Laderaumlänge am Boden mit Smart Cargo",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "L1": 3090,
+        "L2": 3440
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": "Durchlade bis in den Beifahrerfußraum. VanForge nutzt den Wert als Lage der Armaturentafel auf der Beifahrerseite (ABGELEITET)."
+    },
+    {
+      "key": "cargo.lengthMidHeight",
+      "label": "Laderaumlänge in mittlerer Höhe",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "L1": 1525,
+        "L2": 1875
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Höhe der Messung nicht angegeben; zeigt, dass Heckpfosten/Wand in der Höhe einziehen."
+    },
+    {
+      "key": "cargo.widthBetweenArches",
+      "label": "Laderaumbreite zwischen den Radkästen",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "all": 1229
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": ""
+    },
+    {
+      "key": "cargo.maxWidth",
+      "label": "Max. Laderaumbreite (eine Schiebetür)",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "all": 1630
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": "Wert für Fahrzeuge mit einer seitlichen Schiebetür. Die Lage der breitesten Stelle (Höhe/Länge) ist nicht angegeben; VanForge nimmt senkrechte Wände an (ABGELEITET)."
+    },
+    {
+      "key": "cargo.maxHeight",
+      "label": "Max. Laderaumhöhe",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "L1": 1200,
+        "L2": 1200
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": "Herstellerspanne; kleinster Wert eingetragen (konservativ).",
+      "range": {
+        "L1": [
+          1200,
+          1270
+        ],
+        "L2": [
+          1200,
+          1271
+        ]
+      }
+    },
+    {
+      "key": "door.sideWidth",
+      "label": "Schiebetür lichte Breite",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "all": 641
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": "Herstellerspanne 641–675 mm (Messhöhe nicht angegeben); kleinster Wert eingetragen.",
+      "range": {
+        "all": [
+          641,
+          675
+        ]
+      }
+    },
+    {
+      "key": "door.sideHeight",
+      "label": "Schiebetür lichte Höhe",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "all": 1072
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": ""
+    },
+    {
+      "key": "door.sideFrontEdgeY",
+      "label": "Schiebetüröffnung: Lage Vorderkante (Y)",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "L1": 1780,
+        "L2": 2130
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 80,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Annahme: Öffnung beginnt kurz hinter der B-Säule. Bitte am Fahrzeug messen (Abstand hintere Ladekante bis Vorderkante Türöffnung)."
+    },
+    {
+      "key": "door.rearWidthBottom",
+      "label": "Hecköffnung Breite unten",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "L1": 1241,
+        "L2": 1242
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": ""
+    },
+    {
+      "key": "door.rearWidthTop",
+      "label": "Hecköffnung Breite oben",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "all": 1087
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": ""
+    },
+    {
+      "key": "door.rearHeight",
+      "label": "Hecköffnung Höhe",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "all": 1196
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": ""
+    },
+    {
+      "key": "door.rearSillHeight",
+      "label": "Ladekantenhöhe hinten (über Fahrbahn)",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "L1": 547,
+        "L2": 560
+      },
+      "status": "BESTAETIGT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Spanne je Beladung/Ausstattung.",
+      "range": {
+        "L1": [
+          547,
+          625
+        ],
+        "L2": [
+          560,
+          617
+        ]
+      }
+    },
+    {
+      "key": "door.rearPillarDepth",
+      "label": "Tiefe Heckpfosten in den Laderaum (Y)",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "all": 60
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 40,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Nicht dokumentiert. Bitte messen."
+    },
+    {
+      "key": "arch.innerOffset",
+      "label": "Radkasten: seitlicher Überstand je Seite",
+      "group": "Radkasten",
+      "unit": "mm",
+      "values": {
+        "all": 200.5
+      },
+      "status": "ABGELEITET",
+      "tolerance": 15,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": "(max. Breite − Breite zwischen Radkästen) / 2 = (1630 − 1229) / 2. Annahme: symmetrisch."
+    },
+    {
+      "key": "arch.length",
+      "label": "Radkasten: Länge (Y)",
+      "group": "Radkasten",
+      "unit": "mm",
+      "values": {
+        "all": 850
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 150,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Keine verlässliche Quelle gefunden. Bitte messen."
+    },
+    {
+      "key": "arch.height",
+      "label": "Radkasten: Höhe über Laderaumboden",
+      "group": "Radkasten",
+      "unit": "mm",
+      "values": {
+        "all": 300
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 80,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Keine verlässliche Quelle gefunden. Bitte messen."
+    },
+    {
+      "key": "arch.centerY",
+      "label": "Radkasten: Mitte (Y ab hinterer Ladekante)",
+      "group": "Radkasten",
+      "unit": "mm",
+      "values": {
+        "L1": 630,
+        "L2": 790
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": true,
+      "note": "Aus Überhang hinten minus geschätztem Abstand Heckende–Ladekante (~96 mm). Bitte messen."
+    },
+    {
+      "key": "body.wallTaperStartZ",
+      "label": "Wand: Beginn Dacheinzug (Höhe)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "all": 950
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Wandkrümmung nicht dokumentiert. Vereinfachte Annahme: ab dieser Höhe zieht die Wand geradlinig ein."
+    },
+    {
+      "key": "body.roofWidth",
+      "label": "Innenbreite unter dem Dach",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "all": 1400
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Nicht dokumentiert. Hinweis: Hecköffnung oben nur 1087 mm breit."
+    },
+    {
+      "key": "body.bPillarDepth",
+      "label": "Verbleibende B-Säule links: Tiefe (Y)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "all": 100
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 50,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Nach Entfernen der Trennwand verbleibende Struktur. Bitte messen."
+    },
+    {
+      "key": "cab.seatBackOffsetY",
+      "label": "Rückseite Vordersitze hinter Trennwandebene (Y)",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "all": 120
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 120,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Abhängig von Sitzlängsverstellung. Sitz in hinterster Stellung messen."
+    },
+    {
+      "key": "cab.seatWidth",
+      "label": "Vordersitz Breite",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "all": 520
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 60,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": ""
+    },
+    {
+      "key": "cab.seatHeight",
+      "label": "Vordersitz Höhe Lehne über Laderaumboden",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "all": 1150
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 120,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Höhenlage Kabinenboden zu Laderaumboden UNBEKANNT."
+    },
+    {
+      "key": "weight.gvw",
+      "label": "Zulässige Gesamtmasse (F.2)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {},
+      "status": "UNBEKANNT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Je nach Motor 1.940–2.400 kg laut Preisliste. Bitte aus Zulassungsbescheinigung Feld F.2 eintragen."
+    },
+    {
+      "key": "weight.empty",
+      "label": "Leermasse (G)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {},
+      "status": "UNBEKANNT",
+      "tolerance": 0,
+      "sourceIds": [
+        "toyota-de-preisliste-2022-02"
+      ],
+      "usedInGeometry": false,
+      "note": "Bitte aus Zulassungsbescheinigung Feld G eintragen (inkl. Fahrer 75 kg)."
+    }
+  ],
+  "openQuestions": [
+    "L1 oder L2? Feld 18 der Zulassungsbescheinigung (4403 mm = L1, 4753 mm = L2).",
+    "Kastenwagen oder Doppelkabine (zweite Sitzreihe/Trennwand hinter Reihe 2)?",
+    "Radkasten: Länge, Höhe, Lage und Kontur.",
+    "Lage und Breite der Schiebetüröffnung entlang Y.",
+    "Wandkontur/Dachkrümmung in mehreren Querschnitten.",
+    "Lage der Zurrösen und Gewindepunkte.",
+    "Zulässige Gesamtmasse und Leermasse (F.2 / G)."
+  ]
+}

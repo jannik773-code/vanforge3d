@@ -1,0 +1,186 @@
+/** Datenmodell eines VanForge-Projekts. Alle Längen in mm, Winkel in Grad. */
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Transform {
+  /** Lage des lokalen Ursprungs im Koordinatensystem des Elternknotens (mm). */
+  position: Vec3;
+  /** Euler-Winkel in Grad, Reihenfolge XYZ (intrinsisch, wie Three.js "XYZ"). */
+  rotation: Vec3;
+}
+
+export type Axis = "x" | "y" | "z";
+
+export type JointType = "prismatic" | "revolute";
+
+/** Gelenk eines Gruppenknotens. Der Gelenkwert wirkt NACH der Knotentransformation. */
+export interface Joint {
+  type: JointType;
+  /** Bewegungs- bzw. Drehachse im lokalen System des Knotens (wird normiert). */
+  axis: Vec3;
+  /** Drehpunkt (nur revolute), lokal in mm. */
+  pivot: Vec3;
+  /** Untere/obere mechanische Grenze: mm (prismatic) bzw. Grad (revolute). */
+  min: number;
+  max: number;
+  /** Aktueller Wert, immer innerhalb [min, max]. */
+  value: number;
+  label?: string;
+}
+
+export interface EdgeBanding {
+  /** Kanten entlang der Länge (vorne/hinten) und Breite (links/rechts) der Platte. */
+  front: boolean;
+  back: boolean;
+  left: boolean;
+  right: boolean;
+}
+
+export type Grain = "length" | "width" | "none";
+
+export interface CabinetParams {
+  kind: "cabinet";
+  /** Außenmaße (fixiert): Breite X, Tiefe Y, Höhe Z. */
+  width: number;
+  depth: number;
+  height: number;
+  /** Korpusplattenstärke. */
+  thickness: number;
+  backThickness: number;
+  materialId: string;
+  drawerCount: number;
+  /** Schubladenkasten */
+  drawerSideThickness: number;
+  drawerBottomThickness: number;
+  drawerMaterialId: string;
+  /** gewünschte Kastentiefe (Y), wird gegen die verfügbare Innentiefe geprüft */
+  drawerDepth: number;
+  /** Höhe der Schubladenzarge; 0 = automatisch aus Fronthöhe */
+  drawerBoxHeight: number;
+  /** Auszugslänge (max. Gelenkwert) */
+  extension: number;
+  /** seitlicher Einbauraum je Seite für die Führung (Teleskopauszug typ. 12,5 mm) */
+  runnerClearance: number;
+  /** Fugenmaß Front umlaufend */
+  frontGap: number;
+  frontThickness: number;
+  slideType: "telescopic-side";
+}
+
+export type GeneratorParams = CabinetParams;
+
+interface NodeBase {
+  id: string;
+  name: string;
+  parentId: string | null;
+  transform: Transform;
+  visible: boolean;
+  locked: boolean;
+}
+
+export type PartCategory = "panel" | "solid" | "hardware";
+
+export interface PartNode extends NodeBase {
+  type: "part";
+  /** Eindeutige, für den Benutzer sichtbare Bauteilnummer, z. B. "P-0007". */
+  partNo: string;
+  category: PartCategory;
+  /** Ausdehnung entlang der lokalen Achsen ab dem lokalen Ursprung (Bezugsecke) in mm. */
+  size: Vec3;
+  /** Achse der Materialstärke (nur für Platten relevant). */
+  thicknessAxis: Axis;
+  materialId: string;
+  grain: Grain;
+  edges: EdgeBanding;
+  /** Rolle innerhalb einer generierten Baugruppe, z. B. "side-left". */
+  role?: string;
+  /** Griff, der per Klick das nächstgelegene Gelenk öffnet/schließt. */
+  isHandle?: boolean;
+}
+
+export interface GroupNode extends NodeBase {
+  type: "group";
+  /** Parametrischer Generator; Kinder mit role werden aus den Parametern erzeugt. */
+  generator?: GeneratorParams;
+  joint?: Joint;
+  role?: string;
+}
+
+export type SceneNode = PartNode | GroupNode;
+
+export type VerificationStatus = "BESTAETIGT" | "GEMESSEN" | "ABGELEITET" | "GESCHAETZT" | "UNBEKANNT";
+
+export interface MeasurementOverride {
+  value: number;
+  status: VerificationStatus;
+  note?: string;
+  verifiedAt: string;
+  tolerance: number;
+}
+
+export interface BuildLayer {
+  id: string;
+  label: string;
+  /** Wirkungsort der Schicht */
+  zone: "floor" | "wall" | "ceiling" | "wheelarch";
+  thickness: number;
+  materialId: string;
+  enabled: boolean;
+  visible: boolean;
+}
+
+export interface Material {
+  id: string;
+  name: string;
+  /** kg/m³ – Richtwert, Gewichte daraus sind GESCHÄTZT */
+  density: number;
+  color: string;
+  kind: "wood" | "metal" | "plastic" | "textile" | "foam" | "other";
+  /** Preis je m² (Platten) bzw. kg (sonstige); null = unbekannt */
+  pricePerM2: number | null;
+  defaultThickness?: number;
+  sheetFormat?: { length: number; width: number } | null;
+  builtin: boolean;
+}
+
+export interface ProjectSettings {
+  /** Mindestabstand Möbel ↔ Karosserie/Verkleidung */
+  minClearanceBody: number;
+  /** Mindestabstand zwischen beweglichen Bauteilen und Umgebung */
+  minClearanceMoving: number;
+  gridMm: number;
+  snapEnabled: boolean;
+  rotationSnapDeg: number;
+  /** Schrittweite der Bewegungsprüfung (mm bzw. Grad) */
+  motionStep: number;
+  /** Fertigungstoleranz, nur informativ in Stücklisten */
+  manufacturingTolerance: number;
+}
+
+export interface Project {
+  schemaVersion: number;
+  meta: { name: string; createdAt: string; modifiedAt: string; appVersion: string; notes: string };
+  vehicle: {
+    definitionId: string;
+    definitionVersion: string;
+    variant: "L1" | "L2";
+    overrides: Record<string, MeasurementOverride>;
+  };
+  layers: BuildLayer[];
+  materials: Material[];
+  settings: ProjectSettings;
+  nodes: SceneNode[];
+  counters: { part: number };
+}
+
+export function v3(x = 0, y = 0, z = 0): Vec3 {
+  return { x, y, z };
+}
+
+export function identityTransform(): Transform {
+  return { position: v3(), rotation: v3() };
+}

@@ -1,0 +1,167 @@
+import { z } from "zod";
+import { SCHEMA_VERSION } from "./project";
+import type { Project } from "./model";
+
+const vec3 = z.object({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
+const transform = z.object({ position: vec3, rotation: vec3 });
+const status = z.enum(["BESTAETIGT", "GEMESSEN", "ABGELEITET", "GESCHAETZT", "UNBEKANNT"]);
+const joint = z.object({
+  type: z.enum(["prismatic", "revolute"]),
+  axis: vec3,
+  pivot: vec3,
+  min: z.number(),
+  max: z.number(),
+  value: z.number(),
+  label: z.string().optional(),
+});
+const cabinet = z.object({
+  kind: z.literal("cabinet"),
+  width: z.number().positive(),
+  depth: z.number().positive(),
+  height: z.number().positive(),
+  thickness: z.number().positive(),
+  backThickness: z.number().positive(),
+  materialId: z.string(),
+  drawerCount: z.number().int().min(0).max(8),
+  drawerSideThickness: z.number().positive(),
+  drawerBottomThickness: z.number().positive(),
+  drawerMaterialId: z.string(),
+  drawerDepth: z.number().positive(),
+  drawerBoxHeight: z.number().min(0),
+  extension: z.number().min(0),
+  runnerClearance: z.number().min(0),
+  frontGap: z.number().min(0),
+  frontThickness: z.number().positive(),
+  slideType: z.literal("telescopic-side"),
+});
+const base = {
+  id: z.string().min(1),
+  name: z.string(),
+  parentId: z.string().nullable(),
+  transform,
+  visible: z.boolean(),
+  locked: z.boolean(),
+};
+const part = z.object({
+  ...base,
+  type: z.literal("part"),
+  partNo: z.string(),
+  category: z.enum(["panel", "solid", "hardware"]),
+  size: vec3,
+  thicknessAxis: z.enum(["x", "y", "z"]),
+  materialId: z.string(),
+  grain: z.enum(["length", "width", "none"]),
+  edges: z.object({ front: z.boolean(), back: z.boolean(), left: z.boolean(), right: z.boolean() }),
+  role: z.string().optional(),
+  isHandle: z.boolean().optional(),
+});
+const group = z.object({ ...base, type: z.literal("group"), generator: cabinet.optional(), joint: joint.optional(), role: z.string().optional() });
+
+export const projectSchema = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  meta: z.object({ name: z.string(), createdAt: z.string(), modifiedAt: z.string(), appVersion: z.string(), notes: z.string() }),
+  vehicle: z.object({
+    definitionId: z.string(),
+    definitionVersion: z.string(),
+    variant: z.enum(["L1", "L2"]),
+    overrides: z.record(z.string(), z.object({ value: z.number().finite(), status, note: z.string().optional(), verifiedAt: z.string(), tolerance: z.number().min(0) })),
+  }),
+  layers: z.array(
+    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean() }),
+  ),
+  materials: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      density: z.number().min(0),
+      color: z.string(),
+      kind: z.enum(["wood", "metal", "plastic", "textile", "foam", "other"]),
+      pricePerM2: z.number().nullable(),
+      defaultThickness: z.number().optional(),
+      sheetFormat: z.object({ length: z.number(), width: z.number() }).nullable().optional(),
+      builtin: z.boolean(),
+    }),
+  ),
+  settings: z.object({
+    minClearanceBody: z.number().min(0),
+    minClearanceMoving: z.number().min(0),
+    gridMm: z.number().min(0),
+    snapEnabled: z.boolean(),
+    rotationSnapDeg: z.number().min(0),
+    motionStep: z.number().positive(),
+    manufacturingTolerance: z.number().min(0),
+  }),
+  nodes: z.array(z.discriminatedUnion("type", [part, group])),
+  counters: z.object({ part: z.number().int().min(0) }),
+});
+
+export const FILE_MAGIC = "vanforge3d-project";
+
+export interface ProjectFile {
+  format: typeof FILE_MAGIC;
+  schemaVersion: number;
+  savedAt: string;
+  project: Project;
+}
+
+export function serializeProject(project: Project): string {
+  const p = structuredClone(project);
+  p.meta.modifiedAt = new Date().toISOString();
+  const file: ProjectFile = { format: FILE_MAGIC, schemaVersion: SCHEMA_VERSION, savedAt: p.meta.modifiedAt, project: p };
+  return JSON.stringify(file, null, 2);
+}
+
+export class ProjectFileError extends Error {}
+
+type Migration = (raw: Record<string, unknown>) => Record<string, unknown>;
+
+/**
+ * Migrationen: Schlüssel = Ausgangsversion. Version 0 = Vorabformat ohne Hülle (nur Projektobjekt, ohne counters).
+ */
+const MIGRATIONS: Record<number, Migration> = {
+  0: (raw) => {
+    const nodes = (raw.nodes as { type: string; partNo?: string }[] | undefined) ?? [];
+    const maxNo = nodes.reduce((m, n) => Math.max(m, Number(/P-(\d+)/.exec(n.partNo ?? "")?.[1] ?? 0)), 0);
+    return { ...raw, schemaVersion: 1, counters: raw.counters ?? { part: maxNo } };
+  },
+};
+
+export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
+  let cur = raw;
+  let v = typeof cur.schemaVersion === "number" ? cur.schemaVersion : 0;
+  if (v > SCHEMA_VERSION) throw new ProjectFileError(`Die Datei stammt aus einer neueren VanForge-Version (Schema ${v}). Bitte VanForge aktualisieren.`);
+  while (v < SCHEMA_VERSION) {
+    const m = MIGRATIONS[v];
+    if (!m) throw new ProjectFileError(`Keine Migration von Schema ${v} verfügbar.`);
+    cur = m(cur);
+    v = cur.schemaVersion as number;
+  }
+  return cur;
+}
+
+export function parseProjectFile(text: string): Project {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    throw new ProjectFileError(`Die Datei ist kein gültiges JSON: ${(e as Error).message}`);
+  }
+  if (!data || typeof data !== "object") throw new ProjectFileError("Leere oder ungültige Projektdatei.");
+  const obj = data as Record<string, unknown>;
+  let raw: Record<string, unknown>;
+  if (obj.format === FILE_MAGIC && obj.project && typeof obj.project === "object") raw = obj.project as Record<string, unknown>;
+  else if ("nodes" in obj && "vehicle" in obj) raw = obj;
+  else throw new ProjectFileError("Die Datei ist keine VanForge-Projektdatei.");
+  const migrated = migrate(raw);
+  const res = projectSchema.safeParse(migrated);
+  if (!res.success) {
+    const first = res.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new ProjectFileError(`Projektdatei ist beschädigt oder unvollständig (${first}).`);
+  }
+  const project = res.data as Project;
+  // Referenzielle Integrität
+  const ids = new Set(project.nodes.map((n) => n.id));
+  if (ids.size !== project.nodes.length) throw new ProjectFileError("Projektdatei enthält doppelte Bauteil-IDs.");
+  for (const n of project.nodes) if (n.parentId && !ids.has(n.parentId)) throw new ProjectFileError(`Bauteil ${n.name} verweist auf eine fehlende Baugruppe.`);
+  return project;
+}

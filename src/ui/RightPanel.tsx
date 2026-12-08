@@ -1,0 +1,316 @@
+import { generateCabinet } from "../core/generators";
+import { PANEL_THICKNESS_PRESETS } from "../core/materials";
+import type { Axis, CabinetParams, GroupNode, PartNode, Project, SceneNode, Transform } from "../core/model";
+import { findNode, regenerate } from "../core/project";
+import { useAnalysis } from "../state/derived";
+import { useStore } from "../state/store";
+import { NumberField, fmtNum } from "./NumberField";
+import { isGenerated } from "./actions";
+import type { CollisionIssue, MotionResult } from "../core/analysis";
+import { descendantIds } from "../core/transforms";
+
+function TransformEditor({ node, expert }: { node: SceneNode; expert: boolean }) {
+  const commit = useStore((s) => s.commit);
+  const set = (fn: (t: Transform) => void) =>
+    commit("Transformation", (d) => {
+      const n = findNode(d, node.id);
+      if (n) fn(n.transform);
+    });
+  const t = node.transform;
+  const dis = node.locked;
+  return (
+    <section>
+      <h4>Position (Bezugsecke, mm)</h4>
+      <div className="grid3">
+        <NumberField label="X" value={t.position.x} onCommit={(v) => set((tt) => void (tt.position.x = v))} disabled={dis} testId="pos-x" />
+        <NumberField label="Y" value={t.position.y} onCommit={(v) => set((tt) => void (tt.position.y = v))} disabled={dis} testId="pos-y" />
+        <NumberField label="Z" value={t.position.z} onCommit={(v) => set((tt) => void (tt.position.z = v))} disabled={dis} testId="pos-z" />
+      </div>
+      <h4>Drehung (°)</h4>
+      <div className="grid3">
+        {expert && <NumberField label="um X" unit="°" value={t.rotation.x} onCommit={(v) => set((tt) => void (tt.rotation.x = v))} disabled={dis} />}
+        {expert && <NumberField label="um Y" unit="°" value={t.rotation.y} onCommit={(v) => set((tt) => void (tt.rotation.y = v))} disabled={dis} />}
+        <NumberField label="um Z" unit="°" value={t.rotation.z} step={15} onCommit={(v) => set((tt) => void (tt.rotation.z = v))} disabled={dis} testId="rot-z" />
+      </div>
+    </section>
+  );
+}
+
+function PartEditor({ node, project, expert, generated }: { node: PartNode; project: Project; expert: boolean; generated: boolean }) {
+  const commit = useStore((s) => s.commit);
+  const upd = (fn: (n: PartNode) => void) =>
+    commit("Bauteil", (d) => {
+      const n = findNode(d, node.id);
+      if (n && n.type === "part") fn(n);
+    });
+  const axes: Axis[] = ["x", "y", "z"];
+  const label: Record<Axis, string> = { x: "Ausdehnung X", y: "Ausdehnung Y", z: "Ausdehnung Z" };
+  const dis = node.locked || generated;
+  return (
+    <section>
+      <div className="kv">
+        <span>Bauteilnummer</span>
+        <b data-testid="part-no">{node.partNo}</b>
+      </div>
+      {generated && <p className="hint">Teil einer parametrischen Baugruppe – Maße werden über die Baugruppenparameter gesteuert.</p>}
+      <h4>Maße</h4>
+      {axes.map((a) => (
+        <NumberField key={a} label={`${label[a]}${node.category === "panel" && a === node.thicknessAxis ? " (Stärke)" : ""}`} value={node.size[a]} min={0.1} onCommit={(v) => upd((n) => void (n.size[a] = v))} disabled={dis} testId={`size-${a}`} />
+      ))}
+      {node.category === "panel" && !dis && (
+        <div className="presets">
+          Stärke:
+          {PANEL_THICKNESS_PRESETS.map((t) => (
+            <button key={t} className={node.size[node.thicknessAxis] === t ? "active" : ""} onClick={() => upd((n) => void (n.size[n.thicknessAxis] = t))}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      {expert && node.category === "panel" && (
+        <label className="field">
+          <span className="field-label">Stärkenachse</span>
+          <select value={node.thicknessAxis} disabled={dis} onChange={(e) => upd((n) => void (n.thicknessAxis = e.target.value as Axis))}>
+            {axes.map((a) => (
+              <option key={a} value={a}>
+                {a.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="field">
+        <span className="field-label">Material</span>
+        <select value={node.materialId} disabled={node.locked} onChange={(e) => upd((n) => void (n.materialId = e.target.value))} data-testid="material">
+          {project.materials.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {node.category === "panel" && (
+        <>
+          <label className="field">
+            <span className="field-label">Maserung</span>
+            <select value={node.grain} disabled={node.locked} onChange={(e) => upd((n) => void (n.grain = e.target.value as PartNode["grain"]))}>
+              <option value="length">längs</option>
+              <option value="width">quer</option>
+              <option value="none">ohne</option>
+            </select>
+          </label>
+          <div className="edges">
+            Kanten:
+            {(["front", "back", "left", "right"] as const).map((k) => (
+              <label key={k} className="chk">
+                <input type="checkbox" checked={node.edges[k]} disabled={node.locked} onChange={() => upd((n) => void (n.edges[k] = !n.edges[k]))} />
+                {{ front: "vorne", back: "hinten", left: "links", right: "rechts" }[k]}
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
+  const commit = useStore((s) => s.commit);
+  const materials = useStore((s) => s.project.materials);
+  const p = node.generator!;
+  const upd = (patch: Partial<CabinetParams>) =>
+    commit("Möbelparameter", (d) => {
+      const g = findNode(d, node.id);
+      if (!g || g.type !== "group" || !g.generator) return;
+      Object.assign(g.generator, patch);
+      const issues = regenerate(d, g.id);
+      const err = issues.find((i) => i.level === "error");
+      if (err) throw new Error(err.message);
+    });
+  const preview = generateCabinet(node, p, () => "");
+  const dis = node.locked;
+  return (
+    <section>
+      <h4>Außenmaße (fixiert)</h4>
+      <NumberField label="Breite" value={p.width} min={50} onCommit={(v) => upd({ width: v })} disabled={dis} testId="cab-width" />
+      <NumberField label="Tiefe" value={p.depth} min={50} onCommit={(v) => upd({ depth: v })} disabled={dis} testId="cab-depth" />
+      <NumberField label="Höhe" value={p.height} min={50} onCommit={(v) => upd({ height: v })} disabled={dis} testId="cab-height" />
+      <h4>Platten</h4>
+      <NumberField label="Korpusstärke" value={p.thickness} min={3} max={50} onCommit={(v) => upd({ thickness: v })} disabled={dis} testId="cab-thickness" />
+      <div className="presets">
+        {PANEL_THICKNESS_PRESETS.map((t) => (
+          <button key={t} className={p.thickness === t ? "active" : ""} disabled={dis} onClick={() => upd({ thickness: t })}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <NumberField label="Rückwand" value={p.backThickness} min={3} max={30} onCommit={(v) => upd({ backThickness: v })} disabled={dis} />
+      <label className="field">
+        <span className="field-label">Material Korpus</span>
+        <select value={p.materialId} disabled={dis} onChange={(e) => upd({ materialId: e.target.value })}>
+          {materials.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <h4>Schubladen</h4>
+      <NumberField label="Anzahl" unit="Stk" value={p.drawerCount} min={0} max={8} onCommit={(v) => upd({ drawerCount: Math.round(v) })} disabled={dis} testId="cab-drawers" />
+      {p.drawerCount > 0 && (
+        <>
+          <NumberField label="Auszugslänge" value={p.extension} min={0} max={2000} onCommit={(v) => upd({ extension: v })} disabled={dis} testId="cab-extension" />
+          <NumberField label="Kastentiefe (Soll)" value={p.drawerDepth} min={50} onCommit={(v) => upd({ drawerDepth: v })} disabled={dis} />
+          <NumberField label="Zargenstärke" value={p.drawerSideThickness} min={3} max={30} onCommit={(v) => upd({ drawerSideThickness: v })} disabled={dis} />
+          {expert && (
+            <>
+              <NumberField label="Kastenhöhe (0 = auto)" value={p.drawerBoxHeight} min={0} onCommit={(v) => upd({ drawerBoxHeight: v })} disabled={dis} />
+              <NumberField label="Bodenstärke Schublade" value={p.drawerBottomThickness} min={3} max={30} onCommit={(v) => upd({ drawerBottomThickness: v })} disabled={dis} />
+              <NumberField label="Führungsspiel je Seite" value={p.runnerClearance} min={0} max={50} step={0.5} onCommit={(v) => upd({ runnerClearance: v })} disabled={dis} />
+              <NumberField label="Frontfuge" value={p.frontGap} min={0} max={20} step={0.5} onCommit={(v) => upd({ frontGap: v })} disabled={dis} />
+              <NumberField label="Frontstärke" value={p.frontThickness} min={3} max={40} onCommit={(v) => upd({ frontThickness: v })} disabled={dis} />
+            </>
+          )}
+          <div className="derived">
+            Kasten: {fmtNum(preview.derived.drawerBoxWidth)} × {fmtNum(preview.derived.drawerBoxDepth)} × {fmtNum(preview.derived.drawerBoxHeight)} mm · Führung: seitlicher Teleskopauszug
+          </div>
+        </>
+      )}
+      <div className="derived">
+        Innenmaß: {fmtNum(preview.derived.innerWidth)} × {fmtNum(preview.derived.innerDepth)} × {fmtNum(preview.derived.innerHeight)} mm
+      </div>
+      {preview.issues.map((i) => (
+        <div key={i.message} className={`issue ${i.level === "error" ? "error" : "warning"}`}>
+          {i.message}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function JointEditor({ node, expert, motion }: { node: GroupNode; expert: boolean; motion: MotionResult | undefined }) {
+  const setJoint = useStore((s) => s.setJointValue);
+  const animate = useStore((s) => s.animateJoint);
+  const commit = useStore((s) => s.commit);
+  const j = node.joint!;
+  const unit = j.type === "prismatic" ? "mm" : "°";
+  return (
+    <section className="joint">
+      <h4>
+        Bewegung: {j.label ?? (j.type === "prismatic" ? "Linearführung" : "Scharnier")} – {node.name}
+      </h4>
+      <input type="range" min={j.min} max={j.max} step={1} value={j.value} onChange={(e) => setJoint(node.id, Number(e.target.value))} data-testid="joint-slider" />
+      <NumberField label="Auszugsweg" unit={unit} value={Math.round(j.value * 10) / 10} min={j.min} max={j.max} onCommit={(v) => setJoint(node.id, v)} testId="joint-value" />
+      <div className="btnrow">
+        <button onClick={() => animate(node.id, j.min)}>Schließen</button>
+        <button onClick={() => animate(node.id, (j.min + j.max) / 2)}>Teilauszug</button>
+        <button onClick={() => animate(node.id, j.max)} data-testid="joint-open">
+          Vollauszug
+        </button>
+      </div>
+      {expert && (
+        <div className="grid2">
+          <NumberField label="Grenze min" unit={unit} value={j.min} onCommit={(v) => commit("Gelenkgrenze", (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.min = Math.min(v, n.joint.max); n.joint.value = Math.max(n.joint.value, n.joint.min); } })} />
+          <NumberField label="Grenze max" unit={unit} value={j.max} onCommit={(v) => commit("Gelenkgrenze", (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.max = Math.max(v, n.joint.min); n.joint.value = Math.min(n.joint.value, n.joint.max); } })} />
+        </div>
+      )}
+      <p className="hint">Schublade direkt in der 3D-Ansicht mit der Maus ziehen oder auf den Griff klicken. Grenzen werden eingehalten.</p>
+      {motion && (
+        <div className={`issue ${motion.blocked ? "error" : "ok"}`} data-testid="motion-result">
+          {motion.blocked && motion.firstHit
+            ? `Bewegungsweg blockiert bei ${fmtNum(motion.firstHit.value, 1)} ${unit}: „${motion.firstHit.partName}“ stößt an ${motion.firstHit.otherLabel} (${fmtNum(motion.firstHit.depth, 1)} mm). Frei bis ${fmtNum(motion.freeUntil, 1)} ${unit}.`
+            : `Bewegungsweg frei bis ${fmtNum(motion.max, 1)} ${unit} (${motion.samples} Zwischenpositionen geprüft).`}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function IssueList({ issues, emptyText }: { issues: CollisionIssue[]; emptyText: string }) {
+  const select = useStore((s) => s.select);
+  if (!issues.length) return <div className="issue ok">{emptyText}</div>;
+  return (
+    <div className="issues" data-testid="issues">
+      {issues.map((i) => (
+        <div key={i.key} className={`issue ${i.severity}`} onClick={() => select([i.nodeId])} title="Klicken zum Auswählen">
+          <span className="ik">{{ overlap: "Überschneidung", clearance: "Abstand", opening: "Fahrzeugöffnung", uncertain: "Unsicher", motion: "Bewegung" }[i.kind]}</span> {i.message}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SectionControl() {
+  const section = useStore((s) => s.ui.section);
+  const setUi = useStore((s) => s.setUi);
+  if (!section.enabled) return null;
+  return (
+    <section>
+      <h4>Schnittebene</h4>
+      <div className="seg">
+        {(["x", "y", "z"] as const).map((a) => (
+          <button key={a} className={section.axis === a ? "active" : ""} onClick={() => setUi({ section: { ...section, axis: a } })}>
+            {a.toUpperCase()}
+          </button>
+        ))}
+        <button onClick={() => setUi({ section: { ...section, flip: !section.flip } })}>Seite wechseln</button>
+      </div>
+      <input type="range" min={section.axis === "x" ? -900 : section.axis === "y" ? -200 : 0} max={section.axis === "x" ? 900 : section.axis === "y" ? 3800 : 1300} value={section.value} onChange={(e) => setUi({ section: { ...section, value: Number(e.target.value) } })} />
+      <NumberField label="Lage" value={section.value} onCommit={(v) => setUi({ section: { ...section, value: v } })} />
+    </section>
+  );
+}
+
+export function RightPanel() {
+  const project = useStore((s) => s.project);
+  const selection = useStore((s) => s.selection);
+  const expert = useStore((s) => s.ui.expert);
+  const commit = useStore((s) => s.commit);
+  const { issues, motion } = useAnalysis();
+  const primary = selection.length === 1 ? findNode(project, selection[0]!) : undefined;
+  const scope = primary ? new Set([primary.id, ...descendantIds(project.nodes, primary.id)]) : null;
+  const relevant = scope ? issues.filter((i) => scope.has(i.nodeId) || (i.jointId && scope.has(i.jointId)) || (i.otherNodeId && scope.has(i.otherNodeId))) : issues;
+  // Gelenk: das Gelenk selbst oder das erste Gelenk in der Auswahl
+  let jointNode: GroupNode | undefined;
+  if (primary?.type === "group" && primary.joint) jointNode = primary;
+  else if (primary) {
+    let cur: SceneNode | undefined = primary;
+    while (cur && !(cur.type === "group" && cur.joint)) cur = cur.parentId ? findNode(project, cur.parentId) : undefined;
+    if (cur?.type === "group") jointNode = cur;
+  }
+  const drawerJoints = primary && !jointNode ? project.nodes.filter((n): n is GroupNode => n.type === "group" && !!n.joint && scope!.has(n.id)) : [];
+  return (
+    <aside className="side right" data-testid="properties">
+      <div className="panel-title">Eigenschaften</div>
+      <div className="panel-body">
+        {!primary && selection.length === 0 && <p className="hint">Nichts ausgewählt. Klick auf ein Möbel wählt die Baugruppe, ein zweiter Klick das Einzelteil.</p>}
+        {selection.length > 1 && <p className="hint">{selection.length} Elemente ausgewählt. „Gruppieren“ fasst sie zu einer Baugruppe zusammen.</p>}
+        {primary && (
+          <>
+            <label className="field">
+              <span className="field-label">Bezeichnung</span>
+              <input className="text" value={primary.name} disabled={primary.locked} onChange={(e) => commit("Name", (d) => { const n = findNode(d, primary.id); if (n) n.name = e.target.value; })} data-testid="prop-name" />
+            </label>
+            <div className="kv">
+              <span>Typ</span>
+              <b>{primary.type === "part" ? (primary.category === "panel" ? "Holzplatte" : primary.category === "hardware" ? "Beschlag" : "Körper") : primary.joint ? "Bewegliche Baugruppe" : primary.generator ? "Parametrisches Möbel" : "Baugruppe"}</b>
+            </div>
+            {primary.locked && <p className="hint">Gesperrt – zum Bearbeiten im Projektbaum entsperren.</p>}
+            {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && <TransformEditor node={primary} expert={expert} />}
+            {primary.type === "part" && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
+            {primary.type === "group" && primary.generator && <CabinetEditor node={primary} expert={expert} />}
+            {jointNode && <JointEditor node={jointNode} expert={expert} motion={motion.find((m) => m.jointId === jointNode!.id)} />}
+            {drawerJoints.map((d) => (
+              <JointEditor key={d.id} node={d} expert={expert} motion={motion.find((m) => m.jointId === d.id)} />
+            ))}
+          </>
+        )}
+        <SectionControl />
+        <section>
+          <h4>Kollisionsstatus {primary ? "der Auswahl" : "(gesamtes Projekt)"}</h4>
+          <IssueList issues={relevant} emptyText={primary ? "Keine Konflikte für die Auswahl." : "Keine Konflikte erkannt."} />
+        </section>
+      </div>
+    </aside>
+  );
+}

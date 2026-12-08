@@ -1,0 +1,179 @@
+import { create } from "zustand";
+import { createProject } from "../core/project";
+import type { Project, SceneNode } from "../core/model";
+import { clampJointValue } from "../core/transforms";
+
+export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
+export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor";
+
+export interface Animation {
+  from: number;
+  to: number;
+  start: number;
+  duration: number;
+}
+
+export interface UiState {
+  view: ViewPreset;
+  viewNonce: number;
+  focusNonce: number;
+  transformMode: "translate" | "rotate";
+  xray: boolean;
+  hidden: Record<VehicleZoneToggle, boolean>;
+  expert: boolean;
+  theme: "dark" | "light";
+  measureMode: boolean;
+  measurePoints: { x: number; y: number; z: number }[];
+  showDimensions: boolean;
+  section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
+  leftTab: "library" | "tree" | "vehicle" | "layers";
+  dialog: null | "cabinet" | "bom" | "about";
+  cabinetPreset: string | null;
+}
+
+export interface Toast {
+  id: number;
+  kind: "info" | "error" | "success";
+  text: string;
+}
+
+interface State {
+  project: Project;
+  past: Project[];
+  future: Project[];
+  selection: string[];
+  filePath: string | null;
+  dirty: boolean;
+  animations: Record<string, Animation>;
+  ui: UiState;
+  toasts: Toast[];
+  /** Bearbeitung mit Undo-Eintrag */
+  commit: (label: string, fn: (draft: Project) => void) => void;
+  undo: () => void;
+  redo: () => void;
+  /** Gelenkwert ohne Undo-Eintrag (Bedienung/Simulation, kein Konstruktionsschritt) */
+  setJointValue: (id: string, value: number) => void;
+  animateJoint: (id: string, to: number, durationMs?: number) => void;
+  stepAnimations: (now: number) => void;
+  select: (ids: string[], additive?: boolean) => void;
+  setUi: (patch: Partial<UiState>) => void;
+  replaceProject: (p: Project, path: string | null) => void;
+  markSaved: (path: string) => void;
+  toast: (kind: Toast["kind"], text: string) => void;
+  dismissToast: (id: number) => void;
+}
+
+const HISTORY_LIMIT = 100;
+let toastId = 0;
+
+export const useStore = create<State>((set, get) => ({
+  project: createProject(),
+  past: [],
+  future: [],
+  selection: [],
+  filePath: null,
+  dirty: false,
+  animations: {},
+  toasts: [],
+  ui: {
+    view: "persp",
+    viewNonce: 0,
+    focusNonce: 0,
+    transformMode: "translate",
+    xray: false,
+    hidden: { roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false },
+    expert: false,
+    theme: "dark",
+    measureMode: false,
+    measurePoints: [],
+    showDimensions: true,
+    section: { enabled: false, axis: "y", value: 1000, flip: false },
+    leftTab: "library",
+    dialog: null,
+    cabinetPreset: null,
+  },
+  commit: (_label, fn) => {
+    const cur = get().project;
+    const draft = structuredClone(cur);
+    try {
+      fn(draft);
+    } catch (e) {
+      get().toast("error", (e as Error).message);
+      return;
+    }
+    draft.meta.modifiedAt = new Date().toISOString();
+    const ids = new Set(draft.nodes.map((n) => n.id));
+    set((s) => ({
+      project: draft,
+      past: [...s.past, cur].slice(-HISTORY_LIMIT),
+      future: [],
+      dirty: true,
+      selection: s.selection.filter((id) => ids.has(id)),
+    }));
+  },
+  undo: () => {
+    const { past, project, future } = get();
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    const ids = new Set(prev.nodes.map((n) => n.id));
+    set((s) => ({ project: prev, past: past.slice(0, -1), future: [project, ...future], dirty: true, selection: s.selection.filter((i) => ids.has(i)), animations: {} }));
+  },
+  redo: () => {
+    const { past, project, future } = get();
+    const next = future[0];
+    if (!next) return;
+    const ids = new Set(next.nodes.map((n) => n.id));
+    set((s) => ({ project: next, past: [...past, project], future: future.slice(1), dirty: true, selection: s.selection.filter((i) => ids.has(i)), animations: {} }));
+  },
+  setJointValue: (id, value) => {
+    const p = get().project;
+    const idx = p.nodes.findIndex((n) => n.id === id);
+    const n = p.nodes[idx];
+    if (!n || n.type !== "group" || !n.joint) return;
+    const v = clampJointValue(n.joint, value);
+    if (v === n.joint.value) return;
+    const nodes = p.nodes.slice();
+    const updated: SceneNode = { ...n, joint: { ...n.joint, value: v } };
+    nodes[idx] = updated;
+    set({ project: { ...p, nodes }, dirty: true });
+  },
+  animateJoint: (id, to, durationMs = 450) => {
+    const n = get().project.nodes.find((x) => x.id === id);
+    if (!n || n.type !== "group" || !n.joint) return;
+    const target = clampJointValue(n.joint, to);
+    set((s) => ({ animations: { ...s.animations, [id]: { from: n.joint!.value, to: target, start: performance.now(), duration: durationMs } } }));
+  },
+  stepAnimations: (now) => {
+    const anims = get().animations;
+    const keys = Object.keys(anims);
+    if (keys.length === 0) return;
+    const rest: Record<string, Animation> = {};
+    for (const k of keys) {
+      const a = anims[k]!;
+      const t = Math.min(1, (now - a.start) / a.duration);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      get().setJointValue(k, a.from + (a.to - a.from) * e);
+      if (t < 1) rest[k] = a;
+    }
+    set({ animations: rest });
+  },
+  select: (ids, additive = false) =>
+    set((s) => {
+      if (!additive) return { selection: ids };
+      const cur = new Set(s.selection);
+      for (const i of ids) {
+        if (cur.has(i)) cur.delete(i);
+        else cur.add(i);
+      }
+      return { selection: [...cur] };
+    }),
+  setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
+  replaceProject: (p, path) => set({ project: p, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),
+  markSaved: (path) => set({ filePath: path, dirty: false }),
+  toast: (kind, text) => {
+    const id = ++toastId;
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text }] }));
+    setTimeout(() => get().dismissToast(id), kind === "error" ? 9000 : 4000);
+  },
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+}));

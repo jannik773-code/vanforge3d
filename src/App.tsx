@@ -1,0 +1,159 @@
+import { useEffect, useState } from "react";
+import { Toolbar } from "./ui/Toolbar";
+import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
+import { RightPanel } from "./ui/RightPanel";
+import { AboutDialog, BomDialog, CabinetWizard } from "./ui/Dialogs";
+import { Viewport } from "./viewport/Viewport";
+import { useStore } from "./state/store";
+import { useAnalysis, useVehicle } from "./state/derived";
+import { actions } from "./ui/actions";
+import { readAutosave, writeAutosave, isTauri } from "./io/files";
+import { useCollisionHighlight } from "./viewport/NodesView";
+import { fmtNum } from "./ui/NumberField";
+
+function StatusBar() {
+  const { issues } = useAnalysis();
+  const { measurements } = useVehicle();
+  const filePath = useStore((s) => s.filePath);
+  const dirty = useStore((s) => s.dirty);
+  const variant = useStore((s) => s.project.vehicle.variant);
+  const setHighlight = useCollisionHighlight((s) => s.set);
+  const errs = issues.filter((i) => i.severity === "error");
+  const warns = issues.filter((i) => i.severity === "warning");
+  const unconfirmed = [...measurements.values()].filter((m) => m.usedInGeometry && (m.status === "GESCHAETZT" || m.status === "UNBEKANNT")).length;
+  const measure = useStore((s) => s.ui.measureMode);
+  useEffect(() => {
+    setHighlight([...new Set(errs.flatMap((i) => (i.otherNodeId ? [i.nodeId, i.otherNodeId] : [i.nodeId])))]);
+  }, [issues]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="statusbar" data-testid="statusbar">
+      <span>
+        Toyota Proace City {variant} · {filePath ?? "nicht gespeichert"}
+        {dirty ? " •" : ""}
+      </span>
+      <span className={errs.length ? "st-err" : "st-ok"} data-testid="status-errors">
+        {errs.length} Konflikte
+      </span>
+      <span className={warns.length ? "st-warn" : ""}>{warns.length} Warnungen</span>
+      <span className="st-warn" title="Für die Fahrzeuggeometrie verwendete Maße mit Status GESCHÄTZT/UNBEKANNT">
+        {unconfirmed} unbestätigte Fahrzeugmaße
+      </span>
+      {measure && <span className="st-info">Messen: zwei Punkte anklicken (Esc beendet)</span>}
+      <span className="grow" />
+      <span>{isTauri() ? "Desktop" : "Browser-Vorschau"} · offline</span>
+    </div>
+  );
+}
+
+function Toasts() {
+  const toasts = useStore((s) => s.toasts);
+  const dismiss = useStore((s) => s.dismissToast);
+  return (
+    <div className="toasts">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast ${t.kind}`} onClick={() => dismiss(t.id)} role="status">
+          {t.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function useKeyboard() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      const st = useStore.getState();
+      const k = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) {
+        if (k === "z" && !e.shiftKey) st.undo();
+        else if (k === "y" || (k === "z" && e.shiftKey)) st.redo();
+        else if (k === "s") void actions.save(e.shiftKey);
+        else if (k === "o") void actions.open();
+        else if (k === "n") actions.newProject();
+        else if (k === "d") actions.duplicateSelection();
+        else if (k === "g") actions.groupSelection();
+        else return;
+        e.preventDefault();
+        return;
+      }
+      if (k === "delete" || k === "backspace") actions.deleteSelection();
+      else if (k === "escape") {
+        if (st.ui.dialog) st.setUi({ dialog: null });
+        else if (st.ui.measureMode) st.setUi({ measureMode: false, measurePoints: [] });
+        else st.select([]);
+      } else if (k === "f") st.setUi({ focusNonce: st.ui.focusNonce + 1 });
+      else if (k === "w") st.setUi({ transformMode: "translate" });
+      else if (k === "e") st.setUi({ transformMode: "rotate" });
+      else if (k === "m") st.setUi({ measureMode: !st.ui.measureMode, measurePoints: [] });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+function useAutosave() {
+  const project = useStore((s) => s.project);
+  const dirty = useStore((s) => s.dirty);
+  useEffect(() => {
+    if (!dirty) return;
+    const t = setTimeout(() => {
+      writeAutosave(project).catch((e) => useStore.getState().toast("error", `Automatische Sicherung fehlgeschlagen: ${(e as Error).message}`));
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [project, dirty]);
+  useEffect(() => {
+    const onBefore = (e: BeforeUnloadEvent) => {
+      if (useStore.getState().dirty) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBefore);
+    return () => window.removeEventListener("beforeunload", onBefore);
+  }, []);
+}
+
+function RestoreBanner() {
+  const [auto] = useState(() => readAutosave());
+  const [open, setOpen] = useState(!!auto && auto.project.nodes.length > 0);
+  if (!open || !auto) return null;
+  return (
+    <div className="banner">
+      Automatische Sicherung vom {new Date(auto.savedAt).toLocaleString("de-DE")} gefunden ({auto.project.meta.name}, {fmtNum(auto.project.nodes.length, 0)} Elemente).
+      <button
+        onClick={() => {
+          useStore.getState().replaceProject(auto.project, null);
+          useStore.setState({ dirty: true });
+          setOpen(false);
+        }}
+      >
+        Wiederherstellen
+      </button>
+      <button onClick={() => setOpen(false)}>Verwerfen</button>
+    </div>
+  );
+}
+
+export function App() {
+  const dialog = useStore((s) => s.ui.dialog);
+  const theme = useStore((s) => s.ui.theme);
+  useKeyboard();
+  useAutosave();
+  return (
+    <div className={`app theme-${theme}`}>
+      <Toolbar />
+      <RestoreBanner />
+      <div className="main">
+        <LeftPanel />
+        <div className="center" onDragOver={(e) => e.preventDefault()} onDrop={handleLibraryDrop}>
+          <Viewport />
+        </div>
+        <RightPanel />
+      </div>
+      <StatusBar />
+      <Toasts />
+      {dialog === "cabinet" && <CabinetWizard />}
+      {dialog === "bom" && <BomDialog />}
+      {dialog === "about" && <AboutDialog />}
+    </div>
+  );
+}

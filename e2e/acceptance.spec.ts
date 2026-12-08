@@ -1,0 +1,181 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// Ausgabepfade mit ASCII-Namen (Testtitel enthalten Umlaute, die Datei-Uploads stören können)
+const asciiPath = (name: string) => join(mkdtempSync(join(tmpdir(), "vf-")), name);
+
+async function setField(page: Page, testId: string, value: string) {
+  const input = page.getByTestId(testId);
+  await input.fill(value);
+  await input.press("Enter");
+}
+
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (e) => {
+    throw e;
+  });
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByTestId("viewport").locator("canvas")).toBeVisible();
+});
+
+test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async ({ page }, info) => {
+  await page.getByTestId("lib-panel-18").click();
+  await setField(page, "size-x", "812,5");
+  await setField(page, "size-y", "433");
+  await setField(page, "pos-x", "-400,25");
+  await setField(page, "pos-y", "120");
+  await page.getByTestId("material").selectOption("poplar");
+  await expect(page.getByTestId("size-x")).toHaveValue("812,5");
+  const partNo = await page.getByTestId("part-no").textContent();
+
+  const dl = page.waitForEvent("download");
+  await page.getByTestId("tb-save").click();
+  const file = await dl;
+  const path = asciiPath("projekt.vanforge");
+  await file.saveAs(path);
+  const json = JSON.parse(readFileSync(path, "utf8"));
+  expect(json.format).toBe("vanforge3d-project");
+
+  // Neuer Start, Datei öffnen
+  page.on("dialog", (d) => d.accept());
+  await page.reload();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByTestId("tb-open").click();
+  await (await chooser).setFiles(path);
+  await page.getByTestId("tab-tree").click();
+  await page.getByTestId("tree-Holzplatte 18 mm").click();
+  await expect(page.getByTestId("size-x")).toHaveValue("812,5");
+  await expect(page.getByTestId("size-y")).toHaveValue("433");
+  await expect(page.getByTestId("size-z")).toHaveValue("18");
+  await expect(page.getByTestId("pos-x")).toHaveValue("-400,25");
+  await expect(page.getByTestId("material")).toHaveValue("poplar");
+  await expect(page.getByTestId("part-no")).toHaveText(partNo!);
+});
+
+test("C: Schrank mit Schublade – Auszug begrenzt, Bewegungsprüfung, schließen", async ({ page }) => {
+  await page.getByTestId("lib-drawer1").click();
+  await setField(page, "wiz-width", "500");
+  await setField(page, "wiz-extension", "400");
+  await page.getByTestId("wiz-create").click();
+  // Schublade im Baum wählen
+  await page.getByTestId("tab-tree").click();
+  await page.getByTestId("tree-Schublade 1").click();
+  await page.getByTestId("joint-open").click();
+  await expect(page.getByTestId("joint-slider")).toHaveValue("400", { timeout: 5000 });
+  // Über die Grenze hinaus wird nicht übernommen
+  await setField(page, "joint-value", "450");
+  await expect(page.getByTestId("joint-slider")).toHaveValue("400");
+  await setField(page, "joint-value", "120");
+  await expect(page.getByTestId("joint-slider")).toHaveValue("120");
+  await expect(page.getByTestId("motion-result")).toContainText(/Bewegungsweg (frei|blockiert)/);
+  await page.getByRole("button", { name: "Schließen" }).first().click();
+  await expect(page.getByTestId("joint-slider")).toHaveValue("0", { timeout: 5000 });
+});
+
+test("C2: Hindernis im Auszugsweg wird erkannt", async ({ page }) => {
+  await page.getByTestId("lib-example").click();
+  // Quader vor das Küchenmodul links setzen (Front zeigt nach +X bei x=-355)
+  await page.getByTestId("lib-solid").click();
+  await setField(page, "pos-x", "-200");
+  await setField(page, "pos-y", "1300");
+  await expect(page.getByTestId("statusbar")).toContainText("Konflikte");
+  await page.getByTestId("tab-tree").click();
+  await page.getByTestId("tree-Küchenmodul links").click();
+  await expect(page.getByTestId("properties")).toContainText("Bewegungsweg blockiert");
+});
+
+test("D: Fahrzeug – Kalibrierung ändert Geometrie und Konflikte", async ({ page }) => {
+  await page.getByTestId("lib-panel-v").click();
+  await setField(page, "pos-x", "-590");
+  await setField(page, "pos-y", "700");
+  await expect(page.getByTestId("status-errors")).toHaveText("0 Konflikte");
+  await page.getByTestId("tab-vehicle").click();
+  await expect(page.getByTestId("meas-cargo.widthBetweenArches")).toContainText("BESTÄTIGT");
+  await setField(page, "meas-input-cargo.widthBetweenArches", "1150");
+  await expect(page.getByTestId("meas-cargo.widthBetweenArches")).toContainText("GEMESSEN");
+  await expect(page.getByTestId("status-errors")).not.toHaveText("0 Konflikte");
+});
+
+test("F: Stückliste aktualisiert sich und exportiert CSV", async ({ page }, info) => {
+  await page.getByTestId("lib-box").click();
+  await page.getByTestId("wiz-create").click();
+  await page.getByTestId("tb-bom").click();
+  await expect(page.getByTestId("bom-table")).toContainText("Seitenwand links");
+  await expect(page.getByTestId("bom-table")).toContainText("400");
+  await page.keyboard.press("Escape");
+  await setField(page, "cab-height", "520");
+  await page.getByTestId("tb-bom").click();
+  await expect(page.getByTestId("bom-table")).toContainText("520");
+  const dl = page.waitForEvent("download");
+  await page.getByTestId("bom-csv").click();
+  const f = await dl;
+  const p = info.outputPath("bom.csv");
+  await f.saveAs(p);
+  const csv = readFileSync(p, "utf8");
+  expect(csv).toContain("Seitenwand links;520;400;15;Birke Multiplex;1");
+});
+
+test("G: Offline – Bedienung, Speichern, Öffnen ohne Netzwerk", async ({ page, context }, info) => {
+  const external: string[] = [];
+  page.on("request", (r) => {
+    if (!r.url().startsWith("http://localhost:4173") && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) external.push(r.url());
+  });
+  await context.setOffline(true);
+  await page.getByTestId("lib-example").click();
+  await page.getByTestId("tb-open-all").click();
+  const dl = page.waitForEvent("download");
+  await page.getByTestId("tb-save").click();
+  const p = asciiPath("offline.vanforge");
+  await (await dl).saveAs(p);
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Neu", exact: true }).click();
+  await page.getByTestId("tab-tree").click();
+  await expect(page.getByTestId("tree-Küchenmodul links")).toHaveCount(0);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByTestId("tb-open").click();
+  await (await chooser).setFiles(p);
+  await expect(page.getByTestId("tree-Küchenmodul links")).toBeVisible();
+  await expect(page.getByTestId("statusbar")).toContainText("offline.vanforge");
+  expect(external).toEqual([]);
+  await page.screenshot({ path: info.outputPath("offline.png") });
+});
+
+test("Screenshot Beispielprojekt", async ({ page }) => {
+  await page.getByTestId("lib-example").click();
+  await page.getByTestId("tab-tree").click();
+  await page.getByTestId("tree-Küchenmodul links").click();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: "docs/screenshot-beispiel.png" });
+  await page.getByTestId("tb-open-all").click();
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: "docs/screenshot-schubladen-offen.png" });
+});
+
+test("C3: Schublade mit der Maus herausziehen (Grenze wird eingehalten)", async ({ page }) => {
+  await page.getByTestId("lib-example").click();
+  await page.waitForFunction(() => "__vanforgeNodes" in window);
+  await page.waitForTimeout(500);
+  const pos = await page.evaluate(() => {
+    const w = window as unknown as {
+      __vanforgeScreenOf: (id: string) => { x: number; y: number } | null;
+      __vanforgeNodes: () => { id: string; name: string }[];
+    };
+    const g = w.__vanforgeNodes().find((n) => n.name === "Bettunterbau mit Heckauszug")!;
+    const id = `${g.id}:drawer1:front`;
+    return w.__vanforgeScreenOf(id);
+  });
+  expect(pos).toBeTruthy();
+  await page.mouse.move(pos!.x, pos!.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 30; i++) await page.mouse.move(pos!.x, pos!.y + i * 25);
+  await page.mouse.up();
+  // Nach dem Ziehen ist die Schublade ausgewählt; Wert > 0 und nie über der Grenze (600 mm)
+  const v = Number(await page.getByTestId("joint-slider").first().inputValue());
+  expect(v).toBeGreaterThan(50);
+  expect(v).toBeLessThanOrEqual(600);
+  await page.screenshot({ path: "docs/screenshot-heckauszug-gezogen.png" });
+});

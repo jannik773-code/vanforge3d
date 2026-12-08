@@ -1,0 +1,186 @@
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { addCabinet, addPanel, addSolid, createProject, deleteNodes, duplicateNode, findNode, groupNodes, mirrorAcrossCenter, ungroup } from "../core/project";
+import { bomToCsv, computeBom } from "../core/bom";
+import type { CabinetParams, Vec3 } from "../core/model";
+import { serializeProject } from "../core/serialization";
+import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
+import { useStore } from "../state/store";
+import { sceneRootRef } from "../viewport/registry";
+import { buildExampleProject } from "../examples/example";
+
+const st = () => useStore.getState();
+
+/** Gehört der Knoten (als Kind) zu einer parametrischen Baugruppe? */
+export function isGenerated(id: string): boolean {
+  const p = st().project;
+  let cur = findNode(p, id);
+  while (cur && cur.parentId) {
+    const parent = findNode(p, cur.parentId);
+    if (parent && parent.type === "group" && parent.generator) return true;
+    cur = parent;
+  }
+  return false;
+}
+
+function confirmDiscard(): boolean {
+  if (!st().dirty) return true;
+  return window.confirm("Ungespeicherte Änderungen gehen verloren. Fortfahren?");
+}
+
+export const actions = {
+  newProject() {
+    if (!confirmDiscard()) return;
+    st().replaceProject(createProject(), null);
+    clearAutosave();
+  },
+  loadExample() {
+    if (!confirmDiscard()) return;
+    st().replaceProject(buildExampleProject(), null);
+    st().toast("info", "Beispielprojekt geladen.");
+  },
+  async open() {
+    if (!confirmDiscard()) return;
+    try {
+      const r = await openProjectFile();
+      if (!r) return;
+      st().replaceProject(r.project, r.path);
+      st().toast("success", `Projekt geöffnet: ${r.path}`);
+    } catch (e) {
+      st().toast("error", `Öffnen fehlgeschlagen: ${(e as Error).message}`);
+    }
+  },
+  async save(saveAs = false) {
+    try {
+      const path = await saveProjectFile(st().project, st().filePath, saveAs);
+      if (!path) return;
+      st().markSaved(path);
+      st().toast("success", `Gespeichert: ${path}`);
+    } catch (e) {
+      st().toast("error", `Speichern fehlgeschlagen: ${(e as Error).message}`);
+    }
+  },
+  addPanel(thickness: number, orientation: "horizontal" | "vertical" = "horizontal", at?: Vec3) {
+    let id = "";
+    st().commit("Platte hinzufügen", (d) => {
+      const floor = 0;
+      const size = orientation === "horizontal" ? { x: 600, y: 400, z: thickness } : { x: thickness, y: 400, z: 500 };
+      const n = addPanel(d, { name: `Holzplatte ${thickness} mm`, size, thicknessAxis: orientation === "horizontal" ? "z" : "x", position: at ?? { x: -300, y: 900, z: floor } });
+      id = n.id;
+    });
+    if (id) st().select([id]);
+  },
+  addSolid(at?: Vec3) {
+    let id = "";
+    st().commit("Quader hinzufügen", (d) => {
+      id = addSolid(d, { position: at ?? { x: -150, y: 900, z: 0 } }).id;
+    });
+    if (id) st().select([id]);
+  },
+  addCabinet(params: CabinetParams, name?: string, at?: Vec3) {
+    let id = "";
+    st().commit("Möbel hinzufügen", (d) => {
+      id = addCabinet(d, params, { ...(name ? { name } : {}), position: at ?? { x: -params.width / 2, y: 800, z: 0 } }).id;
+    });
+    if (id) st().select([id]);
+  },
+  deleteSelection() {
+    const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked);
+    if (!sel.length) return;
+    // Generierte Teile können nicht einzeln gelöscht werden
+    const generated = sel.filter((id) => isGenerated(id));
+    if (generated.length) {
+      st().toast("error", "Teile einer parametrischen Baugruppe werden über deren Parameter gesteuert. Bitte die Baugruppe löschen oder auflösen.");
+      return;
+    }
+    st().commit("Löschen", (d) => deleteNodes(d, sel));
+    st().select([]);
+  },
+  duplicateSelection() {
+    const sel = st().selection;
+    if (sel.length !== 1) return;
+    let nid: string | null = null;
+    st().commit("Duplizieren", (d) => {
+      nid = duplicateNode(d, sel[0]!);
+    });
+    if (nid) st().select([nid]);
+  },
+  groupSelection() {
+    const sel = st().selection;
+    if (sel.length < 2) {
+      st().toast("info", "Zum Gruppieren mindestens zwei Elemente mit Strg+Klick auswählen.");
+      return;
+    }
+    let gid: string | null = null;
+    st().commit("Gruppieren", (d) => {
+      gid = groupNodes(d, sel);
+    });
+    if (gid) st().select([gid]);
+  },
+  ungroupSelection() {
+    const sel = st().selection;
+    const n = sel.length === 1 ? findNode(st().project, sel[0]!) : undefined;
+    if (!n || n.type !== "group") return;
+    if (n.joint) {
+      st().toast("error", "Bewegliche Unterbaugruppen (Schubladen) können nicht aufgelöst werden.");
+      return;
+    }
+    if (n.generator && !window.confirm("Die parametrische Baugruppe wird zu freien Einzelteilen. Parameter (z. B. Plattenstärke) wirken danach nicht mehr. Fortfahren?")) return;
+    let kids: string[] = [];
+    st().commit("Auflösen", (d) => {
+      // generierte Kinder erhalten freie IDs, damit sie normal bearbeitbar sind
+      kids = ungroup(d, n.id);
+    });
+    st().select(kids);
+  },
+  mirrorSelection() {
+    const sel = st().selection;
+    if (sel.length !== 1) return;
+    let ok = false;
+    st().commit("Spiegeln", (d) => {
+      ok = mirrorAcrossCenter(d, sel[0]!);
+    });
+    if (!ok) {
+      st().undo();
+      st().toast("info", "Spiegeln ist für Platten und parametrische Möbel auf oberster Ebene möglich, die nur um Z gedreht sind.");
+    }
+  },
+  toggleVisibility(id: string) {
+    st().commit("Sichtbarkeit", (d) => {
+      const n = findNode(d, id);
+      if (n) n.visible = !n.visible;
+    });
+  },
+  toggleLock(id: string) {
+    st().commit("Sperren", (d) => {
+      const n = findNode(d, id);
+      if (n) n.locked = !n.locked;
+    });
+  },
+  setAllJoints(open: boolean) {
+    for (const n of st().project.nodes) if (n.type === "group" && n.joint) st().animateJoint(n.id, open ? n.joint.max : n.joint.min, 600);
+  },
+  async exportBomCsv() {
+    const p = st().project;
+    const csv = bomToCsv(computeBom(p), p.meta.name);
+    const r = await exportFile(`${p.meta.name} – Stückliste.csv`, csv, "CSV (Excel)", "csv");
+    if (r) st().toast("success", `Stückliste exportiert: ${r}`);
+  },
+  async exportJson() {
+    const p = st().project;
+    const r = await exportFile(`${p.meta.name}.json`, serializeProject(p), "JSON", "json");
+    if (r) st().toast("success", `JSON exportiert: ${r}`);
+  },
+  async exportGlb() {
+    const root = sceneRootRef.current;
+    if (!root) return;
+    try {
+      const exporter = new GLTFExporter();
+      const result = await exporter.parseAsync(root, { binary: true, onlyVisible: true });
+      const blob = new Blob([result as ArrayBuffer], { type: "model/gltf-binary" });
+      const r = await exportFile(`${st().project.meta.name}.glb`, blob, "glTF binär", "glb");
+      if (r) st().toast("success", `GLB exportiert (Meter, Y-oben): ${r}`);
+    } catch (e) {
+      st().toast("error", `GLB-Export fehlgeschlagen: ${(e as Error).message}`);
+    }
+  },
+};

@@ -1,0 +1,237 @@
+import { memo, useCallback, useMemo } from "react";
+import { create } from "zustand";
+import type { ThreeEvent } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
+import { Edges } from "@react-three/drei";
+import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
+import type { GroupNode, Material, PartNode, SceneNode } from "../core/model";
+import { DEG2RAD } from "../core/units";
+import { useStore } from "../state/store";
+import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
+
+interface Ctx {
+  byParent: Map<string | null, SceneNode[]>;
+  materials: Map<string, Material>;
+  selection: Set<string>;
+  collided: Set<string>;
+}
+
+function jointPosition(n: GroupNode): [number, number, number] {
+  const j = n.joint!;
+  if (j.type !== "prismatic") return [0, 0, 0];
+  const l = Math.hypot(j.axis.x, j.axis.y, j.axis.z) || 1;
+  return [(j.axis.x / l) * j.value, (j.axis.y / l) * j.value, (j.axis.z / l) * j.value];
+}
+
+/** Nächster Vorfahre (inkl. selbst) mit Gelenk */
+function jointAncestor(id: string): GroupNode | null {
+  const nodes = useStore.getState().project.nodes;
+  let cur = nodes.find((n) => n.id === id);
+  while (cur) {
+    if (cur.type === "group" && cur.joint) return cur;
+    const pid: string | null = cur.parentId;
+    cur = pid ? nodes.find((n) => n.id === pid) : undefined;
+  }
+  return null;
+}
+
+function topLevel(id: string): string {
+  const nodes = useStore.getState().project.nodes;
+  let cur = nodes.find((n) => n.id === id);
+  while (cur && cur.parentId) {
+    const pid: string = cur.parentId;
+    cur = nodes.find((n) => n.id === pid);
+  }
+  return cur?.id ?? id;
+}
+
+const register = (id: string) => (o: Object3D | null) => {
+  if (o) {
+    if (objectRegistry.get(id) !== o) {
+      objectRegistry.set(id, o);
+      useRegistryVersion.getState().bump();
+    }
+  } else if (objectRegistry.has(id)) {
+    objectRegistry.delete(id);
+  }
+};
+
+const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ctx }) {
+  const mat = ctx.materials.get(node.materialId);
+  const selected = ctx.selection.has(node.id);
+  const collided = ctx.collided.has(node.id);
+  const onPointerDown = usePartPointer(node);
+  return (
+    <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
+      <boxGeometry args={[node.size.x, node.size.y, node.size.z]} />
+      <meshStandardMaterial
+        color={collided ? "#e5484d" : mat?.color ?? "#cccccc"}
+        emissive={selected ? "#2f7dff" : collided ? "#6b0f12" : "#000000"}
+        emissiveIntensity={selected ? 0.45 : collided ? 0.5 : 0}
+        roughness={mat?.kind === "metal" ? 0.35 : 0.75}
+        metalness={mat?.kind === "metal" ? 0.7 : 0}
+      />
+      <Edges color={selected ? "#7fb0ff" : collided ? "#ff9b9e" : "#3a2f22"} threshold={10} />
+    </mesh>
+  );
+});
+
+const NodeView = memo(function NodeView({ node, ctx }: { node: SceneNode; ctx: Ctx }) {
+  const kids = ctx.byParent.get(node.id) ?? [];
+  const t = node.transform;
+  const inner =
+    node.type === "part" ? (
+      <PartMesh node={node} ctx={ctx} />
+    ) : (
+      kids.map((k) => <NodeView key={k.id} node={k} ctx={ctx} />)
+    );
+  return (
+    <group ref={register(node.id)} name={node.id} position={[t.position.x, t.position.y, t.position.z]} rotation={[t.rotation.x * DEG2RAD, t.rotation.y * DEG2RAD, t.rotation.z * DEG2RAD, "XYZ"]} visible={node.visible}>
+      {node.type === "group" && node.joint ? <JointGroup node={node}>{inner}</JointGroup> : inner}
+    </group>
+  );
+});
+
+function JointGroup({ node, children }: { node: GroupNode; children: React.ReactNode }) {
+  const j = node.joint!;
+  if (j.type === "prismatic") return <group position={jointPosition(node)}>{children}</group>;
+  const l = Math.hypot(j.axis.x, j.axis.y, j.axis.z) || 1;
+  const a = new Vector3(j.axis.x / l, j.axis.y / l, j.axis.z / l);
+  return (
+    <group position={[j.pivot.x, j.pivot.y, j.pivot.z]}>
+      <group quaternion={[...quatFromAxisAngle(a, j.value * DEG2RAD)] as [number, number, number, number]}>
+        <group position={[-j.pivot.x, -j.pivot.y, -j.pivot.z]}>{children}</group>
+      </group>
+    </group>
+  );
+}
+
+function quatFromAxisAngle(a: Vector3, ang: number): [number, number, number, number] {
+  const s = Math.sin(ang / 2);
+  return [a.x * s, a.y * s, a.z * s, Math.cos(ang / 2)];
+}
+
+/**
+ * Zeigerlogik eines Bauteils:
+ *  - Messmodus: Punkt aufnehmen
+ *  - Teil gehört zu einem Gelenk: Ziehen bewegt das Gelenk entlang seiner Achse (begrenzt),
+ *    Klick auf den Griff öffnet/schließt animiert
+ *  - sonst Klick: Auswahl der Baugruppe; Doppelklick bzw. Alt-Klick: Einzelteil; Strg: Mehrfachauswahl
+ */
+function usePartPointer(node: PartNode) {
+  const { camera, gl, controls } = useThree();
+  return useCallback(
+    (e: ThreeEvent<PointerEvent>) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      partPointer.lastTimeStamp = e.nativeEvent.timeStamp;
+      const st = useStore.getState();
+      if (st.ui.measureMode) {
+        const p = worldToCad(e.point.clone());
+        const pts = st.ui.measurePoints.length >= 2 ? [p] : [...st.ui.measurePoints, p];
+        st.setUi({ measurePoints: pts });
+        return;
+      }
+      const joint = jointAncestor(node.id);
+      const startX = e.nativeEvent.clientX;
+      const startY = e.nativeEvent.clientY;
+      let moved = false;
+      let dragSetup: null | { axisWorld: Vector3; plane: Plane; startHit: Vector3; startValue: number; mmPerWorld: number } = null;
+      const ctrl = controls as unknown as { enabled: boolean } | null;
+      const rect = gl.domElement.getBoundingClientRect();
+      const raycaster = new Raycaster();
+      const hitAt = (cx: number, cy: number, plane: Plane): Vector3 | null => {
+        const ndc = new Vector2(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        return raycaster.ray.intersectPlane(plane, new Vector3());
+      };
+      if (joint && joint.joint!.type === "prismatic" && !node.locked) {
+        const obj = objectRegistry.get(joint.id);
+        if (obj) {
+          obj.updateWorldMatrix(true, false);
+          const j = joint.joint!;
+          const axisWorld = new Vector3(j.axis.x, j.axis.y, j.axis.z).transformDirection(obj.matrixWorld);
+          const mmPerWorld = 1 / obj.matrixWorld.getMaxScaleOnAxis();
+          const camDir = new Vector3();
+          camera.getWorldDirection(camDir);
+          const side = new Vector3().crossVectors(axisWorld, camDir);
+          let normal = new Vector3().crossVectors(axisWorld, side).normalize();
+          if (normal.lengthSq() < 1e-8) normal = camDir.clone().negate();
+          const plane = new Plane().setFromNormalAndCoplanarPoint(normal, e.point.clone());
+          dragSetup = { axisWorld, plane, startHit: e.point.clone(), startValue: j.value, mmPerWorld };
+        }
+      }
+      const onMove = (ev: PointerEvent) => {
+        if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
+          moved = true;
+          if (dragSetup && ctrl) ctrl.enabled = false;
+        }
+        if (moved && dragSetup && joint) {
+          const hit = hitAt(ev.clientX, ev.clientY, dragSetup.plane);
+          if (!hit) return;
+          const delta = hit.sub(dragSetup.startHit).dot(dragSetup.axisWorld) * dragSetup.mmPerWorld;
+          useStore.getState().setJointValue(joint.id, dragSetup.startValue + delta);
+        }
+      };
+      const onUp = (ev: PointerEvent) => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        if (ctrl) ctrl.enabled = true;
+        if (moved) {
+          if (dragSetup && joint) {
+            const s2 = useStore.getState();
+            s2.select([joint.id]);
+          }
+          return;
+        }
+        const s = useStore.getState();
+        if (node.isHandle && joint) {
+          const j = joint.joint!;
+          const mid = (j.min + j.max) / 2;
+          s.animateJoint(joint.id, j.value > mid ? j.min : j.max);
+          return;
+        }
+        const additive = ev.ctrlKey || ev.metaKey || ev.shiftKey;
+        const top = topLevel(node.id);
+        // zweiter Klick auf bereits gewählte Baugruppe bzw. Alt-Klick wählt das Einzelteil
+        const single = ev.altKey || ev.detail >= 2 || s.selection.includes(top) || s.selection.includes(node.id);
+        let target = single ? node.id : top;
+        if (single && joint && !s.selection.includes(joint.id) && s.selection.includes(top) && !ev.altKey) target = joint.id;
+        s.select([target], additive);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [node, camera, gl, controls],
+  );
+}
+
+export function NodesView() {
+  const nodes = useStore((s) => s.project.nodes);
+  const materialsList = useStore((s) => s.project.materials);
+  const selectionArr = useStore((s) => s.selection);
+  const collidedArr = useCollidedIds();
+  const ctx = useMemo<Ctx>(() => {
+    const byParent = new Map<string | null, SceneNode[]>();
+    for (const n of nodes) {
+      const arr = byParent.get(n.parentId) ?? [];
+      arr.push(n);
+      byParent.set(n.parentId, arr);
+    }
+    return { byParent, materials: new Map(materialsList.map((m) => [m.id, m])), selection: new Set(selectionArr), collided: new Set(collidedArr) };
+  }, [nodes, materialsList, selectionArr, collidedArr]);
+  const roots = ctx.byParent.get(null) ?? [];
+  return (
+    <group>
+      {roots.map((n) => (
+        <NodeView key={n.id} node={n} ctx={ctx} />
+      ))}
+    </group>
+  );
+}
+
+/** Von der Analyse gesetzte Liste kollidierender Bauteile (für die Einfärbung). */
+export const useCollisionHighlight = create<{ ids: string[]; set: (ids: string[]) => void }>((set) => ({ ids: [], set: (ids) => set({ ids }) }));
+function useCollidedIds() {
+  return useCollisionHighlight((s) => s.ids);
+}

@@ -1,0 +1,242 @@
+import { Matrix4, Vector3 } from "three";
+import type { BuildLayer, Project, Vec3, VerificationStatus } from "../core/model";
+import { need } from "./resolve";
+import type { ResolvedMeasurement } from "./types";
+import { worstStatus } from "./types";
+
+export type VehicleSolidKind = "body" | "wheelarch" | "seat" | "opening" | "layer";
+export type VehicleZone = "floor" | "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers";
+
+/** Quaderförmiger Fahrzeug-Festkörper in Fahrzeugkoordinaten (mm). */
+export interface VehicleSolid {
+  id: string;
+  label: string;
+  kind: VehicleSolidKind;
+  zone: VehicleZone;
+  /** Matrix der Bezugsecke; lokal reicht der Quader von 0 bis size */
+  matrix: Matrix4;
+  size: Vec3;
+  status: VerificationStatus;
+  /** Unsicherheit der Lage in mm */
+  tolerance: number;
+  /** nimmt an der Kollisionsprüfung teil (Öffnungen: Freihaltezonen) */
+  collides: boolean;
+  layerId?: string;
+}
+
+export interface UsableSpace {
+  finishedFloorZ: number;
+  clearHeight: number;
+  clearWidthMax: number;
+  clearWidthBetweenArches: number;
+  cargoLength: number;
+  floorBuildUp: number;
+  wallBuildUp: number;
+  ceilingBuildUp: number;
+  /** Einfluss der unsicheren Geometrie auf die Breite/Höhe (±mm) */
+  uncertainty: number;
+}
+
+export interface VehicleGeometry {
+  solids: VehicleSolid[];
+  usable: UsableSpace;
+  /** Trennwandebene (entfernt) */
+  partitionY: number;
+  dims: { W: number; Wa: number; H: number; L: number };
+}
+
+const SHELL = 40; // Darstellungsstärke der Blechhaut nach außen (kein Maß des Fahrzeugs)
+
+function box(
+  id: string,
+  label: string,
+  kind: VehicleSolidKind,
+  zone: VehicleZone,
+  min: Vec3,
+  max: Vec3,
+  status: VerificationStatus,
+  tolerance: number,
+  collides = true,
+): VehicleSolid {
+  return {
+    id,
+    label,
+    kind,
+    zone,
+    matrix: new Matrix4().makeTranslation(min.x, min.y, min.z),
+    size: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z },
+    status,
+    tolerance,
+    collides,
+  };
+}
+
+function basisBox(
+  id: string,
+  label: string,
+  zone: VehicleZone,
+  origin: Vec3,
+  ax: Vector3,
+  ay: Vector3,
+  az: Vector3,
+  size: Vec3,
+  status: VerificationStatus,
+  tolerance: number,
+): VehicleSolid {
+  const m = new Matrix4().makeBasis(ax, ay, az).setPosition(origin.x, origin.y, origin.z);
+  return { id, label, kind: "body", zone, matrix: m, size, status, tolerance, collides: true };
+}
+
+export function layerThickness(layers: BuildLayer[], zone: BuildLayer["zone"]): number {
+  return layers.filter((l) => l.enabled && l.zone === zone).reduce((s, l) => s + l.thickness, 0);
+}
+
+export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layers: BuildLayer[]): VehicleGeometry {
+  const W = need(ms, "cargo.maxWidth");
+  const Wa = need(ms, "cargo.widthBetweenArches");
+  const H = need(ms, "cargo.maxHeight");
+  const L = need(ms, "cargo.floorLength");
+  const Lsc = need(ms, "cargo.floorLengthSmartCargo");
+  const dW = need(ms, "door.sideWidth");
+  const dH = need(ms, "door.sideHeight");
+  const dFront = need(ms, "door.sideFrontEdgeY");
+  const rWb = need(ms, "door.rearWidthBottom");
+  const rWt = need(ms, "door.rearWidthTop");
+  const rH = need(ms, "door.rearHeight");
+  const rDepth = need(ms, "door.rearPillarDepth");
+  const aLen = need(ms, "arch.length");
+  const aH = need(ms, "arch.height");
+  const aC = need(ms, "arch.centerY");
+  const taperZ = need(ms, "body.wallTaperStartZ");
+  const roofW = need(ms, "body.roofWidth");
+  const bP = need(ms, "body.bPillarDepth");
+  const seatOff = need(ms, "cab.seatBackOffsetY");
+  const seatW = need(ms, "cab.seatWidth");
+  const seatH = need(ms, "cab.seatHeight");
+
+  const hw = W.v / 2;
+  const cabEnd = Lsc.v + 300;
+  const zTaper = Math.min(taperZ.v, H.v - 1);
+  const s: VehicleSolid[] = [];
+
+  // Boden (Z=0 per Definition; Sicken/Bodenwellen UNBEKANNT)
+  s.push(box("floor", "Laderaumboden (eben vereinfacht)", "body", "floor", { x: -hw - SHELL, y: -SHELL, z: -SHELL }, { x: hw + SHELL, y: cabEnd, z: 0 }, worstStatus(W.s, L.s, "ABGELEITET"), 0));
+
+  // Dach
+  s.push(box("roof", "Dach (Innenhöhe max.)", "body", "roof", { x: -hw - SHELL, y: -SHELL, z: H.v }, { x: hw + SHELL, y: cabEnd, z: H.v + SHELL }, H.s, H.tol));
+
+  // Linke Wand (geschlossen) bis Beginn Dacheinzug, durchgehend bis zur Kabine (keine Trennwand)
+  const wallStatus = worstStatus(W.s, "ABGELEITET");
+  s.push(box("wall-left", "Seitenwand links", "body", "wallLeft", { x: -hw - SHELL, y: 0, z: 0 }, { x: -hw, y: L.v, z: zTaper }, wallStatus, 30));
+
+  // Rechte Wand mit Schiebetüröffnung
+  const d1 = Math.min(dFront.v, L.v);
+  const d0 = Math.max(0, d1 - dW.v);
+  const doorStatus = worstStatus(dW.s, dFront.s);
+  const doorTol = Math.max(dW.tol, dFront.tol);
+  if (d0 > 0) s.push(box("wall-right-rear", "Seitenwand rechts (hinter Schiebetür)", "body", "wallRight", { x: hw, y: 0, z: 0 }, { x: hw + SHELL, y: d0, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
+  if (dH.v < zTaper) s.push(box("wall-right-top", "Seitenwand rechts (über Schiebetür)", "body", "wallRight", { x: hw, y: d0, z: dH.v }, { x: hw + SHELL, y: d1, z: zTaper }, worstStatus(wallStatus, dH.s, doorStatus), doorTol));
+  if (d1 < L.v) s.push(box("wall-right-front", "Seitenwand rechts (vor Schiebetür)", "body", "wallRight", { x: hw, y: d1, z: 0 }, { x: hw + SHELL, y: L.v, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
+
+  // Freihaltezone Schiebetür (Einstieg)
+  s.push(box("opening-side", "Freihaltezone Schiebetür rechts", "opening", "wallRight", { x: hw - 300, y: d0, z: 0 }, { x: hw, y: d1, z: dH.v }, doorStatus, doorTol));
+
+  // Dacheinzug (schräge Wandabschnitte) beidseitig
+  const inset = Math.max(0, (W.v - roofW.v) / 2);
+  const rise = H.v - zTaper;
+  const slope = Math.hypot(inset, rise);
+  if (slope > 1) {
+    const taperStatus = worstStatus(taperZ.s, roofW.s);
+    const taperTol = Math.max(taperZ.tol, roofW.tol);
+    // rechts: Normale nach außen (+x/+z), Richtung nach oben/innen
+    const nR = new Vector3(rise, 0, inset).divideScalar(slope);
+    const dR = new Vector3(-inset, 0, rise).divideScalar(slope);
+    s.push(basisBox("taper-right", "Dacheinzug rechts", "wallRight", { x: hw, y: 0, z: zTaper }, nR, new Vector3(0, 1, 0), dR, { x: SHELL, y: L.v, z: slope }, taperStatus, taperTol));
+    const nL = new Vector3(-rise, 0, inset).divideScalar(slope);
+    const dL = new Vector3(inset, 0, rise).divideScalar(slope);
+    s.push(basisBox("taper-left", "Dacheinzug links", "wallLeft", { x: -hw, y: L.v, z: zTaper }, nL, new Vector3(0, -1, 0), dL, { x: SHELL, y: L.v, z: slope }, taperStatus, taperTol));
+  }
+
+  // Radkästen
+  const archStatus = worstStatus(aLen.s, aH.s, aC.s, Wa.s, W.s);
+  const archTol = Math.max(aLen.tol, aH.tol, aC.tol);
+  const ay0 = aC.v - aLen.v / 2;
+  const ay1 = aC.v + aLen.v / 2;
+  s.push(box("arch-left", "Radkasten links", "wheelarch", "arches", { x: -hw, y: ay0, z: 0 }, { x: -Wa.v / 2, y: ay1, z: aH.v }, archStatus, archTol));
+  s.push(box("arch-right", "Radkasten rechts", "wheelarch", "arches", { x: Wa.v / 2, y: ay0, z: 0 }, { x: hw, y: ay1, z: aH.v }, archStatus, archTol));
+
+  // Heck: Pfosten ragen in den Laderaum, da Öffnung schmaler als Laderaum
+  const rearStatus = worstStatus(rWb.s, rDepth.s);
+  s.push(box("rear-pillar-left", "Heckpfosten links", "body", "rear", { x: -hw, y: 0, z: 0 }, { x: -rWb.v / 2, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
+  s.push(box("rear-pillar-right", "Heckpfosten rechts", "body", "rear", { x: rWb.v / 2, y: 0, z: 0 }, { x: hw, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
+  if (rH.v < H.v) s.push(box("rear-header", "Heckquerträger oben", "body", "rear", { x: -hw, y: 0, z: rH.v }, { x: hw, y: rDepth.v, z: H.v }, worstStatus(rH.s, rDepth.s), rDepth.tol));
+  s.push(box("opening-rear", "Hecköffnung (Möbel dürfen nicht über Y=0 hinausragen)", "opening", "rear", { x: -rWb.v / 2, y: -400, z: 0 }, { x: rWb.v / 2, y: 0, z: rH.v }, worstStatus(rWb.s, rWt.s, rH.s), 0));
+
+  // Verbleibende Struktur nach entfernter Trennwand: B-Säule links (rechts ist sie Teil des Türrahmens)
+  s.push(box("b-pillar-left", "B-Säule links (verbleibend)", "body", "wallLeft", { x: -hw, y: L.v - 20, z: 0 }, { x: -hw + 70, y: L.v - 20 + bP.v, z: H.v }, bP.s, bP.tol));
+
+  // Kabine: Wände, Sitze, Armaturentafel (alles GESCHÄTZT)
+  s.push(box("cab-wall-left", "Kabine Seitenwand links", "body", "cab", { x: -hw - SHELL, y: L.v, z: 0 }, { x: -hw, y: cabEnd, z: H.v }, "GESCHAETZT", 50));
+  s.push(box("cab-wall-right", "Kabine Seitenwand rechts", "body", "cab", { x: hw, y: L.v, z: 0 }, { x: hw + SHELL, y: cabEnd, z: H.v }, "GESCHAETZT", 50));
+  const seatY = L.v + seatOff.v;
+  const seatStatus = worstStatus(seatOff.s, seatW.s, seatH.s);
+  const seatTol = Math.max(seatOff.tol, seatW.tol, seatH.tol);
+  const seatX = Math.min(hw - 60, 420);
+  s.push(box("seat-driver", "Fahrersitz (Lehne, hinterste Stellung)", "seat", "cab", { x: -seatX - seatW.v / 2, y: seatY, z: 0 }, { x: -seatX + seatW.v / 2, y: seatY + 650, z: seatH.v }, seatStatus, seatTol));
+  s.push(box("seat-passenger", "Beifahrersitz (Lehne, hinterste Stellung)", "seat", "cab", { x: seatX - seatW.v / 2, y: seatY, z: 0 }, { x: seatX + seatW.v / 2, y: seatY + 650, z: seatH.v }, seatStatus, seatTol));
+  s.push(box("dashboard", "Armaturentafel (Lage aus Smart-Cargo-Länge abgeleitet)", "body", "cab", { x: -hw, y: Lsc.v, z: 350 }, { x: hw, y: cabEnd, z: 950 }, worstStatus(Lsc.s, "GESCHAETZT"), 100));
+
+  // Ausbauschichten (vereinfachte Aufbauannahme: konstante Stärke an ebenen Ersatzflächen)
+  const floorT = layerThickness(layers, "floor");
+  const wallT = layerThickness(layers, "wall");
+  const ceilT = layerThickness(layers, "ceiling");
+  const archT = layerThickness(layers, "wheelarch");
+  let z = 0;
+  for (const l of layers.filter((x) => x.enabled && x.zone === "floor")) {
+    s.push({ ...box(`layer-${l.id}`, `Schicht: ${l.label}`, "layer", "layers", { x: -hw, y: rDepth.v, z }, { x: hw, y: L.v, z: z + l.thickness }, "ABGELEITET", 0), layerId: l.id });
+    z += l.thickness;
+  }
+  let w = 0;
+  for (const l of layers.filter((x) => x.enabled && x.zone === "wall")) {
+    s.push({ ...box(`layer-${l.id}-L`, `Schicht links: ${l.label}`, "layer", "layers", { x: -hw + w, y: rDepth.v, z: floorT }, { x: -hw + w + l.thickness, y: L.v - 20, z: zTaper }, "ABGELEITET", 0), layerId: l.id });
+    // rechts nur an geschlossenen Wandflächen (hinter der Schiebetür)
+    if (d0 > rDepth.v) s.push({ ...box(`layer-${l.id}-R`, `Schicht rechts: ${l.label}`, "layer", "layers", { x: hw - w - l.thickness, y: rDepth.v, z: floorT }, { x: hw - w, y: d0, z: zTaper }, "ABGELEITET", 0), layerId: l.id });
+    w += l.thickness;
+  }
+  let c = 0;
+  for (const l of layers.filter((x) => x.enabled && x.zone === "ceiling")) {
+    s.push({ ...box(`layer-${l.id}`, `Schicht: ${l.label}`, "layer", "layers", { x: -roofW.v / 2, y: rDepth.v, z: H.v - c - l.thickness }, { x: roofW.v / 2, y: L.v, z: H.v - c }, "ABGELEITET", 0), layerId: l.id });
+    c += l.thickness;
+  }
+  if (archT > 0) {
+    s.push({ ...box("layer-arch-L", "Radkastenverkleidung links", "layer", "layers", { x: -Wa.v / 2, y: ay0 - archT, z: floorT }, { x: -Wa.v / 2 + archT, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol) });
+    s.push({ ...box("layer-arch-R", "Radkastenverkleidung rechts", "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol) });
+  }
+
+  const usable: UsableSpace = {
+    finishedFloorZ: floorT,
+    floorBuildUp: floorT,
+    wallBuildUp: wallT,
+    ceilingBuildUp: ceilT,
+    clearHeight: H.v - floorT - ceilT,
+    clearWidthMax: W.v - 2 * wallT,
+    clearWidthBetweenArches: Wa.v - 2 * archT,
+    cargoLength: L.v,
+    uncertainty: Math.max(W.tol, H.tol, archTol),
+  };
+  return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v } };
+}
+
+export function defaultLayers(): BuildLayer[] {
+  return [
+    { id: "ins-wall", label: "Dämmung Wand", zone: "wall", thickness: 19, materialId: "felt", enabled: false, visible: true },
+    { id: "lining-wall", label: "Wandverkleidung", zone: "wall", thickness: 4, materialId: "poplar", enabled: false, visible: true },
+    { id: "subfloor", label: "Bodenunterkonstruktion", zone: "floor", thickness: 20, materialId: "foam", enabled: false, visible: true },
+    { id: "floorboard", label: "Bodenplatte", zone: "floor", thickness: 12, materialId: "poplar", enabled: false, visible: true },
+    { id: "vinyl", label: "Vinylboden", zone: "floor", thickness: 3, materialId: "vinyl", enabled: false, visible: true },
+    { id: "ceiling", label: "Deckenverkleidung inkl. Dämmung", zone: "ceiling", thickness: 25, materialId: "poplar", enabled: false, visible: true },
+    { id: "arch-lining", label: "Radkastenverkleidung", zone: "wheelarch", thickness: 10, materialId: "felt", enabled: false, visible: true },
+  ];
+}
+
+export type { Project };
