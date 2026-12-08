@@ -83,6 +83,30 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
+  /** Verschiebt die Auswahl um dx/dy/dz mm (Fahrzeugkoordinaten). Gesperrte und generierte Teile bleiben stehen. */
+  nudgeSelection(dx: number, dy: number, dz: number) {
+    const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked && !isGenerated(id));
+    if (!sel.length) return;
+    st().commit("Verschieben", (d) => {
+      for (const id of sel) {
+        const n = findNode(d, id);
+        if (!n) continue;
+        n.transform.position = { x: n.transform.position.x + dx, y: n.transform.position.y + dy, z: n.transform.position.z + dz };
+      }
+    });
+  },
+  /** Dreht die Auswahl um die Hochachse (Z) um ihre Bezugsecke. */
+  rotateSelection(deg: number) {
+    const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked && !isGenerated(id));
+    if (!sel.length) return;
+    st().commit("Drehen", (d) => {
+      for (const id of sel) {
+        const n = findNode(d, id);
+        if (!n) continue;
+        n.transform.rotation = { ...n.transform.rotation, z: (((n.transform.rotation.z + deg) % 360) + 540) % 360 - 180 };
+      }
+    });
+  },
   deleteSelection() {
     const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked);
     if (!sel.length) return;

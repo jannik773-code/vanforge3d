@@ -179,3 +179,50 @@ test("C3: Schublade mit der Maus herausziehen (Grenze wird eingehalten)", async 
   expect(v).toBeLessThanOrEqual(600);
   await page.screenshot({ path: "docs/screenshot-heckauszug-gezogen.png" });
 });
+
+test("N1: „+ Neues Bauteil“ – Kühlbox mit eigenen Maßen und Material einfügen", async ({ page }) => {
+  await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-type-fridge").click();
+  await setField(page, "np-x", "640");
+  await setField(page, "np-y", "380");
+  await setField(page, "np-z", "470");
+  await page.getByTestId("np-material").selectOption("alu");
+  await page.getByTestId("np-create").click();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Kühlbox");
+  await expect(page.getByTestId("size-x")).toHaveValue("640");
+  await expect(page.getByTestId("size-y")).toHaveValue("380");
+  await expect(page.getByTestId("size-z")).toHaveValue("470");
+  await expect(page.getByTestId("material")).toHaveValue("alu");
+});
+
+test("N2: Möbel mit der Maus auf dem Boden verschieben (Raster) und mit Pfeiltasten", async ({ page }) => {
+  await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-type-box").click();
+  await page.getByTestId("np-create").click();
+  await page.getByTestId("tb-view").selectOption("top");
+  await page.waitForFunction(() => "__vanforgeNodes" in window);
+  await page.waitForTimeout(600);
+  const x0 = Number((await page.getByTestId("pos-x").inputValue()).replace(",", "."));
+  const y0 = Number((await page.getByTestId("pos-y").inputValue()).replace(",", "."));
+  const pos = await page.evaluate(() => {
+    const w = window as unknown as { __vanforgeScreenOf: (id: string) => { x: number; y: number } | null; __vanforgeNodes: () => { id: string; name: string }[] };
+    const n = w.__vanforgeNodes().find((k) => k.name === "Staubox / Kiste")!;
+    return w.__vanforgeScreenOf(n.id);
+  });
+  expect(pos).toBeTruthy();
+  await page.mouse.move(pos!.x, pos!.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 15; i++) await page.mouse.move(pos!.x + i * 6, pos!.y + i * 2);
+  await page.mouse.up();
+  const x1 = Number((await page.getByTestId("pos-x").inputValue()).replace(",", "."));
+  const y1 = Number((await page.getByTestId("pos-y").inputValue()).replace(",", "."));
+  expect(Math.hypot(x1 - x0, y1 - y0)).toBeGreaterThan(20);
+  // Fangraster 10 mm
+  expect(Math.abs(x1 % 10)).toBeLessThan(1e-6);
+  expect(Math.abs(y1 % 10)).toBeLessThan(1e-6);
+  // Pfeiltasten: ein Rasterschritt, mit Umschalt ×10
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("pos-x")).toHaveValue(String(x1 + 10).replace(".", ","));
+  await page.keyboard.press("Shift+ArrowUp");
+  await expect(page.getByTestId("pos-y")).toHaveValue(String(y1 + 100).replace(".", ","));
+});

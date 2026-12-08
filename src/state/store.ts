@@ -4,7 +4,7 @@ import type { Project, SceneNode } from "../core/model";
 import { clampJointValue } from "../core/transforms";
 
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
-export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor";
+export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
 
 export interface Animation {
   from: number;
@@ -27,7 +27,7 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart";
   cabinetPreset: string | null;
 }
 
@@ -81,7 +81,7 @@ export const useStore = create<State>((set, get) => ({
     focusNonce: 0,
     transformMode: "translate",
     xray: false,
-    hidden: { roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false },
+    hidden: { roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false, exterior: false },
     expert: false,
     theme: "light",
     measureMode: false,

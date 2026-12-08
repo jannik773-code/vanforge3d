@@ -34,6 +34,11 @@ export function Toolbar() {
   return (
     <div className="toolbar" role="toolbar">
       <div className="tb-group">
+        <button className="primary tb" title="Neues Bauteil einfügen (Kühlbox, Powerstation, Platte, Schrank …) – Taste N" onClick={() => setUi({ dialog: "newPart" })} data-testid="tb-new-part">
+          ＋ Neues Bauteil
+        </button>
+      </div>
+      <div className="tb-group">
         <Btn label="Neu" title="Neues Projekt (Strg+N)" onClick={actions.newProject} />
         <Btn label="Öffnen" title="Projekt öffnen (Strg+O)" onClick={actions.open} testId="tb-open" />
         <Btn label="Speichern" title="Projekt speichern (Strg+S)" onClick={() => actions.save(false)} testId="tb-save" />
@@ -68,6 +73,7 @@ export function Toolbar() {
         <Btn label="Fokus" title="Kamera auf Auswahl ausrichten (F)" onClick={() => setUi({ focusNonce: ui.focusNonce + 1 })} disabled={selection.length === 0} />
         <Btn label="Reset" title="Kamera zurücksetzen" onClick={() => setUi({ view: "persp", viewNonce: ui.viewNonce + 1 })} />
         <Btn label="Röntgen" title="Karosserie transparent darstellen" active={ui.xray} onClick={() => setUi({ xray: !ui.xray })} />
+        <Btn label="Karosserie" title="Außenansicht des Fahrzeugs (Darstellung, nicht maßgeblich für die Kollisionsprüfung) ein-/ausblenden" active={!hidden.exterior} onClick={() => toggleHidden("exterior")} testId="tb-exterior" />
         <Btn label="Dach" title="Dach ein-/ausblenden" active={!hidden.roof} onClick={() => toggleHidden("roof")} />
         <Btn label="Wand L" title="Linke Seitenwand ein-/ausblenden" active={!hidden.wallLeft} onClick={() => toggleHidden("wallLeft")} />
         <Btn label="Wand R" title="Rechte Seitenwand ein-/ausblenden" active={!hidden.wallRight} onClick={() => toggleHidden("wallRight")} />

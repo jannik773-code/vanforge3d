@@ -134,7 +134,7 @@ function SelectionGizmo() {
       object={obj}
       mode={mode}
       space="local"
-      size={0.8}
+      size={1.15}
       {...(s.snapEnabled ? { translationSnap: s.gridMm, rotationSnap: s.rotationSnapDeg * DEG2RAD } : {})}
       showX={mode === "translate" || useStore.getState().ui.expert}
       showY={mode === "translate" || useStore.getState().ui.expert}

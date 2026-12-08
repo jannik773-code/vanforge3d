@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Toolbar } from "./ui/Toolbar";
 import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
 import { RightPanel } from "./ui/RightPanel";
-import { AboutDialog, BomDialog, CabinetWizard } from "./ui/Dialogs";
+import { AboutDialog, BomDialog, CabinetWizard, NewPartDialog } from "./ui/Dialogs";
 import { Viewport } from "./viewport/Viewport";
 import { useStore } from "./state/store";
 import { useAnalysis, useVehicle } from "./state/derived";
@@ -78,7 +78,17 @@ function useKeyboard() {
         e.preventDefault();
         return;
       }
+      const arrows: Record<string, [number, number, number]> = { arrowleft: [-1, 0, 0], arrowright: [1, 0, 0], arrowup: [0, 1, 0], arrowdown: [0, -1, 0], pageup: [0, 0, 1], pagedown: [0, 0, -1] };
+      if (arrows[k] && st.selection.length > 0) {
+        const step = (st.project.settings.snapEnabled ? st.project.settings.gridMm : 10) * (e.shiftKey ? 10 : 1);
+        const [dx, dy, dz] = arrows[k]!;
+        actions.nudgeSelection(dx * step, dy * step, dz * step);
+        e.preventDefault();
+        return;
+      }
       if (k === "delete" || k === "backspace") actions.deleteSelection();
+      else if (k === "r" && st.selection.length > 0) actions.rotateSelection(e.shiftKey ? -90 : 90);
+      else if (k === "n") st.setUi({ dialog: "newPart" });
       else if (k === "escape") {
         if (st.ui.dialog) st.setUi({ dialog: null });
         else if (st.ui.measureMode) st.setUi({ measureMode: false, measurePoints: [] });
@@ -154,6 +164,7 @@ export function App() {
       {dialog === "cabinet" && <CabinetWizard />}
       {dialog === "bom" && <BomDialog />}
       {dialog === "about" && <AboutDialog />}
+      {dialog === "newPart" && <NewPartDialog />}
     </div>
   );
 }

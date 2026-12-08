@@ -44,6 +44,9 @@ function Library() {
   const groups = libraryItems((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
   return (
     <div className="panel-body">
+        <button className="primary new-part-btn" onClick={() => useStore.getState().setUi({ dialog: "newPart" })} data-testid="lib-new-part">
+          ＋ Neues Bauteil
+        </button>
       <p className="hint">Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.</p>
       {groups.map((g) => (
         <div key={g.title} className="lib-group">

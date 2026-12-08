@@ -29,6 +29,14 @@ Animation, mehrere gleichzeitig offene Schubladen, Bewegungsprüfung über den g
 Stückliste, Materialbedarf (Flächen-Untergrenze), geschätztes Gewicht, Zuladungsprüfung (sobald F.2/G eingetragen),
 CSV-Export (Excel), JSON- und GLB-Export.
 
+### Ergänzungen 08.12.2026 (Nutzer-Feedback)
+- Helles, ruhiges Standard-Design; realistische Materialoberflächen (prozedural, offline): Holzmaserung entlang Faserrichtung, gebürstetes Metall, Stoff, Filz, Schaum.
+- Fahrzeug-Außenmodell (`src/viewport/VanModel.tsx`): gerundete Karosserie aus Seitenprofil, Räder mit schwarzen Stahlfelgen, Scheiben, Leuchten, Stoßfänger, Schutzleisten, Spiegel, Dachträger. Schnittansicht (zugewandte Wand transparent). **Reine Darstellung** – Lage aus bestätigten Außenmaßen, Konturen nach Fotos GESCHÄTZT; Kollisionsprüfung nutzt weiterhin nur `vehicle/geometry.ts`. Schalter „Karosserie“.
+- Fahrerhaus-Modell: Fahrersitz, Doppel-Beifahrerbank (2 Kopfstützen), Armaturenbrett unter der Scheibe, Lenkrad, Mittelkonsole, Bildschirm. Die Kollisions-Freihaltehüllen der Sitze bleiben als dezente Hüllen sichtbar.
+- Verschieben: Möbel direkt mit der Maus auf der Bodenebene ziehen (Fangraster), Umschalt = Höhe; Pfeiltasten = Rasterschritt (Umschalt ×10), Bild↑/↓ = Höhe, R = 90° drehen. Gizmo vergrößert.
+- „＋ Neues Bauteil“ (Toolbar, Bibliothek, Taste N): Typ (Kühlbox, Powerstation, Batterie, Wassertank, Toilette, Kocher, Staubox, Matratze, Holzplatte, Schrank → Assistent, frei), Maße, Material, Platzierung.
+- E2E-Tests N1 (neues Bauteil) und N2 (Ziehen + Pfeiltasten) ergänzt.
+
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
 | Bereich | Offen |
@@ -64,7 +72,7 @@ CSV-Export (Excel), JSON- und GLB-Export.
 | `npm run typecheck` (TypeScript 7, strict) | fehlerfrei |
 | `npm test` (Vitest) | **42/42 bestanden** – Einheiten, Rotation, Transformation, Hierarchie, Gelenkgrenzen, SAT-Eindringtiefe, parametrische Plattenstärken, Serialisierung, Migration, Stückliste, Referenzmaße Toyota, Kalibrierung, Bewegungsprüfung |
 | `cargo test` (Rust) | **4/4 bestanden** – atomisches Speichern, Sicherung, beschädigte Datei überschreibt keine Sicherung, Autosave-Rotation |
-| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **8/8 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G |
+| `npm run e2e` (Playwright, Chrome mit SwiftShader) | **10/10 bestanden** – Akzeptanztests A, C (+ Hindernis, + Maus-Ziehen), D, F, G, N1, N2 |
 | Desktop-App (Linux, Release, Xvfb) | startet, rendert, Status „Desktop · offline“ (Screenshot docs/screenshot-desktop-linux.png) |
 | Windows-Installer (GitHub-Actions-Build) | **auf Windows x64 des Nutzers installiert und gestartet (08.12.2026)**: Installation nach A:\Programme\VanForge\VanForge 3D, Startmenü-Verknüpfung, `.vanforge`-Dateizuordnung, WebView2 vorhanden, ca. 400 MB RAM |
 | Windows-Oberflächentest (Computer Use) | Beispielprojekt laden, „Alle öffnen/schließen“, Heckschublade mit der Maus bis 600 mm ziehen (Grenze eingehalten, „Bewegungsweg frei“), Stückliste & Materialbedarf geöffnet – **bestanden**. Dabei gefunden und behoben: (1) Fehlwarnung „Abstand zu Laderaumboden 0,0 mm“ für Möbel auf dem Boden, (2) 3D-Beschriftungen lagen über Dialogen. Speichern/Öffnen (A) und Kalibrierung (D) auf Windows noch nicht per Oberfläche geprüft |

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { computeBom } from "../core/bom";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
-import { addCabinet } from "../core/project";
+import { addCabinet, addPanel, addSolid } from "../core/project";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { actions } from "./actions";
@@ -246,6 +246,116 @@ export function AboutDialog() {
         <li>Grün transparent: Freihaltezonen von Türöffnungen</li>
       </ul>
       <p className="hint">Hinweis: VanForge ersetzt keine statische Berechnung, keine technische Abnahme und keine fachgerechte Elektro- oder Gasinstallation.</p>
+    </Modal>
+  );
+}
+
+/** Vorlagen für „+ Neues Bauteil“. Maße sind typische Beispielwerte – bitte an das eigene Gerät anpassen. */
+export const PART_TYPES: { id: string; label: string; size: Vec3; materialId: string; kind: "solid" | "panel" | "cabinet" }[] = [
+  { id: "fridge", label: "Kühlbox (Kompressor)", size: { x: 700, y: 400, z: 450 }, materialId: "plastic", kind: "solid" },
+  { id: "power", label: "Powerstation", size: { x: 380, y: 260, z: 300 }, materialId: "plastic", kind: "solid" },
+  { id: "battery", label: "Bordbatterie (LiFePO4)", size: { x: 330, y: 175, z: 220 }, materialId: "plastic", kind: "solid" },
+  { id: "water", label: "Wassertank / Kanister", size: { x: 400, y: 250, z: 400 }, materialId: "plastic", kind: "solid" },
+  { id: "toilet", label: "Toilette (Trenn-/Campingtoilette)", size: { x: 400, y: 430, z: 420 }, materialId: "plastic", kind: "solid" },
+  { id: "stove", label: "Kocher", size: { x: 350, y: 300, z: 100 }, materialId: "steel", kind: "solid" },
+  { id: "box", label: "Staubox / Kiste", size: { x: 600, y: 400, z: 300 }, materialId: "plastic", kind: "solid" },
+  { id: "mattress", label: "Matratze / Polster", size: { x: 1200, y: 1900, z: 100 }, materialId: "upholstery", kind: "solid" },
+  { id: "panel", label: "Holzplatte", size: { x: 600, y: 400, z: 15 }, materialId: "birch", kind: "panel" },
+  { id: "cabinet", label: "Schrank mit Schubladen (Assistent)", size: { x: 600, y: 500, z: 450 }, materialId: "birch", kind: "cabinet" },
+  { id: "free", label: "Frei (Quader)", size: { x: 300, y: 300, z: 300 }, materialId: "plastic", kind: "solid" },
+];
+
+export function NewPartDialog() {
+  const setUi = useStore((s) => s.setUi);
+  const materials = useStore((s) => s.project.materials);
+  const usable = useVehicle().geometry?.usable;
+  const [typeId, setTypeId] = useState(PART_TYPES[0]!.id);
+  const type = PART_TYPES.find((t) => t.id === typeId)!;
+  const [name, setName] = useState(type.label.replace(/ \(.*\)$/, ""));
+  const [size, setSize] = useState<Vec3>(type.size);
+  const [materialId, setMaterialId] = useState(type.materialId);
+  const [place, setPlace] = useState<"center" | "left" | "right" | "rear">("center");
+  const close = () => setUi({ dialog: null });
+  const pickType = (id: string) => {
+    const t = PART_TYPES.find((x) => x.id === id)!;
+    setTypeId(id);
+    setName(t.label.replace(/ \(.*\)$/, ""));
+    setSize(t.size);
+    setMaterialId(t.materialId);
+  };
+  const create = () => {
+    if (type.kind === "cabinet") {
+      setUi({ dialog: "cabinet", cabinetPreset: "drawer1" });
+      return;
+    }
+    const halfW = (usable?.clearWidthMax ?? 1500) / 2 - 10;
+    const floor = usable?.finishedFloorZ ?? 0;
+    let pos: Vec3 = { x: -size.x / 2, y: 1000, z: floor };
+    if (place === "left") pos = { x: -halfW, y: 1000, z: floor };
+    else if (place === "right") pos = { x: halfW - size.x, y: 1000, z: floor };
+    else if (place === "rear") pos = { x: -size.x / 2, y: 20, z: floor };
+    let id = "";
+    useStore.getState().commit("Bauteil einfügen", (d) => {
+      if (type.kind === "panel") {
+        const axis = size.z <= size.x && size.z <= size.y ? "z" : size.x <= size.y ? "x" : "y";
+        id = addPanel(d, { name, size, position: pos, materialId, thicknessAxis: axis }).id;
+      } else id = addSolid(d, { name, size, position: pos, materialId }).id;
+    });
+    if (id) useStore.getState().select([id]);
+    useStore.getState().toast("success", `„${name}“ eingefügt. Zum Verschieben einfach mit der Maus ziehen oder Pfeiltasten nutzen.`);
+    close();
+  };
+  const invalid = size.x <= 0 || size.y <= 0 || size.z <= 0 || !name.trim();
+  return (
+    <Modal title="Neues Bauteil" onClose={close}>
+      <div className="newpart">
+        <div className="type-grid" role="listbox" aria-label="Bauteiltyp">
+          {PART_TYPES.map((t) => (
+            <button key={t.id} className={`type-card ${t.id === typeId ? "active-card" : ""}`} onClick={() => pickType(t.id)} data-testid={`np-type-${t.id}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {type.kind === "cabinet" ? (
+          <p className="hint">Möbel mit Schubladen werden im Möbel-Assistenten erstellt (Plattenstärke, Schubladen, Auszug, Kollisionsprüfung).</p>
+        ) : (
+          <div>
+            <label className="field">
+              <span className="field-label">Bezeichnung</span>
+              <input className="text" value={name} onChange={(e) => setName(e.target.value)} data-testid="np-name" />
+            </label>
+            <NumberField label="Breite (X, quer)" value={size.x} min={1} onCommit={(v) => setSize((s) => ({ ...s, x: v }))} testId="np-x" />
+            <NumberField label="Länge (Y, längs)" value={size.y} min={1} onCommit={(v) => setSize((s) => ({ ...s, y: v }))} testId="np-y" />
+            <NumberField label="Höhe (Z)" value={size.z} min={1} onCommit={(v) => setSize((s) => ({ ...s, z: v }))} testId="np-z" />
+            <label className="field">
+              <span className="field-label">Material</span>
+              <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} data-testid="np-material">
+                {materials.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Platzierung</span>
+              <select value={place} onChange={(e) => setPlace(e.target.value as typeof place)}>
+                <option value="center">Laderaummitte, auf dem Boden</option>
+                <option value="left">An linker Wand</option>
+                <option value="right">An rechter Wand</option>
+                <option value="rear">Hinten an der Ladekante</option>
+              </select>
+            </label>
+            <p className="hint">Vorgabemaße sind typische Beispielwerte. Bitte die Maße deines Geräts eintragen.</p>
+          </div>
+        )}
+      </div>
+      <div className="modal-foot">
+        <button onClick={close}>Abbrechen</button>
+        <button className="primary" disabled={invalid} onClick={create} data-testid="np-create">
+          {type.kind === "cabinet" ? "Zum Möbel-Assistenten" : "Einfügen"}
+        </button>
+      </div>
     </Modal>
   );
 }

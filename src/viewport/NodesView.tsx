@@ -5,8 +5,8 @@ import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
 import { grainAxis, lookOf, makeBoxGeometry, surfaceOf, textureFor, TILE_MM, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
-import type { GroupNode, Material, PartNode, SceneNode } from "../core/model";
-import { DEG2RAD } from "../core/units";
+import type { GroupNode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
+import { DEG2RAD, roundTo, snap } from "../core/units";
 import { useStore } from "../state/store";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
 
@@ -34,6 +34,17 @@ function jointAncestor(id: string): GroupNode | null {
     cur = pid ? nodes.find((n) => n.id === pid) : undefined;
   }
   return null;
+}
+
+function hasLockedAncestor(id: string): boolean {
+  const nodes = useStore.getState().project.nodes;
+  let cur = nodes.find((n) => n.id === id);
+  while (cur) {
+    if (cur.locked) return true;
+    const pid = cur.parentId;
+    cur = pid ? nodes.find((n) => n.id === pid) : undefined;
+  }
+  return false;
 }
 
 function topLevel(id: string): string {
@@ -185,10 +196,46 @@ function usePartPointer(node: PartNode) {
           dragSetup = { axisWorld, plane, startHit: e.point.clone(), startValue: j.value, mmPerWorld };
         }
       }
+      // Freies Verschieben: Ziehen auf einem Möbel (nicht Schublade) verschiebt die ganze Baugruppe
+      // auf der Bodenebene mit Fangraster; mit gedrückter Umschalttaste in der Höhe.
+      let moveSetup: null | { id: string; obj: Object3D; start: Vec3; plane: Plane; startHit: Vector3; vertical: boolean } = null;
+      if (!dragSetup && !st.ui.measureMode) {
+        const topId = topLevel(node.id);
+        const top = st.project.nodes.find((n) => n.id === topId);
+        const obj = objectRegistry.get(topId);
+        if (top && !top.locked && obj && !hasLockedAncestor(node.id)) {
+          const vertical = e.nativeEvent.shiftKey;
+          let normal = new Vector3(0, 1, 0);
+          if (vertical) {
+            const camDir = new Vector3();
+            camera.getWorldDirection(camDir);
+            normal = new Vector3(camDir.x, 0, camDir.z).normalize();
+            if (normal.lengthSq() < 1e-8) normal = new Vector3(0, 0, 1);
+          }
+          const plane = new Plane().setFromNormalAndCoplanarPoint(normal, e.point.clone());
+          moveSetup = { id: topId, obj, start: { ...top.transform.position }, plane, startHit: e.point.clone(), vertical };
+        }
+      }
+      let lastPos: Vec3 | null = null;
       const onMove = (ev: PointerEvent) => {
         if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
           moved = true;
-          if (dragSetup && ctrl) ctrl.enabled = false;
+          if ((dragSetup || moveSetup) && ctrl) ctrl.enabled = false;
+          if (moveSetup) useStore.getState().select([moveSetup.id]);
+        }
+        if (moved && moveSetup) {
+          const hit = hitAt(ev.clientX, ev.clientY, moveSetup.plane);
+          if (!hit) return;
+          const a = worldToCad(moveSetup.startHit.clone());
+          const b = worldToCad(hit);
+          const set = useStore.getState().project.settings;
+          const grid = set.snapEnabled ? set.gridMm : 0;
+          const p = moveSetup.start;
+          lastPos = moveSetup.vertical
+            ? { x: p.x, y: p.y, z: roundTo(snap(p.z + (b.z - a.z), grid), 4) }
+            : { x: roundTo(snap(p.x + (b.x - a.x), grid), 4), y: roundTo(snap(p.y + (b.y - a.y), grid), 4), z: p.z };
+          moveSetup.obj.position.set(lastPos.x, lastPos.y, lastPos.z);
+          return;
         }
         if (moved && dragSetup && joint) {
           const hit = hitAt(ev.clientX, ev.clientY, dragSetup.plane);
@@ -202,6 +249,16 @@ function usePartPointer(node: PartNode) {
         window.removeEventListener("pointerup", onUp);
         if (ctrl) ctrl.enabled = true;
         if (moved) {
+          if (moveSetup && lastPos) {
+            const target = moveSetup.id;
+            const pos = lastPos;
+            useStore.getState().commit("Verschieben", (d) => {
+              const dn = d.nodes.find((n) => n.id === target);
+              if (dn) dn.transform.position = pos;
+            });
+            useStore.getState().select([target]);
+            return;
+          }
           if (dragSetup && joint) {
             const s2 = useStore.getState();
             s2.select([joint.id]);

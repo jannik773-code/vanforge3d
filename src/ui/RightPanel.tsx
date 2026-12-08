@@ -296,6 +296,11 @@ export function RightPanel() {
               <b>{primary.type === "part" ? (primary.category === "panel" ? "Holzplatte" : primary.category === "hardware" ? "Beschlag" : "Körper") : primary.joint ? "Bewegliche Baugruppe" : primary.generator ? "Parametrisches Möbel" : "Baugruppe"}</b>
             </div>
             {primary.locked && <p className="hint">Gesperrt – zum Bearbeiten im Projektbaum entsperren.</p>}
+            {!primary.locked && !isGenerated(primary.id) && (
+              <p className="hint move-hint">
+                <b>Verschieben:</b> Möbel einfach mit der Maus ziehen (mit Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen.
+              </p>
+            )}
             {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && <TransformEditor node={primary} expert={expert} />}
             {primary.type === "part" && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
             {primary.type === "group" && primary.generator && <CabinetEditor node={primary} expert={expert} />}
