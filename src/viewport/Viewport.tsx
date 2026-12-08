@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from "@react-three/drei";
-import { Box3, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
+import { Box3, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } from "../core/units";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
@@ -10,6 +11,22 @@ import { NodesView } from "./NodesView";
 import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
 import { findNode } from "../core/project";
 import { formatMm } from "../core/units";
+
+/** Prozedurale Studio-Umgebung (offline) für realistische Spiegelungen auf Metall und Holz. */
+function StudioEnvironment() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pmrem = new PMREMGenerator(gl);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    return () => {
+      scene.environment = null;
+      env.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene]);
+  return null;
+}
 
 /** Kamera-Voreinstellungen in Fahrzeugkoordinaten (mm): Ziel = Laderaummitte */
 function viewTarget(L: number, H: number) {
@@ -214,7 +231,7 @@ export function Viewport() {
   const H = geometry?.dims.H ?? 1200;
   const ortho = view === "top" || view === "left" || view === "right" || view === "front" || view === "rear";
   const sill = measurements.get("door.rearSillHeight")?.value ?? 560;
-  const bg = theme === "dark" ? "#14171c" : "#e9edf2";
+  const bg = theme === "dark" ? "#1b1e23" : "#e4e7eb";
   const floorZ = geometry?.usable.finishedFloorZ ?? 0;
   const groundY = useMemo(() => -sill * SCENE_SCALE, [sill]);
   return (
@@ -223,7 +240,7 @@ export function Viewport() {
       <Canvas
         shadows
         dpr={[1, 2]}
-        gl={{ localClippingEnabled: true, antialias: true, preserveDrawingBuffer: true }}
+        gl={{ localClippingEnabled: true, antialias: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping }}
         onPointerMissed={(e) => {
           if (e.button === 0 && !useStore.getState().ui.measureMode) useStore.getState().select([]);
         }}
@@ -235,10 +252,15 @@ export function Viewport() {
         <Animator />
         <SectionPlane />
         <DropBridge floorZ={floorZ} />
-        <hemisphereLight args={["#dfe8f5", "#3a3328", 0.9]} />
-        <directionalLight position={[3, 6, 2]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
-        <directionalLight position={[-4, 3, -3]} intensity={0.5} />
-        <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#c6ccd4"} sectionColor={theme === "dark" ? "#3d4552" : "#9aa3ad"} fadeDistance={18} infiniteGrid />
+        <StudioEnvironment />
+        <hemisphereLight args={["#ffffff", "#b9b2a6", 0.3]} />
+        <directionalLight position={[3, 6, 2]} intensity={1.15} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
+        <directionalLight position={[-4, 3, -3]} intensity={0.35} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY - 0.001, 0]} receiveShadow>
+          <planeGeometry args={[60, 60]} />
+          <shadowMaterial transparent opacity={theme === "dark" ? 0.35 : 0.18} />
+        </mesh>
+        <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#d3d7dc"} sectionColor={theme === "dark" ? "#3d4552" : "#b4bac2"} fadeDistance={18} infiniteGrid />
         <group ref={rootRef} rotation={SCENE_ROOT_ROTATION} scale={SCENE_SCALE}>
           {geometry && <VehicleView geometry={geometry} measurements={measurements} />}
           <NodesView />
@@ -246,7 +268,7 @@ export function Viewport() {
         </group>
         <SelectionGizmo />
         <GizmoHelper alignment="bottom-right" margin={[70, 70]}>
-          <GizmoViewport axisColors={["#e5484d", "#3ccf7a", "#4c8dff"]} labels={["X", "Z", "−Y"]} labelColor="#fff" />
+          <GizmoViewport axisColors={["#d9534f", "#3aa76d", "#2f6fe0"]} labels={["X", "Z", "−Y"]} labelColor="#fff" />
         </GizmoHelper>
       </Canvas>
       <div className="axis-legend">

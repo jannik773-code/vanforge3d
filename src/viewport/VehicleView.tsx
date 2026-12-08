@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { DoubleSide, Matrix4 } from "three";
 import { Edges, Html, Line } from "@react-three/drei";
 import type { VehicleGeometry, VehicleSolid } from "../vehicle/geometry";
@@ -7,13 +7,16 @@ import { useStore, type VehicleZoneToggle } from "../state/store";
 import type { Material } from "../core/model";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import { partPointer, worldToCad } from "./registry";
+import { lookOf, makeBoxGeometry, textureFor, TILE_MM, type Look } from "./materialLook";
 
+/** Ruhige, helle Fahrzeugdarstellung: Karosserie hellgrau, unbestätigte Teile warm getönt. */
 const COLORS = {
-  confirmed: "#7d8a99",
-  derived: "#8fa3b8",
-  estimated: "#e08a3c",
-  opening: "#3ccf7a",
-  seat: "#59606b",
+  confirmed: "#e6e9ed",
+  derived: "#dde1e6",
+  estimated: "#ece5da",
+  opening: "#2fa56a",
+  seat: "#4a4f57",
+  floor: "#c4c9cf",
 };
 
 function zoneToggle(s: VehicleSolid): VehicleZoneToggle {
@@ -38,22 +41,28 @@ function zoneToggle(s: VehicleSolid): VehicleZoneToggle {
   }
 }
 
-function SolidMesh({ s, xray, layerColor }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined }) {
+function SolidMesh({ s, xray, layerColor, layerLook }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined; layerLook?: Look | undefined }) {
   const select = useStore((st) => st.select);
   const unconfirmed = isUnconfirmed(s.status);
   let color = s.status === "BESTAETIGT" || s.status === "GEMESSEN" ? COLORS.confirmed : unconfirmed ? COLORS.estimated : COLORS.derived;
   if (s.kind === "seat") color = unconfirmed ? COLORS.estimated : COLORS.seat;
   if (s.kind === "opening") color = COLORS.opening;
+  if (s.zone === "floor" && s.kind === "body") color = COLORS.floor;
   if (s.kind === "layer") {
     color = layerColor ?? "#c9a86b";
   }
   // Karosserie standardmäßig halbtransparent, damit Möbel sichtbar bleiben; Röntgen nochmals deutlich transparenter
-  const opacity = s.kind === "opening" ? 0.1 : xray ? 0.12 : s.kind === "layer" ? 0.85 : s.zone === "floor" ? 0.95 : unconfirmed ? 0.32 : 0.45;
+  const opacity = s.kind === "opening" ? 0.05 : xray ? 0.12 : s.kind === "layer" ? 0.9 : s.zone === "floor" ? 1 : s.kind === "seat" ? 0.85 : unconfirmed ? 0.22 : 0.28;
+  const map = useMemo(() => (s.kind === "seat" ? textureFor("textile", "#ffffff") : s.kind === "layer" && layerLook ? textureFor(layerLook, "#ffffff") : null), [s.kind, layerLook]);
+  const solidLook: Look | undefined = s.kind === "seat" ? "textile" : s.kind === "layer" ? layerLook : undefined;
+  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? TILE_MM[solidLook] : 1000, 0, s.id), [s.size, s.id, solidLook]);
+  useEffect(() => () => geo.dispose(), [geo]);
   const matrix = useMemo(() => new Matrix4().copy(s.matrix).multiply(new Matrix4().makeTranslation(s.size.x / 2, s.size.y / 2, s.size.z / 2)), [s]);
   return (
     <mesh
       matrixAutoUpdate={false}
       matrix={matrix}
+      geometry={geo}
       receiveShadow
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -73,10 +82,9 @@ function SolidMesh({ s, xray, layerColor }: { s: VehicleSolid; xray: boolean; la
       }}
       userData={{ vehicleSolid: s.id, label: s.label }}
     >
-      <boxGeometry args={[s.size.x, s.size.y, s.size.z]} />
-      <meshStandardMaterial color={color} transparent opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={0.8} metalness={0.05} />
-      {s.kind !== "opening" && <Edges color={unconfirmed ? "#ffb066" : "#2b313a"} threshold={15} />}
-      {s.kind === "opening" && <Edges color={COLORS.opening} />}
+      <meshStandardMaterial key={map ? "tex" : "plain"} color={color} map={map} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : 0.55} metalness={0} envMapIntensity={0.5} />
+      {s.kind !== "opening" && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} />}
+      {s.kind === "opening" && <Edges color="#86cfa6" />}
     </mesh>
   );
 }
@@ -87,10 +95,11 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
   const showDims = useStore((s) => s.ui.showDimensions);
   const layers = useStore((s) => s.project.layers);
   const materials = useStore((s) => s.project.materials);
-  const layerColor = (s: VehicleSolid): string | undefined => {
+  const layerMat = (s: VehicleSolid): Material | undefined => {
     const l = layers.find((x) => x.id === s.layerId);
-    return materials.find((m: Material) => m.id === l?.materialId)?.color;
+    return materials.find((m: Material) => m.id === l?.materialId);
   };
+  const layerColor = (s: VehicleSolid): string | undefined => layerMat(s)?.color;
   const visible = geometry.solids.filter((s) => {
     if (hidden[zoneToggle(s)]) return false;
     if (s.kind === "layer" && s.layerId) return layers.find((l) => l.id === s.layerId)?.visible !== false;
@@ -110,16 +119,16 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
   return (
     <group>
       {visible.map((s) => (
-        <SolidMesh key={s.id} s={s} xray={xray} layerColor={layerColor(s)} />
+        <SolidMesh key={s.id} s={s} xray={xray} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} />
       ))}
       {/* Trennwandebene (entfernt) als gestrichelte Markierung */}
-      <Line points={[[-W / 2, L, 0], [W / 2, L, 0], [W / 2, L, H], [-W / 2, L, H], [-W / 2, L, 0]]} color="#6aa9ff" dashed dashSize={40} gapSize={30} lineWidth={1} />
+      <Line points={[[-W / 2, L, 0], [W / 2, L, 0], [W / 2, L, H], [-W / 2, L, H], [-W / 2, L, 0]]} color="#2f6fe0" dashed dashSize={40} gapSize={30} lineWidth={1} />
       {hull && ext.len && ext.width && ext.height && (
         <group>
           <Line
             points={boxLines(-ext.width / 2, hull.y0, hull.z0, ext.width / 2, hull.y0 + ext.len, hull.z0 + ext.height)}
             segments
-            color="#4b5563"
+            color="#9aa1aa"
             lineWidth={1}
             dashed
             dashSize={60}
@@ -163,7 +172,7 @@ function boxLines(x0: number, y0: number, z0: number, x1: number, y1: number, z1
   return e.flatMap(([a, b]) => [c[a!]!, c[b!]!]);
 }
 
-export function DimLine({ a, b, text, color = "#9fb4cc" }: { a: [number, number, number]; b: [number, number, number]; text: string; color?: string }) {
+export function DimLine({ a, b, text, color = "#2f6fe0" }: { a: [number, number, number]; b: [number, number, number]; text: string; color?: string }) {
   const mid: [number, number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   return (
     <group>

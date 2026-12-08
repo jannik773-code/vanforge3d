@@ -1,8 +1,9 @@
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
+import { grainAxis, lookOf, makeBoxGeometry, surfaceOf, textureFor, TILE_MM, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
 import type { GroupNode, Material, PartNode, SceneNode } from "../core/model";
 import { DEG2RAD } from "../core/units";
@@ -61,20 +62,43 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   const selected = ctx.selection.has(node.id);
   const collided = ctx.collided.has(node.id);
   const onPointerDown = usePartPointer(node);
+  const look = lookOf(mat);
+  const color = mat?.color ?? "#cccccc";
+  const geometry = useMemo(
+    () => makeBoxGeometry(node.size, TILE_MM[look], grainAxis(node), node.id),
+    [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look],
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const map = useMemo(() => textureFor(look, color), [look, color]);
+  const surf = surfaceOf(look);
   return (
-    <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
-      <boxGeometry args={[node.size.x, node.size.y, node.size.z]} />
+    <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
       <meshStandardMaterial
-        color={collided ? "#e5484d" : mat?.color ?? "#cccccc"}
-        emissive={selected ? "#2f7dff" : collided ? "#6b0f12" : "#000000"}
-        emissiveIntensity={selected ? 0.45 : collided ? 0.5 : 0}
-        roughness={mat?.kind === "metal" ? 0.35 : 0.75}
-        metalness={mat?.kind === "metal" ? 0.7 : 0}
+        key={map ? "tex" : "plain"}
+        map={map}
+        color={collided ? "#ff8a8d" : map ? "#ffffff" : color}
+        emissive={selected ? "#2f7dff" : collided ? "#a0141a" : "#000000"}
+        emissiveIntensity={selected ? 0.35 : collided ? 0.45 : 0}
+        roughness={surf.roughness}
+        metalness={surf.metalness}
+        envMapIntensity={look === "metal" ? 1.1 : 0.35}
       />
-      <Edges color={selected ? "#7fb0ff" : collided ? "#ff9b9e" : "#3a2f22"} threshold={10} />
+      <Edges color={selected ? "#2f7dff" : collided ? "#d92d33" : edgeColor(look)} threshold={10} />
     </mesh>
   );
 });
+
+function edgeColor(look: Look): string {
+  switch (look) {
+    case "metal":
+      return "#6b7178";
+    case "wood":
+    case "mdf":
+      return "#8a6a44";
+    default:
+      return "#5a5f66";
+  }
+}
 
 const NodeView = memo(function NodeView({ node, ctx }: { node: SceneNode; ctx: Ctx }) {
   const kids = ctx.byParent.get(node.id) ?? [];

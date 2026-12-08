@@ -83,7 +83,7 @@ export const useStore = create<State>((set, get) => ({
     xray: false,
     hidden: { roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false },
     expert: false,
-    theme: "dark",
+    theme: "light",
     measureMode: false,
     measurePoints: [],
     showDimensions: true,
