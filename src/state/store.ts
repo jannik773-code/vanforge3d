@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { createProject } from "../core/project";
-import type { Project, SceneNode } from "../core/model";
+import type { LivingMode, Project, SceneNode } from "../core/model";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
+import { applyMode, projectMode } from "../core/modes";
 
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
 export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
@@ -74,6 +75,8 @@ interface State {
   select: (ids: string[], additive?: boolean) => void;
   setUi: (patch: Partial<UiState>) => void;
   replaceProject: (p: Project, path: string | null) => void;
+  /** Wohnmodus setzen (Tag = Sofa, Nacht = Bett): Gelenke mit Moduswerten fahren animiert in ihre Stellung. Kein Undo-Schritt. */
+  setLivingMode: (mode: LivingMode) => void;
   markSaved: (path: string) => void;
   toast: (kind: Toast["kind"], text: string) => void;
   dismissToast: (id: number) => void;
@@ -211,6 +214,17 @@ export const useStore = create<State>((set, get) => ({
   setUi: (patch) => {
     if (patch.collisionEnabled !== undefined) writePref("vanforge.collisionEnabled", patch.collisionEnabled);
     set((s) => ({ ui: { ...s.ui, ...patch } }));
+  },
+  setLivingMode: (mode) => {
+    const p = structuredClone(get().project);
+    if (projectMode(p) === mode) return;
+    // laufende Animationen zählen mit ihrem Ziel (sonst würde eine Zwischenstellung gemerkt)
+    const anims = get().animations;
+    for (const n of p.nodes) if (n.type === "group" && n.joint && anims[n.id]) n.joint.value = anims[n.id]!.to;
+    // aktuellen Stand merken, Lagen des Zielmodus übernehmen; Gelenke fahren animiert
+    applyMode(p, mode, false);
+    set({ project: p, dirty: true, animations: {} });
+    for (const n of p.nodes) if (n.type === "group" && n.joint?.modes) get().animateJoint(n.id, n.joint.modes[mode], 900);
   },
   replaceProject: (p, path) => set({ project: p, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),
   markSaved: (path) => set({ filePath: path, dirty: false }),

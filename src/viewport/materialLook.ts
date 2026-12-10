@@ -25,7 +25,7 @@ function rng(seed: number) {
 export function lookOf(mat: Material | undefined): Look {
   if (!mat) return "plastic";
   if (mat.id === "mdf") return "mdf";
-  if (mat.id === "felt") return "felt";
+  if (mat.id === "felt" || mat.id.startsWith("felt-")) return "felt";
   switch (mat.kind) {
     case "wood":
       return "wood";

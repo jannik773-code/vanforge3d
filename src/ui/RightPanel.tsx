@@ -234,6 +234,82 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
   );
 }
 
+/** Tag/Nacht für eigene Ausbauten: Vorhandensein, Lage und Gelenkstellung je Modus. */
+function DayNightEditor({ node, jointNode }: { node: SceneNode; jointNode: GroupNode | undefined }) {
+  const commit = useStore((s) => s.commit);
+  const mode = useStore((s) => s.project.mode ?? "day");
+  const other = mode === "day" ? "Nacht" : "Tag";
+  const generated = isGenerated(node.id);
+  const tracked = !!node.modeTransforms;
+  const upd = (label: string, fn: (n: SceneNode) => void) =>
+    commit(label, (d) => {
+      const n = findNode(d, node.id);
+      if (n) fn(n);
+    });
+  return (
+    <section className="daynight" data-testid="daynight">
+      <h4>Tag / Nacht</h4>
+      <label className="field">
+        <span className="field-label">Vorhanden</span>
+        <select
+          value={node.modeOnly ?? "both"}
+          onChange={(e) =>
+            upd("Vorhanden je Modus", (n) => {
+              const v = e.target.value;
+              if (v === "both") delete n.modeOnly;
+              else n.modeOnly = v as "day" | "night";
+            })
+          }
+          data-testid="mode-only"
+        >
+          <option value="both">immer (Tag und Nacht)</option>
+          <option value="day">nur tagsüber (z. B. Sitzpolster)</option>
+          <option value="night">nur nachts (z. B. Matratze)</option>
+        </select>
+      </label>
+      {!generated && (
+        <label className="check" title="Das Teil bekommt eine eigene Lage für Tag und Nacht. Verschieben wirkt dann nur auf den gerade aktiven Modus.">
+          <input
+            type="checkbox"
+            checked={tracked}
+            onChange={() =>
+              upd("Lage je Modus", (n) => {
+                if (n.modeTransforms) delete n.modeTransforms;
+                else n.modeTransforms = { day: structuredClone(n.transform), night: structuredClone(n.transform) };
+              })
+            }
+            data-testid="mode-transform"
+          />{" "}
+          Eigene Lage für Tag und Nacht
+        </label>
+      )}
+      {jointNode && (
+        <label className="check" title="Die Bewegung (Auszug/Klappe) hat eine eigene Stellung für Tag und Nacht.">
+          <input
+            type="checkbox"
+            checked={!!jointNode.joint?.modes}
+            onChange={() =>
+              commit("Stellung je Modus", (d) => {
+                const n = findNode(d, jointNode.id);
+                if (n?.type !== "group" || !n.joint) return;
+                if (n.joint.modes) delete n.joint.modes;
+                else n.joint.modes = { day: n.joint.value, night: n.joint.value };
+              })
+            }
+            data-testid="mode-joint"
+          />{" "}
+          Eigene Stellung für Tag und Nacht ({jointNode.name})
+        </label>
+      )}
+      {(tracked || jointNode?.joint?.modes) && (
+        <p className="hint">
+          Jetzt ist <b>{mode === "day" ? "☀ Tag" : "☾ Nacht"}</b> aktiv: Lage bzw. Stellung einfach einstellen – sie wird für diesen Modus gemerkt. Mit dem Schalter oben (oder Taste U) auf {other} wechseln und dort genauso einstellen.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function JointEditor({ node, expert, motion }: { node: GroupNode; expert: boolean; motion: MotionResult | undefined }) {
   const setJoint = useStore((s) => s.setJointValue);
   const animate = useStore((s) => s.animateJoint);
@@ -352,6 +428,7 @@ export function RightPanel() {
             {primary.type === "part" && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
             {primary.type === "group" && primary.generator && <CabinetEditor node={primary} expert={expert} />}
             {jointNode && <JointEditor node={jointNode} expert={expert} motion={motion.find((m) => m.jointId === jointNode!.id)} />}
+            <DayNightEditor node={primary} jointNode={jointNode} />
             {drawerJoints.map((d) => (
               <JointEditor key={d.id} node={d} expert={expert} motion={motion.find((m) => m.jointId === d.id)} />
             ))}

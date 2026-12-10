@@ -10,6 +10,7 @@ import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
 import { buildExampleProject } from "../examples/example";
+import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
 
 const st = () => useStore.getState();
 
@@ -40,6 +41,12 @@ export const actions = {
     if (!confirmDiscard()) return;
     st().replaceProject(buildExampleProject(), null);
     st().toast("info", "Beispielprojekt geladen.");
+  },
+  loadPreset(id: PresetId) {
+    if (!confirmDiscard()) return;
+    st().replaceProject(buildPresetProject(id, "day"), null);
+    st().setUi({ leftTab: "tree" });
+    st().toast("info", `${PRESETS.find((x) => x.id === id)!.label} geladen – unten links zwischen ☀ Tag und ☾ Nacht umschalten.`);
   },
   async open() {
     if (!confirmDiscard()) return;

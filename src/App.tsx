@@ -115,6 +115,7 @@ function useKeyboard() {
         st.setUi({ collisionEnabled: on });
         st.toast("info", on ? "Kollisionsprüfung eingeschaltet." : "Kollisionsprüfung ausgeschaltet – Konflikte werden nicht mehr gemeldet (K schaltet wieder ein).");
       }
+      else if (k === "u") st.setLivingMode((st.project.mode ?? "day") === "day" ? "night" : "day");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

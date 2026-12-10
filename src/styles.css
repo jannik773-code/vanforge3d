@@ -192,3 +192,16 @@ button.mini { font-size: 11px; padding: 1px 6px; min-height: 0; }
 .lib-create span { color: var(--accent); font-weight: 600; }
 .cab-actions button { font-size: 12px; }
 .link-btn { border: none; background: none; color: var(--accent); padding: 0; text-decoration: underline; cursor: pointer; font: inherit; }
+.mode-switch { display: flex; gap: 0; border-right: 1px solid var(--line); padding-right: 10px; }
+.mode-switch .tb { border-radius: 0; }
+.mode-switch .tb:first-child { border-radius: 8px 0 0 8px; }
+.mode-switch .tb:last-child { border-radius: 0 8px 8px 0; }
+.preset-notes { margin: 8px 0 10px; font-size: 12px; }
+.preset-notes summary { cursor: pointer; font-weight: 600; }
+.preset-notes pre { white-space: pre-wrap; font-family: inherit; line-height: 1.45; margin: 6px 0 0; max-height: 420px; overflow: auto; background: var(--panel2); padding: 8px; border-radius: 8px; }
+.mode-toggle .tb { font-weight: 600; min-width: 74px; }
+.mode-toggle .tb.active { background: #2b3440; color: #fff; }
+.mode-toggle .tb:first-child.active { background: #e9a23b; color: #1f2733; border-color: #d18b25; }
+.daynight { border-top: 1px solid var(--line); padding-top: 8px; }
+.daynight .btnrow { flex-wrap: wrap; }
+.daynight label.check { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; }

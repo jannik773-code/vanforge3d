@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { analyzeStatic, motionIssues, type CollisionIssue, type MotionResult } from "../core/analysis";
 import type { Project } from "../core/model";
+import { projectMode } from "../core/modes";
 import { buildVehicleGeometry, type VehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
 import type { ResolvedMeasurement } from "../vehicle/types";
@@ -55,12 +56,14 @@ export function useAnalysis() {
   const issues = useMemo(() => (geometry ? analyzeStatic(project, geometry) : []), [project, geometry]);
   // Bewegungsprüfung nur bei konstruktiven Änderungen neu rechnen: Schlüssel ohne Gelenkwerte
   const structureKey = useMemo(
-    () => JSON.stringify(project.nodes.map((n) => (n.type === "group" && n.joint ? { ...n, joint: { ...n.joint, value: 0 } } : n))) + JSON.stringify(project.settings),
-    [project.nodes, project.settings],
+    () => JSON.stringify(project.nodes.map((n) => (n.type === "group" && n.joint ? { ...n, joint: { ...n.joint, value: 0 } } : n))) + JSON.stringify(project.settings) + projectMode(project),
+    [project.nodes, project.settings, project.mode],
   );
   const motion = useMemo(() => {
     if (!geometry) return { results: [], issues: [] };
-    const neutral: Project = { ...project, nodes: project.nodes.map((n) => (n.type === "group" && n.joint ? { ...n, joint: { ...n.joint, value: n.joint.min } } : n)) };
+    // Ruhelage: Gelenke mit Tag-/Nachtwerten in der Stellung des aktuellen Modus, alle anderen geschlossen
+    const mode = projectMode(project);
+    const neutral: Project = { ...project, nodes: project.nodes.map((n) => (n.type === "group" && n.joint ? { ...n, joint: { ...n.joint, value: n.joint.modes ? n.joint.modes[mode] : n.joint.min } } : n)) };
     return motionIssues(neutral, geometry);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structureKey, geometry]);

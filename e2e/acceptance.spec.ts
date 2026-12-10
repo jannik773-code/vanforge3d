@@ -390,3 +390,20 @@ test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
   await page.waitForTimeout(600);
   await page.screenshot({ path: "docs/screenshot-raster.png" });
 });
+
+test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  for (const id of ["klappsofa", "laengssofa", "rocknroll"]) {
+    await page.getByTestId("tab-library").click();
+    await page.getByTestId(`lib-preset-${id}`).click();
+    await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
+    await expect(page.getByTestId("tb-mode-day")).toHaveClass(/active/);
+    await page.getByTestId("tb-mode-night").click();
+    await expect(page.getByTestId("tb-mode-night")).toHaveClass(/active/);
+    await page.waitForTimeout(1200);
+    await expect(page.locator("body")).toContainText("0 Konflikte");
+    await page.getByTestId("tb-mode-day").click();
+    await page.waitForTimeout(1200);
+    await expect(page.locator("body")).toContainText("0 Konflikte");
+  }
+});

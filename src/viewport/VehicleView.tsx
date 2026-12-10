@@ -119,7 +119,13 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
     if (hidden[zoneToggle(s)]) return false;
     // geschlossenes Auto: nur Boden und Ausbauschichten (durch die offene Schiebetür sichtbar)
     if (closedCar && s.zone !== "floor" && s.kind !== "layer") return false;
-    if (s.kind === "layer" && s.layerId) return layers.find((l) => l.id === s.layerId)?.visible !== false;
+    if (s.kind === "layer" && s.layerId) {
+      const l = layers.find((x) => x.id === s.layerId);
+      // Ausgeblendete Wand/Dach blendet auch die zugehörige Verkleidung aus (Blick ins Innere)
+      if (l?.zone === "wall" && ((s.id.endsWith("-R") && hidden.wallRight) || (s.id.endsWith("-L") && hidden.wallLeft))) return false;
+      if (l?.zone === "ceiling" && hidden.roof) return false;
+      return l?.visible !== false;
+    }
     return true;
   });
   const { W, Wa, H, L } = geometry.dims;

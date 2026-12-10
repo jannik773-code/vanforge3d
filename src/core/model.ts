@@ -31,7 +31,11 @@ export interface Joint {
   /** Aktueller Wert, immer innerhalb [min, max]. */
   value: number;
   label?: string;
+  /** Gelenkwerte für Tag-/Nachtmodus (Umbau Sofa ↔ Bett); ohne Angabe bleibt das Gelenk beim Umschalten unverändert */
+  modes?: { day: number; night: number };
 }
+
+export type LivingMode = "day" | "night";
 
 export interface EdgeBanding {
   /** Kanten entlang der Länge (vorne/hinten) und Breite (links/rechts) der Platte. */
@@ -104,6 +108,10 @@ interface NodeBase {
   transform: Transform;
   visible: boolean;
   locked: boolean;
+  /** Nur in diesem Modus vorhanden (z. B. Polster als Sofa bzw. als Matratze). Im anderen Modus ausgeblendet und nicht geprüft. */
+  modeOnly?: LivingMode;
+  /** Eigene Lage je Wohnmodus (z. B. Tisch tagsüber unten, nachts verstaut). Beim Umschalten wird die gespeicherte Lage übernommen. */
+  modeTransforms?: { day?: Transform; night?: Transform };
 }
 
 export type PartCategory = "panel" | "solid" | "hardware";
@@ -202,6 +210,8 @@ export interface Project {
   nodes: SceneNode[];
   /** Skizzen (Zeichenwerkzeug); optional, ältere Dateien haben keine */
   sketches?: Sketch[];
+  /** Aktueller Wohnmodus (Tag = Sofa, Nacht = Bett); optional, Standard Tag */
+  mode?: LivingMode;
   counters: { part: number };
 }
 

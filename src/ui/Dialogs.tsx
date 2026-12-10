@@ -3,7 +3,7 @@ import { computeBom } from "../core/bom";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { addCabinet, addPanel, addSolid } from "../core/project";
-import { PRODUCTS, findProduct } from "../core/products";
+import { PRODUCTS, PRODUCT_KIND_LABEL, findProduct } from "../core/products";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { actions } from "./actions";
@@ -202,6 +202,16 @@ export function BomDialog() {
       <p>
         <b>Gesamtgewicht Einbauten: {fmtNum(bom.totalWeightKgEstimated, 1)} kg (GESCHÄTZT)</b> – aus Volumen × Richtdichte, ohne Schrauben, Leim, Kantenmaterial und Beladung.
       </p>
+      {(() => {
+        const bought = project.nodes.filter((n) => n.type === "part" && n.modeOnly !== "day" && findProduct(n.productId)?.priceEur);
+        if (bought.length === 0) return null;
+        const sum = bought.reduce((s, n) => s + (findProduct((n as { productId?: string }).productId)!.priceEur ?? 0), 0);
+        return (
+          <p data-testid="bom-products-price">
+            <b>Kaufteile mit Preisangabe: {fmtNum(sum)} €</b> ({bought.length} Stück, Richtpreise laut Quelle). Weitere Kosten (Holz, Dämmung, Elektrik-Kleinteile) stehen bei Presets im Reiter „Projekt“.
+          </p>
+        );
+      })()}
       <p className={payload === null ? "hint" : ""}>
         {payload === null
           ? "Zuladungsprüfung nicht möglich: zulässige Gesamtmasse (F.2) und Leermasse (G) des konkreten Fahrzeugs sind UNBEKANNT. Bitte im Reiter „Fahrzeug“ → „Gewicht“ eintragen."
@@ -282,7 +292,7 @@ export function NewPartDialog() {
   const pickProduct = (id: string) => {
     const pr = findProduct(id)!;
     setProductId(id);
-    setTypeId(pr.kind === "fridge" ? "fridge" : "power");
+    setTypeId(pr.kind === "fridge" ? "fridge" : pr.kind === "power" ? "power" : "free");
     setName(`${pr.manufacturer} ${pr.model}`);
     setSize({ ...pr.size });
     setMaterialId("plastic");
@@ -339,7 +349,7 @@ export function NewPartDialog() {
             <button key={pr.id} className={`type-card ${pr.id === productId ? "active-card" : ""}`} onClick={() => pickProduct(pr.id)} data-testid={`np-product-${pr.id}`}>
               {pr.manufacturer} {pr.model}
               <small>
-                {pr.kind === "fridge" ? "Kühlbox" : "Powerstation"} · {pr.spec}
+                {PRODUCT_KIND_LABEL[pr.kind]} · {pr.spec}
               </small>
             </button>
           ))}
