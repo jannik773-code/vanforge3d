@@ -49,7 +49,7 @@ function StatusBar() {
       </span>
       {measure && <span className="st-info">Messen: zwei Punkte anklicken (Esc beendet)</span>}
       <span className="grow" />
-      <span>{isTauri() ? "Desktop" : "Browser-Vorschau"} · offline</span>
+      <span>{isTauri() ? "Desktop" : "Browser"} · offline</span>
     </div>
   );
 }

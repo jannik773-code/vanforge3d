@@ -16,6 +16,15 @@ test.beforeEach(async ({ page }) => {
   page.on("pageerror", (e) => {
     throw e;
   });
+  // Datei-Dialoge des Browsers (File System Access API) lassen sich headless nicht bedienen:
+  // Standardtests prüfen den Download-/Dateiauswahl-Weg; W1 prüft den Dialog-Weg mit nachgebauter API.
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    if (!w.__keepFsApi) {
+      delete w.showSaveFilePicker;
+      delete w.showOpenFilePicker;
+    }
+  });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -170,9 +179,9 @@ test("C3: Schublade mit der Maus herausziehen (Grenze wird eingehalten)", async 
   });
   expect(pos).toBeTruthy();
   await page.mouse.move(pos!.x, pos!.y);
-  await page.mouse.down();
+  await page.mouse.down({ button: "right" });
   for (let i = 1; i <= 30; i++) await page.mouse.move(pos!.x, pos!.y + i * 25);
-  await page.mouse.up();
+  await page.mouse.up({ button: "right" });
   // Nach dem Ziehen ist die Schublade ausgewählt; Wert > 0 und nie über der Grenze (600 mm)
   const v = Number(await page.getByTestId("joint-slider").first().inputValue());
   expect(v).toBeGreaterThan(50);
@@ -195,7 +204,7 @@ test("N1: „+ Neues Bauteil“ – Kühlbox mit eigenen Maßen und Material ein
   await expect(page.getByTestId("material")).toHaveValue("alu");
 });
 
-test("N2: Möbel mit der Maus auf dem Boden verschieben (Raster) und mit Pfeiltasten", async ({ page }) => {
+test("N2: Möbel mit der rechten Maustaste auf dem Boden verschieben (Raster) und mit Pfeiltasten", async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
   await page.getByTestId("np-type-box").click();
   await page.getByTestId("np-create").click();
@@ -210,10 +219,20 @@ test("N2: Möbel mit der Maus auf dem Boden verschieben (Raster) und mit Pfeilta
     return w.__vanforgeScreenOf(n.id);
   });
   expect(pos).toBeTruthy();
+  // Linke Maustaste verschiebt NICHT (dreht nur die Kamera)
   await page.mouse.move(pos!.x, pos!.y);
   await page.mouse.down();
   for (let i = 1; i <= 15; i++) await page.mouse.move(pos!.x + i * 6, pos!.y + i * 2);
   await page.mouse.up();
+  expect(Number((await page.getByTestId("pos-x").inputValue()).replace(",", "."))).toBe(x0);
+  await page.getByTestId("tb-view").selectOption("persp");
+  await page.getByTestId("tb-view").selectOption("top");
+  await page.waitForTimeout(600);
+  // Rechte Maustaste verschiebt
+  await page.mouse.move(pos!.x, pos!.y);
+  await page.mouse.down({ button: "right" });
+  for (let i = 1; i <= 15; i++) await page.mouse.move(pos!.x + i * 6, pos!.y + i * 2);
+  await page.mouse.up({ button: "right" });
   const x1 = Number((await page.getByTestId("pos-x").inputValue()).replace(",", "."));
   const y1 = Number((await page.getByTestId("pos-y").inputValue()).replace(",", "."));
   expect(Math.hypot(x1 - x0, y1 - y0)).toBeGreaterThan(20);
@@ -392,6 +411,7 @@ test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
 });
 
 test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({ page }) => {
+  test.setTimeout(240_000); // drei Presets mit Software-Rendering
   page.on("dialog", (d) => d.accept());
   for (const id of ["klappsofa", "laengssofa", "rocknroll"]) {
     await page.getByTestId("tab-library").click();
@@ -406,4 +426,42 @@ test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({
     await page.waitForTimeout(1200);
     await expect(page.locator("body")).toContainText("0 Konflikte");
   }
+});
+
+test("W1: Browser – Speichern über Datei-Dialog, erneutes Speichern schreibt ohne Dialog in dieselbe Datei, Öffnen", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__keepFsApi = true;
+    const store: { text: string; writes: number; pickers: number } = { text: "", writes: 0, pickers: 0 };
+    w.__fsStore = store;
+    const handle = {
+      name: "MeinVan.vanforge",
+      async createWritable() {
+        let buf = "";
+        return { async write(d: string) { buf += d; }, async close() { store.text = buf; store.writes++; } };
+      },
+      async getFile() { return new File([store.text], "MeinVan.vanforge"); },
+    };
+    w.showSaveFilePicker = async () => {
+      store.pickers++;
+      return handle;
+    };
+    w.showOpenFilePicker = async () => [handle];
+  });
+  await page.reload();
+  await page.getByTestId("lib-panel-18").click();
+  await page.getByTestId("tb-save").click();
+  await expect(page.locator("body")).toContainText("Gespeichert: MeinVan.vanforge");
+  await setField(page, "size-x", "777");
+  await page.getByTestId("tb-save").click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fsStore: { writes: number } }).__fsStore.writes)).toBe(2);
+  // zweites Speichern ohne erneuten Dialog
+  expect(await page.evaluate(() => (window as unknown as { __fsStore: { pickers: number } }).__fsStore.pickers)).toBe(1);
+  const text = await page.evaluate(() => (window as unknown as { __fsStore: { text: string } }).__fsStore.text);
+  expect(JSON.parse(text).format).toBe("vanforge3d-project");
+  await page.getByTestId("tb-open").click();
+  await expect(page.locator("body")).toContainText("Projekt geöffnet: MeinVan.vanforge");
+  await page.getByTestId("tab-tree").click();
+  await page.getByTestId("tree-Holzplatte 18 mm").click();
+  await expect(page.getByTestId("size-x")).toHaveValue("777");
 });

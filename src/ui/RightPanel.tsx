@@ -336,7 +336,7 @@ function JointEditor({ node, expert, motion }: { node: GroupNode; expert: boolea
           <NumberField label="Grenze max" unit={unit} value={j.max} onCommit={(v) => commit("Gelenkgrenze", (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.max = Math.max(v, n.joint.min); n.joint.value = Math.min(n.joint.value, n.joint.max); } })} />
         </div>
       )}
-      <p className="hint">Schublade direkt in der 3D-Ansicht mit der Maus ziehen oder auf den Griff klicken. Grenzen werden eingehalten.</p>
+      <p className="hint">Schublade direkt in der 3D-Ansicht mit der rechten Maustaste ziehen oder auf den Griff klicken. Grenzen werden eingehalten.</p>
       {motion && (
         <div className={`issue ${motion.blocked ? "error" : "ok"}`} data-testid="motion-result">
           {motion.blocked && motion.firstHit
@@ -421,7 +421,7 @@ export function RightPanel() {
             {primary.locked && <p className="hint">Gesperrt – zum Bearbeiten im Projektbaum entsperren.</p>}
             {!primary.locked && !isGenerated(primary.id) && (
               <p className="hint move-hint">
-                <b>Verschieben:</b> Möbel einfach mit der Maus ziehen (mit Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch.
+                <b>Verschieben:</b> Möbel mit gedrückter rechter Maustaste ziehen (mit Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch.
               </p>
             )}
             {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && <TransformEditor node={primary} expert={expert} />}

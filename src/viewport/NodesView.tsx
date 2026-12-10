@@ -155,13 +155,16 @@ function quatFromAxisAngle(a: Vector3, ang: number): [number, number, number, nu
  *  - Teil gehört zu einem Gelenk: Ziehen bewegt das Gelenk entlang seiner Achse (begrenzt),
  *    Klick auf den Griff öffnet/schließt animiert
  *  - sonst Klick: Auswahl der Baugruppe; Doppelklick bzw. Alt-Klick: Einzelteil; Strg: Mehrfachauswahl
+ *  - Verschieben (Möbel bzw. Schublade ziehen) nur mit der RECHTEN Maustaste; mit links gezogen dreht die Kamera
  */
 function usePartPointer(node: PartNode) {
   const { camera, gl, controls } = useThree();
   return useCallback(
     (e: ThreeEvent<PointerEvent>) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 && e.button !== 2) return;
       if (useStore.getState().ui.sketchTool) return; // Zeichenmodus: Klicks gehören dem Zeichenwerkzeug
+      const rightButton = e.button === 2;
+      if (rightButton && useStore.getState().ui.measureMode) return;
       e.stopPropagation();
       partPointer.lastTimeStamp = e.nativeEvent.timeStamp;
       const st = useStore.getState();
@@ -184,7 +187,7 @@ function usePartPointer(node: PartNode) {
         raycaster.setFromCamera(ndc, camera);
         return raycaster.ray.intersectPlane(plane, new Vector3());
       };
-      if (joint && joint.joint!.type === "prismatic" && !node.locked) {
+      if (rightButton && joint && joint.joint!.type === "prismatic" && !node.locked) {
         const obj = objectRegistry.get(joint.id);
         if (obj) {
           obj.updateWorldMatrix(true, false);
@@ -203,7 +206,7 @@ function usePartPointer(node: PartNode) {
       // Freies Verschieben: Ziehen auf einem Möbel (nicht Schublade) verschiebt die ganze Baugruppe
       // auf der Bodenebene mit Fangraster; mit gedrückter Umschalttaste in der Höhe.
       let moveSetup: null | { id: string; obj: Object3D; start: Vec3; plane: Plane; startHit: Vector3; vertical: boolean } = null;
-      if (!dragSetup && !st.ui.measureMode) {
+      if (rightButton && !dragSetup && !st.ui.measureMode) {
         const topId = topLevel(node.id);
         const top = st.project.nodes.find((n) => n.id === topId);
         const obj = objectRegistry.get(topId);
@@ -220,11 +223,12 @@ function usePartPointer(node: PartNode) {
           moveSetup = { id: topId, obj, start: { ...top.transform.position }, plane, startHit: e.point.clone(), vertical };
         }
       }
+      // Rechte Maustaste auf einem verschiebbaren Teil: Kamera-Verschieben sofort sperren
+      if ((dragSetup || moveSetup) && ctrl) ctrl.enabled = false;
       let lastPos: Vec3 | null = null;
       const onMove = (ev: PointerEvent) => {
         if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
           moved = true;
-          if ((dragSetup || moveSetup) && ctrl) ctrl.enabled = false;
           if (moveSetup) useStore.getState().select([moveSetup.id]);
         }
         if (moved && moveSetup) {
@@ -270,7 +274,7 @@ function usePartPointer(node: PartNode) {
           return;
         }
         const s = useStore.getState();
-        if (node.isHandle && joint) {
+        if (node.isHandle && joint && !rightButton) {
           const j = joint.joint!;
           const mid = (j.min + j.max) / 2;
           s.animateJoint(joint.id, j.value > mid ? j.min : j.max);

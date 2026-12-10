@@ -1,5 +1,6 @@
 import { parseProjectFile, serializeProject } from "../core/serialization";
 import type { Project } from "../core/model";
+import { isEmbedded } from "../ui/confirm";
 
 /** Läuft die Oberfläche in der Tauri-Desktop-Shell? */
 export function isTauri(): boolean {
@@ -28,7 +29,27 @@ export async function saveProjectFile(project: Project, path: string | null, sav
     return target;
   }
   const name = `${sanitize(project.meta.name)}.vanforge`;
-  downloadText(name, text, "application/json");
+  // Chromium-Browser (Chrome, Edge, Opera GX): echter Speichern-Dialog, danach speichert Strg+S in dieselbe Datei
+  const fs = fsApi();
+  if (fs) {
+    let handle = path && !saveAs && fileHandle?.name === path ? fileHandle : null;
+    if (!handle) {
+      try {
+        handle = await fs.showSaveFilePicker({ suggestedName: name, types: [FS_TYPE] });
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return null;
+        handle = null; // Dialog nicht verfügbar -> Download
+      }
+    }
+    if (handle) {
+      const w = await handle.createWritable();
+      await w.write(text);
+      await w.close();
+      fileHandle = handle;
+      return handle.name;
+    }
+  }
+  await downloadText(name, text, "application/json");
   return name;
 }
 
@@ -39,6 +60,20 @@ export async function openProjectFile(): Promise<{ project: Project; path: strin
     if (!sel || Array.isArray(sel)) return null;
     const text = await tauriInvoke<string>("load_project", { path: sel });
     return { project: parseProjectFile(text), path: sel };
+  }
+  const fs = fsApi();
+  if (fs) {
+    try {
+      const [handle] = await fs.showOpenFilePicker({ multiple: false, types: [FS_TYPE] });
+      if (!handle) return null;
+      const text = await (await handle.getFile()).text();
+      const project = parseProjectFile(text);
+      fileHandle = handle;
+      return { project, path: handle.name };
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return null;
+      /* sonst klassische Dateiauswahl */
+    }
   }
   const file = await pickFile(".vanforge,.json,application/json");
   if (!file) return null;
@@ -59,9 +94,26 @@ export async function exportFile(defaultName: string, content: string | Blob, fi
     }
     return target;
   }
-  if (typeof content === "string") downloadText(defaultName, content, "text/plain");
-  else downloadBlob(defaultName, content);
+  if (typeof content === "string") await downloadText(defaultName, content, "text/plain");
+  else await downloadBlob(defaultName, content);
   return defaultName;
+}
+
+/* ---- File System Access API (Chromium) ---- */
+interface FsWritable { write(data: string): Promise<void>; close(): Promise<void> }
+interface FsHandle { name: string; createWritable(): Promise<FsWritable>; getFile(): Promise<File> }
+interface FsApi {
+  showSaveFilePicker(o: unknown): Promise<FsHandle>;
+  showOpenFilePicker(o: unknown): Promise<FsHandle[]>;
+}
+const FS_TYPE = { description: "VanForge-Projekt", accept: { "application/json": [".vanforge", ".json"] } };
+let fileHandle: FsHandle | null = null;
+
+/** Datei-Dialoge des Browsers, falls vorhanden (nicht in eingebetteten Rahmen, dort sind sie gesperrt). */
+function fsApi(): FsApi | null {
+  const w = window as unknown as Partial<FsApi>;
+  if (isEmbedded() || typeof w.showSaveFilePicker !== "function" || typeof w.showOpenFilePicker !== "function") return null;
+  return w as FsApi;
 }
 
 const AUTOSAVE_KEY = "vanforge3d.autosave.v1";
@@ -100,11 +152,20 @@ function sanitize(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, "_").trim() || "Projekt";
 }
 
-function downloadText(name: string, text: string, mime: string) {
-  downloadBlob(name, new Blob([text], { type: `${mime};charset=utf-8` }));
+function downloadText(name: string, text: string, mime: string): Promise<void> {
+  return downloadBlob(name, new Blob([text], { type: `${mime};charset=utf-8` }));
 }
 
-function downloadBlob(name: string, blob: Blob) {
+async function downloadBlob(name: string, blob: Blob): Promise<void> {
+  // Als Claude-Artifact sind normale Downloads gesperrt – dort über die Download-Funktion der Seite.
+  const claude = (window as unknown as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
+  if (isEmbedded() && typeof claude?.use === "function") {
+    const dl = (await claude.use("downloads").catch(() => null)) as { save: (a: { filename: string; data: Blob }) => Promise<unknown> } | null;
+    if (dl) {
+      await dl.save({ filename: name, data: blob });
+      return;
+    }
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

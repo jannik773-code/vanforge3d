@@ -77,6 +77,13 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - **Raster als Millimeterpapier**: bei „Raster an“ liegt auf dem fertigen Boden (beim Zeichnen auch auf Wand-/Höhenebene) ein Raster mit feinen Linien im Rasterabstand und kräftigeren Linien alle 5 und 10 Raster (`src/viewport/MmGrid.tsx`, Shader mit konstanter Pixelbreite, zu dichte Linien blenden aus).
 - Tests: `tests/drawers.test.ts` (11), E2E K1, Z1, R1.
 
+### Ergänzungen 10.12.2026, Teil 2 (Browser-Version, Verschieben mit rechter Maustaste)
+- Enthält PR 1 (Kollision/Auszug-Editor/Raster) und PR 2 (Presets/Tag-Nacht) zusammengeführt.
+- **Verschieben nur mit der rechten Maustaste** (Nutzerwunsch): rechte Taste auf Möbel = Baugruppe auf dem Boden ziehen (Umschalt = Höhe), auf Schublade = Auszug ziehen. Linke Taste: Auswahl, Griff-Klick, Kamera drehen. Rechte Taste auf leerer Fläche: Kamera verschieben. Kein Verschiebe-Gizmo mehr (Dreh-Gizmo mit T bleibt). Kontextmenü auf der 3D-Fläche unterdrückt (`src/viewport/NodesView.tsx`, `Viewport.tsx`).
+- **Browser-Version**: `npm run build:web` → `dist-web/VanForge3D.html` (eine Datei, alles eingebettet, offline per Doppelklick; CI lädt sie als Artefakt „VanForge3D-Browser“ hoch).
+  Speichern/Öffnen im Browser: in Chromium-Browsern (Chrome, Edge, Opera GX) echter Datei-Dialog über die File System Access API, Strg+S schreibt danach in dieselbe Datei; sonst Download bzw. Dateiauswahl. Autosave und eigene Vorlagen im `localStorage` des Browsers.
+  Eingebettet in einem iframe (Claude-Artifact): eigener Rückfrage-Dialog statt `window.confirm` (`src/ui/confirm.ts`), Downloads über die `downloads`-Funktion des Artifacts.
+
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
 | Bereich | Offen |
@@ -137,6 +144,7 @@ npm run typecheck && npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 npm run e2e                                   # CHROME_PATH=/pfad/zu/chrome bei Bedarf
 npm run tauri:dev                             # Entwicklung
+npm run build:web                             # Browser-Version: dist-web/VanForge3D.html
 npx tauri build                               # Windows: NSIS + MSI (auf Windows ausführen)
 powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 ```

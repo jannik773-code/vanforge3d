@@ -205,3 +205,9 @@ button.mini { font-size: 11px; padding: 1px 6px; min-height: 0; }
 .daynight { border-top: 1px solid var(--line); padding-top: 8px; }
 .daynight .btnrow { flex-wrap: wrap; }
 .daynight label.check { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; }
+/* Rückfrage im eingebetteten Browser (ersetzt window.confirm) */
+.confirm-back { z-index: 2147483000; }
+.confirm-box { width: min(440px, 92vw); padding: 16px 18px; background: #fff; color: #1f2733; border-color: #d5dae1; font: 14px/1.5 system-ui, sans-serif; }
+.confirm-box p { margin: 0; line-height: 1.5; }
+.confirm-box button { padding: 6px 14px; border-radius: 8px; border: 1px solid #c9cfd6; background: #fff; color: #1f2733; cursor: pointer; font: inherit; }
+.confirm-box button.primary { background: #2f6fde; border-color: #2f6fde; color: #fff; }

@@ -9,6 +9,7 @@ import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
 import { actions } from "./actions";
+import { askConfirm } from "./confirm";
 import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
 import { findTemplate, useDrawerTemplates } from "../core/drawerTemplates";
@@ -135,8 +136,8 @@ function MyDrawers() {
           <button
             className="icon-btn"
             title="Vorlage löschen"
-            onClick={() => {
-              if (window.confirm(`Vorlage „${t.name}“ löschen? Bereits eingefügte Auszüge bleiben erhalten.`)) remove(t.id);
+            onClick={async () => {
+              if (await askConfirm(`Vorlage „${t.name}“ löschen? Bereits eingefügte Auszüge bleiben erhalten.`)) remove(t.id);
             }}
           >
             🗑
