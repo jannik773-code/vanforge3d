@@ -1,0 +1,270 @@
+import { jsPDF } from "jspdf";
+import type { CutGroup, CutPlan } from "../core/cutlist";
+import type { BuildStep } from "../core/instructions";
+import type { PowerResult } from "../core/power";
+import type { RegCheck } from "../core/registration";
+import type { WeightResult } from "../core/weight";
+
+/**
+ * PDF-Erzeugung (A4) ohne Druckdialog – funktioniert in Desktop-App, Browser und eingebettet.
+ * Die PDF-Standardschrift kennt nur WinAnsi-Zeichen; andere Zeichen werden ersetzt.
+ */
+
+const MAP: Record<string, string> = { "→": "->", "←": "<-", "≥": ">=", "≤": "<=", "≈": "ca.", "₄": "4", "₂": "2", "☀": "", "☾": "", "✓": "OK", "✗": "X", "•": "-", "−": "-", " ": " ", " ": " " };
+const WINANSI_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+
+export function pdfSafe(s: string): string {
+  let out = "";
+  for (const ch of s) {
+    if (MAP[ch] !== undefined) out += MAP[ch];
+    else if (ch.charCodeAt(0) <= 0xff || WINANSI_EXTRA.includes(ch)) out += ch;
+    else out += "?";
+  }
+  return out;
+}
+
+const fmt = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d });
+
+class Writer {
+  doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  y = 18;
+  readonly left = 16;
+  pageW = 210;
+  pageH = 297;
+
+  get width() {
+    return this.pageW - 2 * this.left;
+  }
+
+  ensure(h: number) {
+    if (this.y + h > this.pageH - 16) this.newPage();
+  }
+
+  newPage(orientation: "portrait" | "landscape" = "portrait") {
+    this.doc.addPage("a4", orientation);
+    this.pageW = orientation === "portrait" ? 210 : 297;
+    this.pageH = orientation === "portrait" ? 297 : 210;
+    this.y = 18;
+  }
+
+  h1(t: string) {
+    this.ensure(14);
+    this.doc.setFont("helvetica", "bold").setFontSize(18).setTextColor(20, 30, 45);
+    this.doc.text(pdfSafe(t), this.left, this.y);
+    this.y += 9;
+  }
+
+  h2(t: string) {
+    this.ensure(12);
+    this.y += 2;
+    this.doc.setFont("helvetica", "bold").setFontSize(13).setTextColor(20, 30, 45);
+    const lines = this.doc.splitTextToSize(pdfSafe(t), this.width) as string[];
+    this.doc.text(lines, this.left, this.y);
+    this.y += 6 * lines.length;
+    this.doc.setDrawColor(200, 205, 212).line(this.left, this.y - 3.5, this.left + this.width, this.y - 3.5);
+  }
+
+  h3(t: string) {
+    this.ensure(9);
+    this.doc.setFont("helvetica", "bold").setFontSize(10.5).setTextColor(40, 50, 65);
+    this.doc.text(pdfSafe(t), this.left, this.y);
+    this.y += 5;
+  }
+
+  p(t: string, o: { size?: number; color?: [number, number, number]; bullet?: boolean; bold?: boolean } = {}) {
+    const size = o.size ?? 9.5;
+    this.doc.setFont("helvetica", o.bold ? "bold" : "normal").setFontSize(size).setTextColor(...(o.color ?? [30, 35, 45]));
+    const indent = o.bullet ? 4 : 0;
+    const lines = this.doc.splitTextToSize(pdfSafe(t), this.width - indent) as string[];
+    const lh = size * 0.42;
+    for (let i = 0; i < lines.length; i++) {
+      this.ensure(lh + 1);
+      if (o.bullet && i === 0) this.doc.text("-", this.left, this.y);
+      this.doc.text(lines[i]!, this.left + indent, this.y);
+      this.y += lh;
+    }
+    this.y += 1.2;
+  }
+
+  /** Tabelle mit festen Spaltenbreiten (Anteile), Zeilenumbruch in Zellen */
+  table(head: string[], rows: string[][], widths: number[], o: { alignRight?: number[] } = {}) {
+    const total = widths.reduce((s, w) => s + w, 0);
+    const ws = widths.map((w) => (w / total) * this.width);
+    const size = 8;
+    const lh = size * 0.42;
+    const drawRow = (cells: string[], bold: boolean) => {
+      this.doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(size);
+      const split = cells.map((c, i) => this.doc.splitTextToSize(pdfSafe(c), ws[i]! - 2) as string[]);
+      const h = Math.max(...split.map((s) => s.length)) * lh + 2;
+      if (this.y + h > this.pageH - 16) {
+        this.newPage(this.pageW > 250 ? "landscape" : "portrait");
+        if (!bold) drawRow(head, true);
+        this.doc.setFont("helvetica", "normal").setFontSize(size);
+      }
+      if (bold) {
+        this.doc.setFillColor(236, 239, 243).rect(this.left, this.y - lh, this.width, h, "F");
+      }
+      let x = this.left;
+      split.forEach((lines, i) => {
+        const right = o.alignRight?.includes(i);
+        this.doc.setTextColor(30, 35, 45);
+        lines.forEach((l, k) => this.doc.text(l, right ? x + ws[i]! - 1 : x + 1, this.y + k * lh, right ? { align: "right" } : undefined));
+        x += ws[i]!;
+      });
+      this.y += h;
+      this.doc.setDrawColor(225, 228, 233).line(this.left, this.y - lh + 0.2, this.left + this.width, this.y - lh + 0.2);
+    };
+    this.ensure(12);
+    drawRow(head, true);
+    for (const r of rows) drawRow(r, false);
+    this.y += 3;
+  }
+
+  footer(title: string) {
+    const n = this.doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      this.doc.setPage(i);
+      const w = this.doc.internal.pageSize.getWidth();
+      const h = this.doc.internal.pageSize.getHeight();
+      this.doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(130, 136, 145);
+      this.doc.text(pdfSafe(`${title} · VanForge 3D`), this.left, h - 8);
+      this.doc.text(`Seite ${i} / ${n}`, w - this.left, h - 8, { align: "right" });
+    }
+  }
+}
+
+const STATUS_TXT: Record<RegCheck["status"], string> = { ok: "erfüllt", fail: "fehlt", check: "prüfen" };
+
+const PALETTE: [number, number, number][] = [
+  [226, 199, 156],
+  [205, 220, 236],
+  [214, 232, 205],
+  [240, 214, 214],
+  [229, 220, 240],
+  [243, 230, 196],
+];
+
+/** Zeichnet die Zuschnittpläne einer Materialgruppe (je Platte eine Querseite). */
+function drawCutGroup(w: Writer, g: CutGroup) {
+  for (const s of g.sheets) {
+    w.newPage("landscape");
+    w.h2(`${g.materialName} ${fmt(g.thickness)} mm – Platte ${s.index} von ${g.sheets.length} (${fmt(g.sheetLength, 0)} × ${fmt(g.sheetWidth, 0)} mm, Ausnutzung ${fmt(s.yieldPct, 0)} %)`);
+    const maxW = w.width;
+    const maxH = w.pageH - w.y - 24;
+    const k = Math.min(maxW / g.sheetLength, maxH / g.sheetWidth);
+    const x0 = w.left;
+    const y0 = w.y;
+    const doc = w.doc;
+    doc.setDrawColor(90, 95, 105).setFillColor(247, 248, 250).rect(x0, y0, g.sheetLength * k, g.sheetWidth * k, "FD");
+    const groups = [...new Set(s.placements.map((p) => p.piece.assembly))];
+    s.placements.forEach((pl) => {
+      const c = PALETTE[groups.indexOf(pl.piece.assembly) % PALETTE.length]!;
+      doc.setFillColor(...c).setDrawColor(60, 65, 75).rect(x0 + pl.x * k, y0 + pl.y * k, pl.w * k, pl.h * k, "FD");
+      const label = `${pl.piece.partNo}  ${fmt(pl.piece.length)} × ${fmt(pl.piece.width)}${pl.rotated ? " (gedreht)" : ""}`;
+      const fs = Math.max(4.5, Math.min(8, (pl.h * k) / 2.2));
+      doc.setFont("helvetica", "normal").setFontSize(fs).setTextColor(25, 30, 40);
+      const lines = doc.splitTextToSize(pdfSafe(label), Math.max(6, pl.w * k - 2)) as string[];
+      if (pl.h * k > fs * 0.4 + 1) doc.text(lines.slice(0, Math.max(1, Math.floor((pl.h * k - 1) / (fs * 0.42)))), x0 + pl.x * k + 1, y0 + pl.y * k + fs * 0.42 + 0.5);
+    });
+    w.y = y0 + g.sheetWidth * k + 6;
+    w.p(`Legende Farben = Baugruppen: ${groups.join(" · ")}. Maße in mm, Lage ab Plattenecke inkl. Besäumung.`, { size: 7.5, color: [100, 105, 115] });
+  }
+}
+
+export function cutPlanSection(w: Writer, plan: CutPlan, title = "Zuschnittliste") {
+  w.h2(title);
+  w.p(`Schnittfuge ${fmt(plan.kerf)} mm, Besäumung ${fmt(plan.trim)} mm umlaufend, Maserung ${plan.respectGrain ? "beachtet (Länge = Maserrichtung)" : "nicht beachtet"}.`);
+  w.table(
+    ["Material", "Stärke", "Platten", "Ausnutzung", "Verschnitt", "Kosten"],
+    plan.groups.map((g) => {
+      const used = g.sheets.reduce((s, x) => s + x.usedM2, 0);
+      return [g.materialName, `${fmt(g.thickness)} mm`, `${g.sheets.length} × ${fmt(g.sheetLength, 0)} × ${fmt(g.sheetWidth, 0)}`, `${fmt(g.areaM2 ? (used / g.areaM2) * 100 : 0, 0)} %`, `${fmt(g.wasteM2, 2)} m²`, g.costEur != null ? `${fmt(g.costEur, 0)} €` : "–"];
+    }),
+    [4, 1.3, 3, 1.5, 1.5, 1.3],
+  );
+  for (const g of plan.groups) {
+    w.h3(`${g.materialName} ${fmt(g.thickness)} mm`);
+    w.table(
+      ["Nr.", "Bezeichnung", "Länge", "Breite", "Kanten", "Baugruppe", "Platte"],
+      g.pieces.map((p) => {
+        const sheet = g.sheets.find((s) => s.placements.some((pl) => pl.piece === p));
+        return [p.partNo, p.name, fmt(p.length), fmt(p.width), p.edges, p.assembly, sheet ? String(sheet.index) : "ZU GROSS"];
+      }),
+      [1.3, 4, 1.2, 1.2, 1.8, 3.5, 1],
+      { alignRight: [2, 3] },
+    );
+  }
+  if (plan.unplanned.length) {
+    w.h3("Ohne Plattenformat (Massivholz/Leisten) – als Liste");
+    w.table(["Nr.", "Bezeichnung", "Länge", "Breite", "Stärke", "Baugruppe"], plan.unplanned.map((p) => [p.partNo, p.name, fmt(p.length), fmt(p.width), fmt(p.thickness), p.assembly]), [1.3, 4, 1.2, 1.2, 1.2, 3.5], { alignRight: [2, 3, 4] });
+  }
+  for (const g of plan.groups) drawCutGroup(w, g);
+}
+
+export function cutPlanPdf(plan: CutPlan, projectName: string): Blob {
+  const w = new Writer();
+  w.h1(`Zuschnitt: ${projectName}`);
+  w.p(`Erstellt am ${new Date().toLocaleDateString("de-DE")} mit VanForge 3D.`, { color: [100, 105, 115] });
+  cutPlanSection(w, plan);
+  w.footer(`Zuschnitt ${projectName}`);
+  return w.doc.output("blob");
+}
+
+export interface InstructionsInput {
+  projectName: string;
+  vehicle: string;
+  steps: BuildStep[];
+  weight: WeightResult;
+  power: PowerResult;
+  registration: RegCheck[];
+  cut: CutPlan;
+}
+
+export function instructionsPdf(d: InstructionsInput): Blob {
+  const w = new Writer();
+  w.h1(`Bauanleitung: ${d.projectName}`);
+  w.p(`${d.vehicle} · erstellt am ${new Date().toLocaleDateString("de-DE")} mit VanForge 3D`, { color: [100, 105, 115] });
+  w.p("Alle Mengen von Kleinteilen sind Schätzungen. Fahrzeugmaße mit Status GESCHÄTZT vor dem Zuschnitt am Fahrzeug messen. Diese Anleitung ersetzt keine fachgerechte Elektroinstallation und keine technische Abnahme.", { size: 8.5, color: [140, 90, 10] });
+
+  w.h2("Überblick");
+  const wt = d.weight;
+  const rows: string[][] = [
+    ["Einbauten (Möbel, Geräte)", `${fmt(wt.buildKg, 0)} kg`],
+    ["Dämmung und Verkleidung", `${fmt(wt.layersKg, 0)} kg`],
+    ["Beladung (Personen, Hund, Gepäck)", `${fmt(wt.loadKg, 0)} kg`],
+  ];
+  if (wt.totalKg != null) rows.push(["Gesamtmasse fahrbereit", `${fmt(wt.totalKg, 0)} kg von ${fmt(wt.gvwKg ?? 0, 0)} kg`]);
+  if (wt.remainingKg != null) rows.push(["Reserve bis zulässige Gesamtmasse", `${fmt(wt.remainingKg, 0)} kg`]);
+  if (wt.front.pct != null) rows.push(["Achslast vorne / hinten", `${fmt(wt.front.kg, 0)} kg (${fmt(wt.front.pct, 0)} %) / ${fmt(wt.rear.kg, 0)} kg (${fmt(wt.rear.pct ?? 0, 0)} %)`]);
+  const pw = d.power;
+  rows.push(["Strombedarf pro Tag", `${fmt(pw.dailyWh, 0)} Wh`]);
+  rows.push(["Autarkie", Number.isFinite(pw.autonomyDays) ? `${fmt(pw.autonomyDays)} Tage (mit Solar), ${fmt(pw.autonomyDaysNoCharge)} Tage ohne Nachladen` : `unbegrenzt bei ${fmt(pw.settings.sunHours)} Sonnenstunden; ohne Nachladen ${fmt(pw.autonomyDaysNoCharge)} Tage`]);
+  rows.push(["Platten für den Zuschnitt", d.cut.groups.map((g) => `${g.sheets.length} × ${g.materialName} ${fmt(g.thickness)} mm`).join(", ") || "–"]);
+  w.table(["Größe", "Wert"], rows, [2, 3]);
+
+  w.h3("Zulassungs-Check (Wohnmobil)");
+  w.table(["Prüfpunkt", "Stand", "Hinweis"], d.registration.map((c) => [`${c.title}${c.required ? "" : " (empf.)"}`, STATUS_TXT[c.status], c.detail]), [2.2, 0.9, 6]);
+
+  for (const s of d.steps) {
+    w.h2(`Schritt ${s.no}: ${s.title}`);
+    w.p(s.phase, { size: 8, color: [100, 105, 115] });
+    for (const t of s.text) w.p(t, { bullet: true });
+    if (s.parts.length) w.table(["Bauteile", "Anz.", "Maße (mm)", "Material", "Nr."], s.parts.map((p) => [p.name, String(p.count), p.dims, p.material, p.partNos.join(", ")]), [3.4, 0.6, 2, 2.2, 2.6], { alignRight: [1] });
+    if (s.hardware.length) w.table(["Kleinteile (geschätzt)", "Menge"], s.hardware.map((h) => [h.label, h.qty]), [5, 1.6]);
+  }
+
+  w.newPage();
+  w.h2("Anhang A: Leitungen und Sicherungen (12 V)");
+  w.table(
+    ["Leitung", "Strom", "Länge", "nötig", "gewählt", "Sicherung", "Spannungsfall"],
+    pw.cables.map((c) => [c.label, `${fmt(c.currentA)} A`, `${fmt(c.lengthM)} m`, `${fmt(c.minAreaMm2, 2)} mm²`, `${fmt(c.areaMm2)} mm²`, `${fmt(c.fuseA)} A`, `${fmt(c.dropPct)} %`]),
+    [4.5, 1, 1, 1.2, 1.2, 1.2, 1.3],
+    { alignRight: [1, 2, 3, 4, 5, 6] },
+  );
+  w.p("Querschnitt nach Spannungsfall 3 % (Kupfer κ = 56) und Strombelastbarkeit; Sicherung ≥ 1,25 × Betriebsstrom und ≤ Belastbarkeit der Leitung. Länge = einfache Strecke, gerechnet wird Hin- und Rückleiter.", { size: 8, color: [100, 105, 115] });
+
+  w.newPage();
+  cutPlanSection(w, d.cut, "Anhang B: Zuschnittliste");
+  w.footer(`Bauanleitung ${d.projectName}`);
+  return w.doc.output("blob");
+}

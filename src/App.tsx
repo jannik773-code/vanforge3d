@@ -11,6 +11,9 @@ import { actions } from "./ui/actions";
 import { readAutosave, writeAutosave, isTauri } from "./io/files";
 import { useCollisionHighlight } from "./viewport/NodesView";
 import { fmtNum } from "./ui/NumberField";
+import { PlanningDialog, WeightPill } from "./ui/Planning";
+import { decodeShare, fragmentToCode } from "./core/share";
+import { sharedCodeFromWindow } from "./io/selfHtml";
 
 function StatusBar() {
   const { issues, enabled: collisionOn } = useAnalysis();
@@ -47,6 +50,7 @@ function StatusBar() {
       <span className="st-warn" title="Für die Fahrzeuggeometrie verwendete Maße mit Status GESCHÄTZT/UNBEKANNT">
         {unconfirmed} unbestätigte Fahrzeugmaße
       </span>
+      <WeightPill />
       {measure && <span className="st-info">Messen: zwei Punkte anklicken (Esc beendet)</span>}
       <span className="grow" />
       <span>{isTauri() ? "Desktop" : "Browser"} · offline</span>
@@ -162,15 +166,55 @@ function RestoreBanner() {
   );
 }
 
+/** Geteilter Ausbau aus Link (#vf-…) oder Ansichtsdatei: beim Start und bei Änderung des Fragments laden. */
+function useSharedLink() {
+  useEffect(() => {
+    const load = async (code: string | null) => {
+      if (!code) return;
+      try {
+        const p = await decodeShare(code);
+        const st = useStore.getState();
+        st.replaceProject(p, null);
+        st.setUi({ sharedView: true, leftTab: "tree" });
+        st.toast("success", `Geteilter Ausbau geöffnet: ${p.meta.name}`);
+      } catch (e) {
+        useStore.getState().toast("error", `Geteilter Link ist beschädigt: ${(e as Error).message}`);
+      }
+    };
+    void load(sharedCodeFromWindow() ?? fragmentToCode(location.hash));
+    const onHash = () => void load(fragmentToCode(location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+}
+
+const sharedOnStart = typeof window !== "undefined" && (!!sharedCodeFromWindow() || !!fragmentToCode(window.location.hash));
+
+function SharedBanner() {
+  const shared = useStore((s) => s.ui.sharedView);
+  const name = useStore((s) => s.project.meta.name);
+  const setUi = useStore((s) => s.setUi);
+  if (!shared) return null;
+  return (
+    <div className="banner shared-banner" data-testid="shared-banner">
+      Geteilter Ausbau „{name}“ – du kannst alles ansehen und ausprobieren. Speichern legt eine eigene Kopie an.
+      <button onClick={() => setUi({ dialog: "planning", planningTab: "weight" })}>Planung ansehen</button>
+      <button onClick={() => setUi({ sharedView: false })}>Ausblenden</button>
+    </div>
+  );
+}
+
 export function App() {
   const dialog = useStore((s) => s.ui.dialog);
   const theme = useStore((s) => s.ui.theme);
   useKeyboard();
   useAutosave();
+  useSharedLink();
   return (
     <div className={`app theme-${theme}`}>
       <Toolbar />
-      <RestoreBanner />
+      <SharedBanner />
+      {!sharedOnStart && <RestoreBanner />}
       <div className="main">
         <LeftPanel />
         <div className="center" onDragOver={(e) => e.preventDefault()} onDrop={handleLibraryDrop}>
@@ -185,6 +229,7 @@ export function App() {
       {dialog === "about" && <AboutDialog />}
       {dialog === "newPart" && <NewPartDialog />}
       {dialog === "drawer" && <DrawerEditor />}
+      {dialog === "planning" && <PlanningDialog />}
     </div>
   );
 }

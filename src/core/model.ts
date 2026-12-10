@@ -212,6 +212,8 @@ export interface Project {
   sketches?: Sketch[];
   /** Aktueller Wohnmodus (Tag = Sofa, Nacht = Bett); optional, Standard Tag */
   mode?: LivingMode;
+  /** Planungsdaten (Gewicht, Strom, Zuschnitt, Zulassung); optional, ältere Dateien haben keine */
+  planning?: PlanningData;
   counters: { part: number };
 }
 
@@ -221,4 +223,72 @@ export function v3(x = 0, y = 0, z = 0): Vec3 {
 
 export function identityTransform(): Transform {
   return { position: v3(), rotation: v3() };
+}
+
+/* ---------- Planung (alle Felder optional, fehlende Werte = Standardwerte aus core/planning) ---------- */
+
+export interface LoadItem {
+  id: string;
+  label: string;
+  kg: number;
+  /** Schwerpunkt längs (Y, mm, Fahrzeugsystem) */
+  y: number;
+  enabled: boolean;
+}
+
+export interface WeightSettings {
+  /** zulässige Achslast vorne/hinten (Zulassungsbescheinigung Feld 8.1/8.2) */
+  axleFrontMaxKg?: number;
+  axleRearMaxKg?: number;
+  /** Achslasten des leeren Fahrzeugs (gewogen); fehlt = Schätzung */
+  emptyFrontKg?: number;
+  /** Sitzplätze laut Fahrzeugschein (Feld S.1) */
+  seats?: number;
+  loads?: LoadItem[];
+}
+
+export interface PowerConsumer {
+  id: string;
+  label: string;
+  /** Leistung in Watt während des Betriebs */
+  watts: number;
+  /** Betriebsstunden pro Tag */
+  hoursPerDay: number;
+  /** Einschaltdauer während des Betriebs (Kompressor-Kühlbox ca. 0,3–0,5), 1 = dauernd */
+  duty: number;
+  voltage: 12 | 230;
+  /** einfache Leitungslänge Verteiler → Verbraucher in m (nur 12 V) */
+  cableM: number;
+  enabled: boolean;
+}
+
+export interface PowerSettings {
+  batteryWh?: number;
+  inverterW?: number;
+  /** nutzbarer Anteil der Batterie in % */
+  usablePct?: number;
+  solarW?: number;
+  /** Volllaststunden Solar pro Tag */
+  sunHours?: number;
+  /** Laden während der Fahrt in Wh/Tag */
+  driveWhPerDay?: number;
+  /** maximaler Strom des 12-V-Ausgangs der Powerstation */
+  dc12MaxA?: number;
+  consumers?: PowerConsumer[];
+}
+
+export interface CutSettings {
+  /** Schnittfuge (Sägeblattstärke) */
+  kerf?: number;
+  /** Besäumung umlaufend */
+  trim?: number;
+  respectGrain?: boolean;
+}
+
+export interface PlanningData {
+  weight?: WeightSettings;
+  power?: PowerSettings;
+  cut?: CutSettings;
+  /** Manuell bestätigte Prüfpunkte des Zulassungs-Checks */
+  registration?: Record<string, boolean>;
 }

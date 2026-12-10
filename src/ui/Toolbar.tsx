@@ -126,6 +126,8 @@ export function Toolbar() {
         <Btn label="Alle schließen" title="Simulation: alle Schubladen/Gelenke schließen" onClick={() => actions.setAllJoints(false)} />
       </div>
       <div className="tb-group">
+        <Btn label="Planung" title="Gewicht & Achslast, Strom, Zuschnitt, Zulassungs-Check, Bauanleitung (PDF), Teilen per Link" onClick={() => setUi({ dialog: "planning" })} testId="tb-planning" />
+        <Btn label="Teilen" title="Ausbau per Link teilen" onClick={() => setUi({ dialog: "planning", planningTab: "share" })} testId="tb-share" />
         <Btn label="Stückliste" title="Stückliste, Materialbedarf und Gewicht" onClick={() => setUi({ dialog: "bom" })} testId="tb-bom" />
         <select
           className="tb-select"
@@ -136,6 +138,8 @@ export function Toolbar() {
             if (v === "csv") void actions.exportBomCsv();
             if (v === "json") void actions.exportJson();
             if (v === "glb") void actions.exportGlb();
+            if (v === "cut") setUi({ dialog: "planning", planningTab: "cut" });
+            if (v === "instr") setUi({ dialog: "planning", planningTab: "instructions" });
           }}
         >
           <option value="" disabled>
@@ -144,6 +148,8 @@ export function Toolbar() {
           <option value="csv">Stückliste als CSV (Excel)</option>
           <option value="json">Projekt als JSON</option>
           <option value="glb">3D-Szene als GLB</option>
+          <option value="cut">Zuschnittplan (PDF/CSV) …</option>
+          <option value="instr">Bauanleitung als PDF …</option>
         </select>
       </div>
       <div className="tb-group right">

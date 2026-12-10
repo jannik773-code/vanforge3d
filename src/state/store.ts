@@ -5,6 +5,7 @@ import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
 import { applyMode, projectMode } from "../core/modes";
 
+export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
 export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
 
@@ -29,7 +30,10 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning";
+  planningTab: PlanningTab;
+  /** Projekt wurde über einen geteilten Link geöffnet */
+  sharedView: boolean;
   cabinetPreset: string | null;
   /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
   sketchTool: SketchTool | null;
@@ -135,6 +139,8 @@ export const useStore = create<State>((set, get) => ({
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
     drawerEditorTarget: null,
     drawerEditorTemplate: null,
+    planningTab: "weight",
+    sharedView: false,
   },
   commit: (_label, fn) => {
     const cur = get().project;

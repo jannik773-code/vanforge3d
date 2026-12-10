@@ -84,6 +84,16 @@ CSV-Export (Excel), JSON- und GLB-Export.
   Speichern/Öffnen im Browser: in Chromium-Browsern (Chrome, Edge, Opera GX) echter Datei-Dialog über die File System Access API, Strg+S schreibt danach in dieselbe Datei; sonst Download bzw. Dateiauswahl. Autosave und eigene Vorlagen im `localStorage` des Browsers.
   Eingebettet in einem iframe (Claude-Artifact): eigener Rückfrage-Dialog statt `window.confirm` (`src/ui/confirm.ts`), Downloads über die `downloads`-Funktion des Artifacts.
 
+### Ergänzungen 10.12.2026, Teil 3 (Planung: Gewicht, Strom, Zuschnitt, Zulassung, Bauanleitung, Teilen)
+- Neuer Dialog **Planung** (Toolbar „Planung“/„Teilen“, `src/ui/Planning.tsx`), Rechenkerne in `src/core/` mit Tests in `tests/planning.test.ts`, E2E `e2e/planning.spec.ts`.
+- **Gewicht & Achslast live** (`core/weight.ts`): Ausbau (je Baugruppe, Schwerpunkt Y), Dämmschichten (aus Fahrzeuggeometrie), Beladung (editierbar). Hebelgesetz: Hinterachse = `arch.centerY` (GESCHÄTZT), Vorderachse = + Radstand. Statusleiste zeigt Reserve, VA %, HA % mit Ampel (grün ≤ 90 %, gelb ≤ 100 %).
+  Zulässige Achslasten (Feld 8.1/8.2) und Leer-Achslastverteilung (60 % vorne) sind GESCHÄTZT, bis der Nutzer sie einträgt.
+- **Stromplaner** (`core/power.ts`): Verbraucher, Tagesbedarf, Autarkie mit/ohne Solar, Überlastwarnungen; Querschnitt nach 3 % Spannungsfall (κ = 56) + Belastbarkeit, Sicherung ≥ 1,25 × I und ≤ Belastbarkeit. Akku/Wechselrichter aus der eingebauten Powerstation.
+- **Zuschnitt** (`core/cutlist.ts`): MaxRects-Packung je Material/Stärke, Schnittfuge/Besäumung/Maserung einstellbar, CSV und PDF-Schnittplan.
+- **Zulassungs-Check** (`core/registration.ts`): Sitzgruppe+Tisch (Tagmodus), Liegefläche (Nachtmodus), Kochgelegenheit, Stauraum, Mindestzuladung 10·(n+L), Vorderachse ≥ 30 % (FZMO 740), manuelle Punkte.
+- **Bauanleitung** (`core/instructions.ts`, PDF in `io/pdf.ts` mit jsPDF): Vorbereitung → Fenster → Leitungen → Entdröhnen → Dämmen → Boden → Verkleidung → Möbel (von hinten nach vorne) → Elektrik → Abnahme; Kleinteile geschätzt. PDF mit Überblick, Zulassung, Leitungsliste, Zuschnittplänen.
+- **Teilen** (`core/share.ts`): Projekt komprimiert (deflate-raw) im Fragment `#vf-…` (nur Buchstaben/Ziffern/Bindestrich, damit Hosts wie Claude-Artifacts es durchreichen). „Ansichtsdatei“ = Browser-Version mit eingebettetem Ausbau (`io/selfHtml.ts`, nur in der Browser-Version). Projektdatei: neues optionales Feld `planning` (Schema bleibt 1).
+
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
 | Bereich | Offen |
@@ -95,9 +105,9 @@ CSV-Export (Excel), JSON- und GLB-Export.
 | Geometrie | Zylinder, Rohre, Profile, polygonale Platten, 2D-Konturen, Bohrungen, Aussparungen, Schrägschnitte, CSG |
 | Mechanik | Oberfläche zum Anlegen eigener Gelenke (Scharniere/Klappen); Ziehen mit der Maus nur für Linearführungen; Überauszug wird nur gewarnt |
 | Baugruppen | Baugruppen-Bibliothek speichern/in anderen Projekten wiederverwenden; Spiegeln erzeugt keine Links/Rechts-Teile |
-| Montage | Montagemodus, Montageschritte, Animationen, Explosionsansicht, Montageanleitung (PDF) – **komplett offen** |
+| Montage | Montagemodus, Montage-Animationen, Explosionsansicht (Bauanleitung als PDF ist seit 10.12. da) |
 | Material | Editor für eigene Materialien und Preise in der Oberfläche (Datenmodell vorhanden) |
-| Export | SVG, DXF, STL, OBJ, bemaßte Ansichten, Zuschnittoptimierung; STEP erst mit echtem CAD-Kern |
+| Export | SVG, DXF, STL, OBJ, bemaßte Ansichten; STEP erst mit echtem CAD-Kern |
 | Projekt | Projektvorlagen, Datei-Doppelklick öffnet Projekt (Dateizuordnung ist im Installer registriert, Startargument wird noch nicht ausgewertet) |
 
 ## 3. Bekannte Fehler und Einschränkungen

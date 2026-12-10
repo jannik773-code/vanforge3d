@@ -10,6 +10,13 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: web ? [react(), viteSingleFile()] : [react()],
     clearScreen: false,
+    resolve: {
+      alias: {
+        html2canvas: "/src/io/jspdf-optional-stub.ts",
+        dompurify: "/src/io/jspdf-optional-stub.ts",
+        canvg: "/src/io/jspdf-optional-stub.ts",
+      },
+    },
     server: { port: 1420, strictPort: true },
     envPrefix: ["VITE_", "TAURI_ENV_"],
     build: web
