@@ -50,6 +50,8 @@ export function computeBom(project: Project): BomSummary {
   let total = 0;
   for (const n of project.nodes) {
     if (n.type !== "part") continue;
+    // Tag-Anordnung der Polster = dieselben Polster wie die Matratze (nachts): nur einmal zählen
+    if (n.modeOnly === "day") continue;
     const d = panelDims(n);
     const mat = mats.get(n.materialId);
     const top = index.get(topLevelAncestor(n.id, index));

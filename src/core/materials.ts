@@ -26,6 +26,15 @@ export function defaultMaterials(): Material[] {
     m("vinyl", "Vinyl", 1300, "#8a8178", "plastic"),
     m("foam", "Schaumstoff / XPS", 35, "#a8c3dc", "foam"),
     m("upholstery", "Polster", 60, "#56606c", "textile"),
+    // Ausbau-Presets (Dämmung/Verkleidung/Polster); Dichten sind Richtwerte
+    m("alubutyl", "Alubutyl 2 mm (Entdröhnung)", 1700, "#9aa0a6", "metal", 2),
+    m("armaflex", "Armaflex AF (Kautschuk-Dämmung)", 60, "#2d3035", "foam", 19),
+    m("felt-light", "Filz hell (Nadelfilz/Akustikfilz)", 220, "#ddd6ca", "textile", 3),
+    m("oak", "Eiche massiv (Deckenlamellen)", 690, "#d2ae7c", "wood", 12),
+    m("cushion-sand", "Polster Kaltschaum, Bezug Sand", 45, "#b9ab95", "textile", 100),
+    m("cushion-olive", "Polster Kaltschaum, Bezug Oliv", 45, "#7d8466", "textile", 100),
+    m("glass", "Acrylglas getönt (Fenster)", 1190, "#30363d", "plastic"),
+    m("stainless", "Edelstahl", 7900, "#c9ced3", "metal"),
   ];
 }
 

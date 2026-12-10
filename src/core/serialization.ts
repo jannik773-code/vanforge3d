@@ -13,6 +13,7 @@ const joint = z.object({
   max: z.number(),
   value: z.number(),
   label: z.string().optional(),
+  modes: z.object({ day: z.number(), night: z.number() }).optional(),
 });
 const cabinet = z.object({
   kind: z.literal("cabinet"),
@@ -41,6 +42,8 @@ const base = {
   transform,
   visible: z.boolean(),
   locked: z.boolean(),
+  modeOnly: z.enum(["day", "night"]).optional(),
+  modeTransforms: z.object({ day: transform.optional(), night: transform.optional() }).optional(),
 };
 const part = z.object({
   ...base,
@@ -105,6 +108,7 @@ export const projectSchema = z.object({
   }),
   nodes: z.array(z.discriminatedUnion("type", [part, group])),
   sketches: z.array(sketch).optional(),
+  mode: z.enum(["day", "night"]).optional(),
   counters: z.object({ part: z.number().int().min(0) }),
 });
 

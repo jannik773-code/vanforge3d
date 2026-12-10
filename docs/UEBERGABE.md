@@ -56,6 +56,16 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - Schalter „Türzonen“ blendet die grünen Freihaltezonen aus (nur Anzeige, Kollisionsprüfung bleibt aktiv).
 - Layoutfehler behoben: Ansichtsfenster schrumpfte im Tab „Projekt“ (Gitterzeilen ohne Hinweisbanner verrutscht).
 - Tests: `tests/sketch.test.ts` (10), E2E S1 (Linie 1200 mm getippt, Rechteck 600x400 → Platte, Freihand), S2 (WASD), S3 (Tür, 0 %).
+- **Ausbau-Presets** (`src/examples/presets.ts`, Bibliothek → „Ausbau-Presets“): P1 Klappsofa + Kamm-Bettauszug, P2 Längssofa + Querauszug,
+  P3 Rock'n'Roll-Bank mit Hundehöhle. Alle: Heckküche (Induktion ≤1000 W, Spüle, 10 l Frischwasser, 5 l Grau), herausnehmbare
+  Powerstation 1200 W auf Auszug, Berger Plus Fan 40×40, Aufstellfenster L/R, Alubutyl + Armaflex, Filz Boden/Wand, Eichenlamellen Decke,
+  Bett ≥1,80 m, Boden vorn frei für den Hund. Konzept/Kosten im Tab „Projekt“ (Notizen). Kosten ≤4.500 € (Test), Preise teils GESCHÄTZT.
+- **Tag/Nacht-Modus** (`src/core/modes.ts`): Schalter „☀ Tag / ☾ Nacht“ in der Werkzeugleiste, Taste U. Pro Teil/Baugruppe im
+  Eigenschaften-Panel: „Vorhanden: immer/nur Tag/nur Nacht“ (`modeOnly`), „Eigene Lage für Tag und Nacht“ (`modeTransforms`),
+  „Eigene Stellung für Tag und Nacht“ für Bewegungen (`joint.modes`). Lage/Stellung werden beim Umschalten für den verlassenen
+  Modus gemerkt. Nur-Tag-Teile fehlen in der Stückliste; Teile des anderen Modus werden nicht auf Kollision geprüft.
+  Alle Felder optional, Dateiformat bleibt Schema v1.
+- Tests: `tests/presets.test.ts` (je Preset Tag+Nacht ohne Konflikte, Bettlänge, Budget, Modus-Roundtrip), E2E P1.
 
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 

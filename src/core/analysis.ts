@@ -3,6 +3,7 @@ import type { VehicleGeometry, VehicleSolid } from "../vehicle/geometry";
 import { isUnconfirmed, STATUS_LABEL } from "../vehicle/types";
 import { aabbOfObb, aabbOverlap, obbFromBox, satObb, type AABB, type OBB } from "./collision";
 import type { GroupNode, PartNode, Project } from "./model";
+import { isActiveInMode, projectMode } from "./modes";
 import { descendantIds, indexNodes, topLevelAncestor, worldMatrix, type NodeIndex } from "./transforms";
 
 export type IssueKind = "overlap" | "clearance" | "opening" | "uncertain" | "motion";
@@ -69,8 +70,11 @@ function rigidBodyId(id: string, index: NodeIndex): string {
 
 function partBoxes(project: Project, index: NodeIndex, overrides?: ReadonlyMap<string, number>, filter?: (p: PartNode) => boolean): PartBox[] {
   const out: PartBox[] = [];
+  const mode = projectMode(project);
   for (const n of project.nodes) {
     if (n.type !== "part") continue;
+    // Polster u. ä., die nur im anderen Wohnmodus existieren, nehmen nicht teil
+    if (!isActiveInMode(n, index, mode)) continue;
     if (filter && !filter(n)) continue;
     const m: Matrix4 = worldMatrix(n.id, index, overrides);
     const obb = obbFromBox(m, n.size);
@@ -162,7 +166,8 @@ export function analyzeMotion(project: Project, geom: VehicleGeometry, jointId: 
   const j = jn.joint;
   const moving = descendantIds(project.nodes, jointId);
   const solids = solidBoxes(geom).filter((s) => s.solid!.kind !== "opening");
-  const stat = partBoxes(project, index, undefined, (p) => !moving.has(p.id)).map<ObstacleBox>((p) => ({ label: partLabel(p.node, index), obb: p.obb, aabb: p.aabb, node: p.node, topId: p.topId }));
+  // Umbau Tag ↔ Nacht: Polster werden dabei von Hand umgelegt, modusabhängige Teile zählen für den Umbauweg nicht
+  const stat = partBoxes(project, index, undefined, (p) => !moving.has(p.id) && !(j.modes && p.modeOnly)).map<ObstacleBox>((p) => ({ label: partLabel(p.node, index), obb: p.obb, aabb: p.aabb, node: p.node, topId: p.topId }));
   const obstacles = [...solids, ...stat];
   const step = Math.max(0.5, project.settings.motionStep);
   const range = j.max - j.min;

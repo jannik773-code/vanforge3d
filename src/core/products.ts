@@ -8,7 +8,7 @@ import type { VerificationStatus } from "./model";
  */
 export interface ProductSpec {
   id: string;
-  kind: "fridge" | "power";
+  kind: "fridge" | "power" | "vent" | "window" | "cooking" | "sink" | "water";
   manufacturer: string;
   model: string;
   /** Herstellernummer, falls angegeben */
@@ -22,6 +22,8 @@ export interface ProductSpec {
   status: VerificationStatus;
   note?: string;
   color: string;
+  /** Richtpreis in € inkl. MwSt. laut Quelle (Stand Abruf); fehlt = unbekannt */
+  priceEur?: number;
 }
 
 export const PRODUCTS: ProductSpec[] = [
@@ -106,6 +108,8 @@ export const PRODUCTS: ProductSpec[] = [
     source: "Fritz Berger Produktseite (32,9 × 20,9 × 26,2 cm, 12 kg)",
     sourceUrl: "https://www.fritz-berger.de/artikel/berger-energy-beps-1200-tragbare-powerstation-1.024-wh-1.200-w-480552",
     status: "BESTAETIGT",
+    priceEur: 469,
+    note: "Laden: 230 V bis 1.000 W, Solar/Kfz XT60 11,5–50 V bis 400 W (Fritz Berger, abgerufen 10.12.2026).",
     color: "#3d4248",
   },
   {
@@ -122,7 +126,106 @@ export const PRODUCTS: ProductSpec[] = [
     note: "1.024 Wh wie die BEPS 1200, aber 1.800 W Dauerleistung.",
     color: "#6b7077",
   },
+  {
+    id: "berger-plus-fan-40",
+    kind: "vent",
+    manufacturer: "Berger",
+    model: "Plus Fan Dachhaube 40 × 40 cm",
+    sku: "739507",
+    size: { x: 593, y: 450, z: 174 },
+    weightKg: 4.9,
+    spec: "Ventilator (max. 20 W), LED (4 W), Fliegengitter, Verdunkelungsrollo, Fernbedienung; Dachstärke 27–80 mm",
+    source: "Fritz Berger Produktseite (593 × 450 × 174 mm, Ausschnitt 400 × 400 mm, 4,9 kg, 219 €)",
+    sourceUrl: "https://www.fritz-berger.de/artikel/berger-plus-fan-dachhaube-mit-ventilator,-led,-fernbedienung,-fliegengitter-und-verdunkelungsrollo-40-x-40-cm-413186?varid=412850",
+    status: "BESTAETIGT",
+    priceEur: 219,
+    note: "Aufbauhöhe über Dach 127 mm. Lage zwischen den Dachträger-Querstreben gewählt.",
+    color: "#2c2f33",
+  },
+  {
+    id: "reimo-rw-style-500x300",
+    kind: "window",
+    manufacturer: "Reimo",
+    model: "RW Style Ausstellfenster 500 × 300 mm",
+    sku: "318112",
+    size: { x: 527, y: 40, z: 327 },
+    weightKg: 3.5,
+    spec: "Ausstellfenster 37°, Ausschnitt 500 × 300 mm, Wandstärke 30 mm; Innenrahmen mit Plissee + Fliegengitter optional",
+    source: "Reimo Produktseite (Außenmaß 527 × 327 mm, 169 €; Gewicht nicht angegeben)",
+    sourceUrl: "https://reimo.com/en/camping-shop/van-windows-caravan-windows-camper-windows-blinds-vents/van-conversion-windows-ford-renault-fiat-mercedes/77287/rw-style-fenster-500x300?c=1143",
+    status: "GESCHAETZT",
+    note: "Maße und Preis laut Reimo, Gewicht geschätzt. Innenrahmen mit Plissee/Fliegengitter ca. 90 € extra (geschätzt). Einbau laut Reimo durch Fachpersonal. Alternative: Dometic S4 500 × 300 (ca. 485 €). Lage zwischen den Wandsicken am Fahrzeug prüfen.",
+    priceEur: 169,
+    color: "#30363d",
+  },
+  {
+    id: "induction-1zone-1000",
+    kind: "cooking",
+    manufacturer: "frei wählbar",
+    model: "Einbau-Induktion 1 Zone (auf ≤ 1.000 W begrenzbar)",
+    size: { x: 340, y: 290, z: 55 },
+    weightKg: 2.5,
+    spec: "230 V über den Wechselrichter der Powerstation; Leistung muss unter 1.200 W bleiben",
+    source: "Platzhalter – Maße typischer Einzonen-Kochfelder, nicht herstellerbezogen",
+    sourceUrl: "https://www.dometic.com/de-de/produkt/dometic-cvi1350-9600050570",
+    status: "GESCHAETZT",
+    note: "Nicht jedes Induktionsfeld passt: z. B. Dometic CVI1350 zieht 2.300 W und überlastet die 1.200-W-Powerstation. Gerät mit Leistungsbegrenzung ≤ 1.000 W wählen.",
+    priceEur: 120,
+    color: "#1d1f22",
+  },
+  {
+    id: "sink-round-260",
+    kind: "sink",
+    manufacturer: "frei wählbar",
+    model: "Edelstahl-Rundspüle Ø 260 mm mit Klapphahn",
+    size: { x: 280, y: 280, z: 140 },
+    weightKg: 1.8,
+    spec: "Spüle mit Klappwasserhahn und 12-V-Tauchpumpe",
+    source: "Platzhalter – typische Campingspüle",
+    sourceUrl: "https://www.reimo.com/Camping-Shop/",
+    status: "GESCHAETZT",
+    priceEur: 110,
+    color: "#c9ced3",
+  },
+  {
+    id: "canister-10l",
+    kind: "water",
+    manufacturer: "frei wählbar",
+    model: "Frischwasserkanister 10 l (gefüllt)",
+    size: { x: 300, y: 190, z: 270 },
+    weightKg: 10.8,
+    spec: "10 l Frischwasser, Gewicht inkl. Füllung",
+    source: "Platzhalter – typischer 10-l-Kanister",
+    sourceUrl: "https://www.reimo.com/Camping-Shop/",
+    status: "GESCHAETZT",
+    priceEur: 18,
+    color: "#5d8fb8",
+  },
+  {
+    id: "canister-5l-grey",
+    kind: "water",
+    manufacturer: "frei wählbar",
+    model: "Grauwasserkanister 5 l (leer)",
+    size: { x: 250, y: 190, z: 150 },
+    weightKg: 0.5,
+    spec: "Abwasser der Spüle",
+    source: "Platzhalter – typischer 5-l-Kanister",
+    sourceUrl: "https://www.reimo.com/Camping-Shop/",
+    status: "GESCHAETZT",
+    priceEur: 12,
+    color: "#7b7f86",
+  },
 ];
+
+export const PRODUCT_KIND_LABEL: Record<ProductSpec["kind"], string> = {
+  fridge: "Kühlbox",
+  power: "Powerstation",
+  vent: "Dachhaube",
+  window: "Fenster",
+  cooking: "Kochfeld",
+  sink: "Spüle",
+  water: "Wasser",
+};
 
 export function findProduct(id: string | undefined): ProductSpec | undefined {
   return id ? PRODUCTS.find((p) => p.id === id) : undefined;

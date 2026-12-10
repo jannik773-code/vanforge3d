@@ -4,6 +4,7 @@ import { PANEL_THICKNESS_PRESETS } from "../core/materials";
 import type { CabinetParams, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
 import { PRODUCTS } from "../core/products";
+import { PRESETS, presetCosts } from "../examples/presets";
 import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
@@ -35,11 +36,11 @@ function libraryItems(openWizard: (preset: string) => void): { title: string; it
       items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: `${v.params.width} × ${v.params.depth} × ${v.params.height} mm – Assistent`, run: () => openWizard(k) })),
     },
     {
-      title: "Kühlboxen & Powerstations",
+      title: "Kaufteile (Kühlbox, Strom, Küche, Fenster)",
       items: PRODUCTS.map((pr) => ({
         key: `product-${pr.id}`,
         label: `${pr.manufacturer} ${pr.model}`,
-        hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg · ${pr.spec}`,
+        hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg${pr.priceEur ? ` · ca. ${pr.priceEur} €` : ""} · ${pr.spec}`,
         run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
       })),
     },
@@ -78,6 +79,15 @@ function Library() {
           ))}
         </div>
       ))}
+      <div className="lib-group">
+        <h4>Ausbau-Presets (komplett, Tag/Nacht)</h4>
+        {PRESETS.map((pr) => (
+          <button key={pr.id} className="lib-item" onClick={() => actions.loadPreset(pr.id)} data-testid={`lib-preset-${pr.id}`}>
+            <span>{pr.label}</span>
+            <small>{pr.short} · ca. {presetCosts(pr.id).total.toLocaleString("de-DE")} €</small>
+          </button>
+        ))}
+      </div>
       <div className="lib-group">
         <h4>Beispiel</h4>
         <button className="lib-item" onClick={actions.loadExample} data-testid="lib-example">
@@ -154,6 +164,7 @@ function TreeNode({ node, depth, byParent }: { node: SceneNode; depth: number; b
 function Tree() {
   const nodes = useStore((s) => s.project.nodes);
   const name = useStore((s) => s.project.meta.name);
+  const notes = useStore((s) => s.project.meta.notes);
   const commit = useStore((s) => s.commit);
   const byParent = new Map<string | null, SceneNode[]>();
   for (const n of nodes) byParent.set(n.parentId, [...(byParent.get(n.parentId) ?? []), n]);
@@ -163,6 +174,12 @@ function Tree() {
         <span className="field-label">Projektname</span>
         <input className="text" value={name} onChange={(e) => commit("Projektname", (d) => void (d.meta.name = e.target.value))} />
       </label>
+      {notes && (
+        <details className="preset-notes" open data-testid="project-notes">
+          <summary>Beschreibung, Kosten &amp; Hinweise</summary>
+          <pre>{notes}</pre>
+        </details>
+      )}
       <p className="hint">Klick: Auswahl · Strg+Klick: Mehrfachauswahl · Augensymbol blendet nur aus, die Kollisionsprüfung bleibt aktiv.</p>
       {(byParent.get(null) ?? []).length === 0 && <p className="hint">Noch keine Bauteile. Fügen Sie Elemente aus der Bibliothek hinzu.</p>}
       {(byParent.get(null) ?? []).map((n) => (

@@ -101,6 +101,7 @@ function useKeyboard() {
       else if (k === "t") st.setUi({ transformMode: "rotate" });
       else if (k === "b") st.setUi({ sketchTool: st.ui.sketchTool ? null : "line", measureMode: false, measurePoints: [] });
       else if (k === "m") st.setUi({ measureMode: !st.ui.measureMode, measurePoints: [] });
+      else if (k === "u") st.setLivingMode((st.project.mode ?? "day") === "day" ? "night" : "day");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
