@@ -14,7 +14,7 @@ const joint = z.object({
   value: z.number(),
   label: z.string().optional(),
 });
-const cabinet = z.object({
+export const cabinetParamsSchema = z.object({
   kind: z.literal("cabinet"),
   width: z.number().positive(),
   depth: z.number().positive(),
@@ -32,7 +32,14 @@ const cabinet = z.object({
   runnerClearance: z.number().min(0),
   frontGap: z.number().min(0),
   frontThickness: z.number().positive(),
-  slideType: z.literal("telescopic-side"),
+  slideType: z.enum(["telescopic-side", "heavy-duty", "undermount"]),
+  drawerColumns: z.number().int().min(1).max(3).optional(),
+  drawerRatios: z.array(z.number().positive()).max(8).optional(),
+  frontStyle: z.enum(["inset", "overlay"]).optional(),
+  handleStyle: z.enum(["bar", "knob", "pushlock", "recess", "none"]).optional(),
+  slideLength: z.number().min(0).optional(),
+  topPanel: z.boolean().optional(),
+  frontMaterialId: z.string().optional(),
 });
 const base = {
   id: z.string().min(1),
@@ -56,7 +63,7 @@ const part = z.object({
   isHandle: z.boolean().optional(),
   productId: z.string().optional(),
 });
-const group = z.object({ ...base, type: z.literal("group"), generator: cabinet.optional(), joint: joint.optional(), role: z.string().optional() });
+const group = z.object({ ...base, type: z.literal("group"), generator: cabinetParamsSchema.optional(), joint: joint.optional(), role: z.string().optional() });
 
 const sketch = z.object({
   id: z.string(),

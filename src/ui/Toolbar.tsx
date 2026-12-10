@@ -37,6 +37,7 @@ export function Toolbar() {
         <button className="primary tb" title="Neues Bauteil einfügen (Kühlbox, Powerstation, Platte, Schrank …) – Taste N" onClick={() => setUi({ dialog: "newPart" })} data-testid="tb-new-part">
           ＋ Neues Bauteil
         </button>
+        <Btn label="▤ Auszug" title="Auszug-Editor: eigene Auszüge und Schubladen erstellen und als Vorlage speichern" onClick={() => setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: null })} testId="tb-drawer" />
         <Btn
           label="✎ Zeichnen"
           title="Skizzieren auf Boden/Wand: Linie mit Lineal, Freihand, Rechteck; Längen direkt eintippen (B)"
@@ -66,6 +67,13 @@ export function Toolbar() {
             </option>
           ))}
         </select>
+        <Btn
+          label={`Kollision ${ui.collisionEnabled ? "an" : "aus"}`}
+          title="Kollisions- und Bewegungsprüfung ein/aus (K). Aus: keine roten Markierungen und Konfliktmeldungen, z. B. beim Umbauen."
+          active={ui.collisionEnabled}
+          onClick={() => setUi({ collisionEnabled: !ui.collisionEnabled })}
+          testId="tb-collision"
+        />
         <Btn label="Messen" title="Abstand zwischen zwei angeklickten Punkten messen (M)" active={ui.measureMode} onClick={() => setUi({ measureMode: !ui.measureMode, measurePoints: [] })} testId="tb-measure" />
         <Btn label="Maße" title="Fahrzeugmaßlinien ein/aus" active={ui.showDimensions} onClick={() => setUi({ showDimensions: !ui.showDimensions })} />
       </div>

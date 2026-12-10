@@ -3,6 +3,7 @@ import { Toolbar } from "./ui/Toolbar";
 import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
 import { RightPanel } from "./ui/RightPanel";
 import { AboutDialog, BomDialog, CabinetWizard, NewPartDialog } from "./ui/Dialogs";
+import { DrawerEditor } from "./ui/DrawerEditor";
 import { Viewport } from "./viewport/Viewport";
 import { useStore } from "./state/store";
 import { useAnalysis, useVehicle } from "./state/derived";
@@ -12,7 +13,7 @@ import { useCollisionHighlight } from "./viewport/NodesView";
 import { fmtNum } from "./ui/NumberField";
 
 function StatusBar() {
-  const { issues } = useAnalysis();
+  const { issues, enabled: collisionOn } = useAnalysis();
   const { measurements } = useVehicle();
   const filePath = useStore((s) => s.filePath);
   const dirty = useStore((s) => s.dirty);
@@ -31,10 +32,18 @@ function StatusBar() {
         Toyota Proace City {variant} · {filePath ?? "nicht gespeichert"}
         {dirty ? " •" : ""}
       </span>
-      <span className={errs.length ? "st-err" : "st-ok"} data-testid="status-errors">
-        {errs.length} Konflikte
-      </span>
-      <span className={warns.length ? "st-warn" : ""}>{warns.length} Warnungen</span>
+      {collisionOn ? (
+        <>
+          <span className={errs.length ? "st-err" : "st-ok"} data-testid="status-errors">
+            {errs.length} Konflikte
+          </span>
+          <span className={warns.length ? "st-warn" : ""}>{warns.length} Warnungen</span>
+        </>
+      ) : (
+        <span className="st-info" data-testid="status-errors" title="Kollisionsprüfung ist ausgeschaltet – mit K oder dem Toolbar-Schalter wieder einschalten">
+          Kollisionsprüfung aus (K)
+        </span>
+      )}
       <span className="st-warn" title="Für die Fahrzeuggeometrie verwendete Maße mit Status GESCHÄTZT/UNBEKANNT">
         {unconfirmed} unbestätigte Fahrzeugmaße
       </span>
@@ -101,6 +110,11 @@ function useKeyboard() {
       else if (k === "t") st.setUi({ transformMode: "rotate" });
       else if (k === "b") st.setUi({ sketchTool: st.ui.sketchTool ? null : "line", measureMode: false, measurePoints: [] });
       else if (k === "m") st.setUi({ measureMode: !st.ui.measureMode, measurePoints: [] });
+      else if (k === "k") {
+        const on = !st.ui.collisionEnabled;
+        st.setUi({ collisionEnabled: on });
+        st.toast("info", on ? "Kollisionsprüfung eingeschaltet." : "Kollisionsprüfung ausgeschaltet – Konflikte werden nicht mehr gemeldet (K schaltet wieder ein).");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -169,6 +183,7 @@ export function App() {
       {dialog === "bom" && <BomDialog />}
       {dialog === "about" && <AboutDialog />}
       {dialog === "newPart" && <NewPartDialog />}
+      {dialog === "drawer" && <DrawerEditor />}
     </div>
   );
 }

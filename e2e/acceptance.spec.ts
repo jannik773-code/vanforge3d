@@ -328,3 +328,65 @@ test("S4: Hecktüren öffnen/schließen, Türzonen ausblenden", async ({ page })
   await page.getByTestId("rear-door-toggle").click();
   await expect(page.getByTestId("rear-door-toggle")).toHaveText("Hecktüren öffnen");
 });
+
+test("K1: Kollisionsprüfung mit K bzw. Toolbar ein-/ausschalten (bleibt gemerkt)", async ({ page }) => {
+  // Zwei Schränke an derselben Stelle -> Konflikt
+  await page.getByTestId("lib-drawer1").click();
+  await page.getByTestId("wiz-create").click();
+  await page.getByTestId("lib-drawer1").click();
+  await page.getByTestId("wiz-create").click();
+  await expect(page.getByTestId("status-errors")).not.toHaveText(/^0 Konflikte/);
+  await page.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => undefined);
+  await page.keyboard.press("k");
+  await expect(page.getByTestId("status-errors")).toHaveText(/Kollisionsprüfung aus/);
+  await expect(page.getByTestId("collision-off")).toBeVisible();
+  await expect(page.getByTestId("tb-collision")).toHaveText("Kollision aus");
+  await page.screenshot({ path: "docs/screenshot-kollision-aus.png" });
+  await page.reload();
+  await expect(page.getByTestId("tb-collision")).toHaveText("Kollision aus");
+  await page.getByTestId("tb-collision").click();
+  await expect(page.getByTestId("tb-collision")).toHaveText("Kollision an");
+});
+
+test("Z1: Auszug-Editor – Doppelauszug erstellen, als Vorlage speichern, aus „Meine Auszüge“ einfügen", async ({ page }) => {
+  await page.getByTestId("tb-drawer").click();
+  await page.getByTestId("dz-start-double").click();
+  await setField(page, "dz-width", "1000");
+  await page.getByTestId("dz-rows").fill("2");
+  await page.getByTestId("dz-rows").press("Enter");
+  await page.getByTestId("dz-ratios").fill("1:2");
+  await page.getByTestId("dz-front-overlay").click();
+  await page.getByTestId("dz-handle").selectOption("pushlock");
+  await page.getByTestId("dz-slide").selectOption("heavy-duty");
+  await expect(page.getByTestId("dz-derived")).toContainText("4 Schubladen");
+  await page.screenshot({ path: "docs/screenshot-auszug-editor.png" });
+  await page.getByTestId("dz-save-template").click();
+  await page.getByTestId("dz-insert").click();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Doppelauszug");
+  await expect(page.getByTestId("lib-tpl-Doppelauszug")).toBeVisible();
+  await page.getByTestId("rear-door-toggle").click();
+  await page.getByTestId("tb-open-all").click();
+  await page.getByTestId("tb-view").selectOption("rear");
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: "docs/screenshot-auszug-eingefuegt.png" });
+  // Vorlage bleibt nach Neustart erhalten und lässt sich einfügen
+  page.on("dialog", (d) => d.accept());
+  await page.reload();
+  await page.getByTestId("lib-tpl-Doppelauszug").click();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Doppelauszug");
+  // Im Editor bearbeiten: 3 nebeneinander
+  await page.getByTestId("cab-open-editor").click();
+  await page.getByTestId("dz-cols-3").click();
+  await page.getByTestId("dz-insert").click();
+  await page.getByTestId("tab-tree").click();
+  await expect(page.getByTestId("tree-Schublade 6")).toHaveCount(1);
+});
+
+test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
+  await page.getByTestId("tb-view").selectOption("top");
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: "docs/screenshot-raster-draufsicht.png" });
+  await page.getByTestId("tb-view").selectOption("persp");
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: "docs/screenshot-raster.png" });
+});

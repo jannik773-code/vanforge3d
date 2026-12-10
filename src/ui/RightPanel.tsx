@@ -9,6 +9,7 @@ import { isGenerated } from "./actions";
 import type { CollisionIssue, MotionResult } from "../core/analysis";
 import { descendantIds } from "../core/transforms";
 import { findProduct } from "../core/products";
+import { useDrawerTemplates } from "../core/drawerTemplates";
 
 const STATUS_TEXT: Record<string, string> = { BESTAETIGT: "BESTÄTIGT", GEMESSEN: "GEMESSEN", ABGELEITET: "ABGELEITET", GESCHAETZT: "GESCHÄTZT", UNBEKANNT: "UNBEKANNT" };
 
@@ -158,8 +159,24 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
     });
   const preview = generateCabinet(node, p, () => "");
   const dis = node.locked;
+  const setUi = useStore((s) => s.setUi);
+  const saveTemplate = useDrawerTemplates((s) => s.save);
   return (
     <section>
+      <div className="presets cab-actions">
+        <button disabled={dis} onClick={() => setUi({ dialog: "drawer", drawerEditorTarget: node.id, drawerEditorTemplate: null })} data-testid="cab-open-editor" title="Alle Auszug-Optionen: nebeneinander/übereinander, Front, Griff, Führung, Schienenlänge">
+          ✎ Im Auszug-Editor bearbeiten
+        </button>
+        <button
+          onClick={() => {
+            const t = saveTemplate(node.name, p);
+            useStore.getState().toast("success", `Vorlage „${t.name}“ unter „Meine Auszüge“ gespeichert.`);
+          }}
+          data-testid="cab-save-template"
+        >
+          Als Vorlage speichern
+        </button>
+      </div>
       <h4>Außenmaße (fixiert)</h4>
       <NumberField label="Breite" value={p.width} min={50} onCommit={(v) => upd({ width: v })} disabled={dis} testId="cab-width" />
       <NumberField label="Tiefe" value={p.depth} min={50} onCommit={(v) => upd({ depth: v })} disabled={dis} testId="cab-depth" />
@@ -295,7 +312,8 @@ export function RightPanel() {
   const selection = useStore((s) => s.selection);
   const expert = useStore((s) => s.ui.expert);
   const commit = useStore((s) => s.commit);
-  const { issues, motion } = useAnalysis();
+  const { issues, motion, enabled: collisionOn } = useAnalysis();
+  const setUi = useStore((s) => s.setUi);
   const primary = selection.length === 1 ? findNode(project, selection[0]!) : undefined;
   const scope = primary ? new Set([primary.id, ...descendantIds(project.nodes, primary.id)]) : null;
   const relevant = scope ? issues.filter((i) => scope.has(i.nodeId) || (i.jointId && scope.has(i.jointId)) || (i.otherNodeId && scope.has(i.otherNodeId))) : issues;
@@ -342,7 +360,16 @@ export function RightPanel() {
         <SectionControl />
         <section>
           <h4>Kollisionsstatus {primary ? "der Auswahl" : "(gesamtes Projekt)"}</h4>
-          <IssueList issues={relevant} emptyText={primary ? "Keine Konflikte für die Auswahl." : "Keine Konflikte erkannt."} />
+          {collisionOn ? (
+            <IssueList issues={relevant} emptyText={primary ? "Keine Konflikte für die Auswahl." : "Keine Konflikte erkannt."} />
+          ) : (
+            <div className="issue warning" data-testid="collision-off">
+              Kollisionsprüfung ist ausgeschaltet. Überschneidungen und blockierte Schubladen werden nicht gemeldet.{" "}
+              <button className="link-btn" onClick={() => setUi({ collisionEnabled: true })}>
+                Einschalten (K)
+              </button>
+            </div>
+          )}
         </section>
       </div>
     </aside>

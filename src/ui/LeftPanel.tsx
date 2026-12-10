@@ -10,6 +10,7 @@ import { dropRef } from "../viewport/Viewport";
 import { actions } from "./actions";
 import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
+import { findTemplate, useDrawerTemplates } from "../core/drawerTemplates";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
   drawer1: { label: "Schrank mit Schublade", name: "Schubladenschrank", params: defaultCabinetParams() },
@@ -59,6 +60,7 @@ function Library() {
           ＋ Neues Bauteil
         </button>
       <p className="hint">Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.</p>
+      <MyDrawers />
       {groups.map((g) => (
         <div key={g.title} className="lib-group">
           <h4>{g.title}</h4>
@@ -89,6 +91,52 @@ function Library() {
   );
 }
 
+/** „Meine Auszüge“: eigene Auszug-Vorlagen aus dem Auszug-Editor (klicken/ziehen = einfügen) */
+function MyDrawers() {
+  const templates = useDrawerTemplates((s) => s.templates);
+  const remove = useDrawerTemplates((s) => s.remove);
+  const setUi = useStore((s) => s.setUi);
+  const openEditor = (templateId: string | null) => setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: templateId });
+  return (
+    <div className="lib-group" data-testid="lib-my-drawers">
+      <h4>Meine Auszüge</h4>
+      <button className="lib-item lib-create" onClick={() => openEditor(null)} data-testid="lib-drawer-editor">
+        <span>＋ Eigenen Auszug erstellen</span>
+        <small>Einzeln, nebeneinander, übereinander · Führung, Front, Griff</small>
+      </button>
+      {templates.map((t) => (
+        <div key={t.id} className="lib-row">
+          <button
+            className="lib-item"
+            draggable
+            data-testid={`lib-tpl-${t.name}`}
+            onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", `drawertpl-${t.id}`)}
+            onClick={() => actions.addCabinet(t.params, t.name)}
+            title="Klicken zum Einfügen oder in die 3D-Ansicht ziehen"
+          >
+            <span>{t.name}</span>
+            <small>
+              {t.params.width} × {t.params.depth} × {t.params.height} mm · {t.params.drawerCount * (t.params.drawerColumns ?? 1)} Schubl. · Auszug {t.params.extension} mm
+            </small>
+          </button>
+          <button className="icon-btn" title="Im Auszug-Editor öffnen" onClick={() => openEditor(t.id)}>
+            ✎
+          </button>
+          <button
+            className="icon-btn"
+            title="Vorlage löschen"
+            onClick={() => {
+              if (window.confirm(`Vorlage „${t.name}“ löschen? Bereits eingefügte Auszüge bleiben erhalten.`)) remove(t.id);
+            }}
+          >
+            🗑
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Drop-Handler für die 3D-Ansicht */
 export function handleLibraryDrop(e: React.DragEvent) {
   const key = e.dataTransfer.getData("application/x-vanforge");
@@ -104,6 +152,10 @@ export function handleLibraryDrop(e: React.DragEvent) {
     actions.addPanel(t, key === "panel-v" ? "vertical" : "horizontal", at);
   } else if (key === "solid") actions.addSolid(at);
   else if (key.startsWith("product-")) actions.addProduct(key.slice(8), at);
+  else if (key.startsWith("drawertpl-")) {
+    const tpl = findTemplate(key.slice(10));
+    if (tpl) actions.addCabinet(tpl.params, tpl.name, at ? { x: at.x - tpl.params.width / 2, y: at.y, z: at.z } : undefined);
+  }
   else if (CABINET_PRESETS[key]) {
     const preset = CABINET_PRESETS[key]!;
     actions.addCabinet(preset.params, preset.name, at ? { x: at.x - preset.params.width / 2, y: at.y, z: at.z } : undefined);

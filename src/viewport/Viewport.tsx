@@ -12,6 +12,7 @@ import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCa
 import { findNode } from "../core/project";
 import { formatMm } from "../core/units";
 import { SketchLayer } from "./SketchLayer";
+import { MmGrid } from "./MmGrid";
 import { SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 
 /** Prozedurale Studio-Umgebung (offline) für realistische Spiegelungen auf Metall und Holz. */
@@ -335,6 +336,7 @@ export function Viewport() {
         <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#d3d7dc"} sectionColor={theme === "dark" ? "#3d4552" : "#b4bac2"} fadeDistance={18} infiniteGrid />
         <group ref={rootRef} rotation={SCENE_ROOT_ROTATION} scale={SCENE_SCALE}>
           {geometry && <VehicleView geometry={geometry} measurements={measurements} />}
+          <MmGrid />
           <NodesView />
           <MeasureOverlay />
           <SketchLayer />

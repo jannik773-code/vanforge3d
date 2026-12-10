@@ -57,6 +57,16 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - Layoutfehler behoben: Ansichtsfenster schrumpfte im Tab „Projekt“ (Gitterzeilen ohne Hinweisbanner verrutscht).
 - Tests: `tests/sketch.test.ts` (10), E2E S1 (Linie 1200 mm getippt, Rechteck 600x400 → Platte, Freihand), S2 (WASD), S3 (Tür, 0 %).
 
+### Ergänzungen 10.12.2026 (Kollision abschaltbar, Auszug-Editor, Millimeterraster)
+- **Kollisionsprüfung an/aus**: Toolbar „Kollision an/aus“ oder Taste **K**. Aus = keine Berechnung, keine roten Markierungen, Statusleiste „Kollisionsprüfung aus (K)“. Bedienzustand, lokal gemerkt (`localStorage` `vanforge.collisionEnabled`), nicht in der Projektdatei.
+- **Auszug-Editor** (Toolbar „▤ Auszug“, Bibliothek „Meine Auszüge → ＋ Eigenen Auszug erstellen“, „Neues Bauteil“ → „Eigener Auszug“, Eigenschaften „✎ Im Auszug-Editor bearbeiten“; `src/ui/DrawerEditor.tsx`):
+  Startpunkte (Einzel, doppelt nebeneinander, 3 übereinander, Heckauszug Schwerlast, Unterbett ohne Deckel), 1–3 nebeneinander (Mittelwände), 1–8 übereinander mit Höhenaufteilung von oben (`1:1:2`),
+  Front eingelegt/aufliegend, Griff (Stange, Knopf, Push-Lock, Griffloch, ohne), Frontmaterial, Führung (Teleskop seitlich / Schwerlast / Unterflur, Einbauluft wird als Richtwert vorbelegt), Schienenlänge, Auszugslänge (Voll/¾/½), Kasten, Live-Vorschau Front + Seite ausgezogen.
+  „Als Vorlage speichern“ → Bibliothek „Meine Auszüge“ (lokal, projektübergreifend; `src/core/drawerTemplates.ts`), klicken/ziehen fügt ein.
+  Datenmodell: nur **optionale** Felder in `CabinetParams` (`drawerColumns`, `drawerRatios`, `frontStyle`, `handleStyle`, `slideLength`, `topPanel`, `frontMaterialId`) und `slideType` um `heavy-duty`/`undermount` erweitert. Schema bleibt v1; ohne die Felder erzeugt der Generator bitgenau dieselben Teile wie vorher (geprüft).
+- **Raster als Millimeterpapier**: bei „Raster an“ liegt auf dem fertigen Boden (beim Zeichnen auch auf Wand-/Höhenebene) ein Raster mit feinen Linien im Rasterabstand und kräftigeren Linien alle 5 und 10 Raster (`src/viewport/MmGrid.tsx`, Shader mit konstanter Pixelbreite, zu dichte Linien blenden aus).
+- Tests: `tests/drawers.test.ts` (11), E2E K1, Z1, R1.
+
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
 | Bereich | Offen |

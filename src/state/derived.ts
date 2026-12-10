@@ -47,7 +47,10 @@ export function useVehicle() {
 
 export function useAnalysis() {
   const project = useStore((s) => s.project);
-  const { geometry } = useVehicle();
+  const enabled = useStore((s) => s.ui.collisionEnabled);
+  const { geometry: vehicleGeometry } = useVehicle();
+  // Kollisionsprüfung ausgeschaltet: keine Berechnung, keine Konflikte/Markierungen
+  const geometry = enabled ? vehicleGeometry : null;
   // Statische Prüfung im aktuellen Zustand (inkl. geöffneter Schubladen = Prüfung im ausgezogenen Zustand)
   const issues = useMemo(() => (geometry ? analyzeStatic(project, geometry) : []), [project, geometry]);
   // Bewegungsprüfung nur bei konstruktiven Änderungen neu rechnen: Schlüssel ohne Gelenkwerte
@@ -61,5 +64,5 @@ export function useAnalysis() {
     return motionIssues(neutral, geometry);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structureKey, geometry]);
-  return { issues: [...issues, ...motion.issues], motion: motion.results };
+  return { issues: [...issues, ...motion.issues], motion: motion.results, enabled };
 }

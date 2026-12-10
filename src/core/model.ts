@@ -69,8 +69,31 @@ export interface CabinetParams {
   /** Fugenmaß Front umlaufend */
   frontGap: number;
   frontThickness: number;
-  slideType: "telescopic-side";
+  /**
+   * Führung: seitlicher Teleskopauszug (Standard), Schwerlast-Teleskopauszug (seitlich, höher, oft mit Verriegelung)
+   * oder Unterflurführung (verdeckt unter dem Kasten).
+   */
+  slideType: SlideType;
+  // ---- Optionale Erweiterungen (Auszug-Editor). Fehlen sie, entspricht das Ergebnis exakt dem bisherigen Generator. ----
+  /** Schubladen nebeneinander (1–3, Standard 1). Bei > 1 werden Mittelwände eingesetzt. */
+  drawerColumns?: number;
+  /** Höhenaufteilung der Reihen von OBEN nach unten als Verhältnis, z. B. [1, 1, 2]. Fehlt/ungültig = gleich hoch. */
+  drawerRatios?: number[];
+  /** Front eingelegt (bündig im Korpus, Standard) oder aufliegend (deckt die Korpuskanten ab). */
+  frontStyle?: FrontStyle;
+  /** Griff: Stangengriff (Standard), Knopf, Push-Lock (Druckknopfschloss), Griffloch/-mulde (kein Teil), ohne (Push-to-open). */
+  handleStyle?: HandleStyle;
+  /** Schienenlänge in mm; fehlt/0 = Kastentiefe */
+  slideLength?: number;
+  /** Deckel (Standard true). false z. B. unter einer Bettplatte, die selbst den Deckel bildet. */
+  topPanel?: boolean;
+  /** Eigenes Material für Fronten (Standard = Korpusmaterial). */
+  frontMaterialId?: string;
 }
+
+export type SlideType = "telescopic-side" | "heavy-duty" | "undermount";
+export type FrontStyle = "inset" | "overlay";
+export type HandleStyle = "bar" | "knob" | "pushlock" | "recess" | "none";
 
 export type GeneratorParams = CabinetParams;
 
