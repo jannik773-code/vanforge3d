@@ -87,7 +87,7 @@ CSV-Export (Excel), JSON- und GLB-Export.
 ### Ergänzungen 10.12.2026, Teil 3 (Planung: Gewicht, Strom, Zuschnitt, Zulassung, Bauanleitung, Teilen)
 - Neuer Dialog **Planung** (Toolbar „Planung“/„Teilen“, `src/ui/Planning.tsx`), Rechenkerne in `src/core/` mit Tests in `tests/planning.test.ts`, E2E `e2e/planning.spec.ts`.
 - **Gewicht & Achslast live** (`core/weight.ts`): Ausbau (je Baugruppe, Schwerpunkt Y), Dämmschichten (aus Fahrzeuggeometrie), Beladung (editierbar). Hebelgesetz: Hinterachse = `arch.centerY` (GESCHÄTZT), Vorderachse = + Radstand. Statusleiste zeigt Reserve, VA %, HA % mit Ampel (grün ≤ 90 %, gelb ≤ 100 %).
-  Zulässige Achslasten (Feld 8.1/8.2) und Leer-Achslastverteilung (60 % vorne) sind GESCHÄTZT, bis der Nutzer sie einträgt.
+  Zulässige Achslasten laut Fahrzeugschein des Nutzers: 8.1 = 1.200 kg vorne, 8.2 = 1.400 kg hinten (Standardwerte). Leer-Achslastverteilung (60 % vorne) ist GESCHÄTZT, bis gewogen.
 - **Stromplaner** (`core/power.ts`): Verbraucher, Tagesbedarf, Autarkie mit/ohne Solar, Überlastwarnungen; Querschnitt nach 3 % Spannungsfall (κ = 56) + Belastbarkeit, Sicherung ≥ 1,25 × I und ≤ Belastbarkeit. Akku/Wechselrichter aus der eingebauten Powerstation.
 - **Zuschnitt** (`core/cutlist.ts`): MaxRects-Packung je Material/Stärke, Schnittfuge/Besäumung/Maserung einstellbar, CSV und PDF-Schnittplan.
 - **Zulassungs-Check** (`core/registration.ts`): Sitzgruppe+Tisch (Tagmodus), Liegefläche (Nachtmodus), Kochgelegenheit, Stauraum, Mindestzuladung 10·(n+L), Vorderachse ≥ 30 % (FZMO 740), manuelle Punkte.

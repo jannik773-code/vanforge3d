@@ -36,10 +36,12 @@ test("PL1: Gewicht live, Strom, Zuschnitt, Zulassung, Bauanleitung", async ({ pa
 
   await pill.click();
   await expect(page.getByTestId("weight-remaining")).toContainText("kg");
+  await expect(page.locator(".meter").first()).toContainText("/ 1200 kg");
+  await expect(page.locator(".meter").nth(1)).toContainText("/ 1400 kg");
+  await page.screenshot({ path: "docs/screenshot-planung-gewicht.png" });
   await page.getByTestId("w-axle-front").fill("1250");
   await page.getByTestId("w-axle-front").press("Enter");
   await expect(page.locator(".meter").first()).toContainText("1250 kg");
-  await page.screenshot({ path: "docs/screenshot-planung-gewicht.png" });
 
   await page.getByTestId("plan-tab-power").click();
   await expect(page.getByTestId("power-autonomy")).toContainText("Tage");

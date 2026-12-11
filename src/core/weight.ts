@@ -56,10 +56,13 @@ export interface WeightResult {
   seats: number;
 }
 
-/** Schätzwerte, solange die Zulassungsbescheinigung (Feld 8.1/8.2) bzw. eine Wägung fehlen. */
+/**
+ * Standardwerte. Zulässige Achslasten laut Zulassungsbescheinigung des Nutzerfahrzeugs (Proace City L2,
+ * Feld 8.1 = 1.200 kg vorne, 8.2 = 1.400 kg hinten, Angabe des Nutzers 11.12.2026). Leer-Verteilung bis zur Wägung geschätzt.
+ */
 export const WEIGHT_DEFAULTS = {
-  axleFrontMaxKg: 1300,
-  axleRearMaxKg: 1300,
+  axleFrontMaxKg: 1200,
+  axleRearMaxKg: 1400,
   /** Anteil Vorderachse am Leergewicht (Frontmotor, Frontantrieb) – GESCHÄTZT */
   emptyFrontShare: 0.6,
   seats: 3,

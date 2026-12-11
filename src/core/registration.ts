@@ -174,7 +174,7 @@ export function computeRegistration(project: Project, ms: Map<string, ResolvedMe
       title: "Achslasten eingehalten",
       required: true,
       status: over ? "fail" : "ok",
-      detail: `Vorne ${fmt(w.front.kg)} / ${fmt(w.front.maxKg ?? 0)} kg, hinten ${fmt(w.rear.kg)} / ${fmt(w.rear.maxKg ?? 0)} kg (mit Beladung)${project.planning?.weight?.axleFrontMaxKg ? "" : " – zulässige Achslasten GESCHÄTZT, bitte Feld 8.1/8.2 eintragen"}.`,
+      detail: `Vorne ${fmt(w.front.kg)} / ${fmt(w.front.maxKg ?? 0)} kg, hinten ${fmt(w.rear.kg)} / ${fmt(w.rear.maxKg ?? 0)} kg (mit Beladung)${w.emptyFrontEstimated ? " – Achslastverteilung des leeren Fahrzeugs GESCHÄTZT, nach dem Wiegen eintragen" : ""}.`,
     });
   }
 

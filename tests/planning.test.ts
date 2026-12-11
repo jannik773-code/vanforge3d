@@ -42,6 +42,11 @@ describe("Gewicht und Achslast", () => {
     expect(w.layersKg).toBeLessThan(150);
     expect(w.remainingKg!).toBeGreaterThan(0);
     expect(w.frontSharePct!).toBeGreaterThan(30);
+    // Fahrzeugschein: 8.1 = 1.200 kg, 8.2 = 1.400 kg
+    expect(w.front.maxKg).toBe(1200);
+    expect(w.rear.maxKg).toBe(1400);
+    expect(w.front.pct!).toBeLessThanOrEqual(100);
+    expect(w.rear.pct!).toBeLessThanOrEqual(100);
   });
 });
 

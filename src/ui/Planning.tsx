@@ -173,7 +173,7 @@ function WeightTab() {
         <NumberField label="Vorderachse leer (gewogen)" unit="kg" value={ws.emptyFrontKg ?? Math.round((w.emptyKg ?? 0) * WEIGHT_DEFAULTS.emptyFrontShare)} min={100} onCommit={(v) => setW({ emptyFrontKg: v })} />
         <NumberField label="Sitzplätze (S.1)" unit="" value={ws.seats ?? WEIGHT_DEFAULTS.seats} min={1} max={9} onCommit={(v) => setW({ seats: Math.round(v) })} />
         <p className="hint">
-          {ws.axleFrontMaxKg ? "" : "Zulässige Achslasten sind GESCHÄTZT – bitte aus Feld 8.1/8.2 eintragen. "}
+          {ws.axleFrontMaxKg || ws.axleRearMaxKg ? "" : "Zulässige Achslasten laut Fahrzeugschein (8.1 = 1.200 kg, 8.2 = 1.400 kg). "}
           {w.emptyFrontEstimated ? "Achslastverteilung leer GESCHÄTZT (60 % vorne) – beim Wiegen vorne einzeln messen. " : ""}F.2 und G stehen im Reiter Fahrzeug. G enthält Fahrer (75 kg) und Tank.
         </p>
         <h4>Beladung unterwegs</h4>
