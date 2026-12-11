@@ -616,7 +616,7 @@ function Campfire({ night }: { night: boolean }) {
     flameMat.uniforms.uTime!.value += dt;
     if (light.current) {
       const t = flameMat.uniforms.uTime!.value;
-      light.current.intensity = 3.6 + Math.sin(t * 13) * 0.45 + Math.sin(t * 7.3) * 0.55 + Math.sin(t * 23.1) * 0.25;
+      light.current.intensity = 2.0 + Math.sin(t * 13) * 0.25 + Math.sin(t * 7.3) * 0.3 + Math.sin(t * 23.1) * 0.15;
     }
   });
   const logs = [
@@ -644,7 +644,7 @@ function Campfire({ night }: { night: boolean }) {
               <planeGeometry args={[0.6, 0.85]} />
             </mesh>
           ))}
-          <pointLight ref={light} position={[0, 0.5, 0]} color="#ff8a3a" intensity={3.6} distance={16} decay={2} />
+          <pointLight ref={light} position={[0, 0.5, 0]} color="#ff8a3a" intensity={2.0} distance={16} decay={2} />
         </group>
       )}
     </group>

@@ -370,7 +370,9 @@ export function Viewport() {
             const ctx = gl.getContext();
             const ext = ctx.getExtension("WEBGL_debug_renderer_info");
             const name = ext ? String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
-            if (/swiftshader|llvmpipe|software|basic render/i.test(name)) {
+            // ?hq (nur Entwicklungsserver): volle Qualität für Bildschirmfotos
+            const hq = import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).has("hq");
+            if (!hq && /swiftshader|llvmpipe|software|basic render/i.test(name)) {
               setSoftware(true);
               if (globalThis.localStorage?.getItem("vanforge.scenery") === null) useStore.setState((s) => ({ ui: { ...s.ui, scenery: false } }));
             }
