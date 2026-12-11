@@ -159,8 +159,8 @@ table.bom tr.muted { color: var(--muted); }
 .viewport canvas { touch-action: none; }
 
 /* Fahrzeugsteuerung im Ansichtsfenster */
-.vehicle-controls { position: absolute; z-index: 25; left: 10px; bottom: 34px; display: flex; align-items: center; gap: 10px; background: var(--panel, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.08); font-size: 12px; }
-.vc-slider { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.vehicle-controls { position: absolute; z-index: 25; left: 10px; bottom: 34px; right: 110px; width: max-content; max-width: calc(100% - 120px); flex-wrap: wrap; display: flex; align-items: center; gap: 8px 10px; background: var(--panel, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.08); font-size: 12px; }
+.vc-slider { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
 .vc-slider input { width: 120px; }
 .vc-val { width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text, #1f2733); }
 .sketch-list { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }

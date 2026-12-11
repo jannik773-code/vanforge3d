@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { fileURLToPath } from "node:url";
+
+const stub = fileURLToPath(new URL("./src/io/jspdf-optional-stub.ts", import.meta.url));
 
 // Tauri erwartet einen festen Port und kein automatisches Öffnen eines Browsers.
 // `vite build --mode web` (npm run build:web) erzeugt die Browser-Version als EINE Datei
@@ -12,9 +15,9 @@ export default defineConfig(({ mode }) => {
     clearScreen: false,
     resolve: {
       alias: {
-        html2canvas: "/src/io/jspdf-optional-stub.ts",
-        dompurify: "/src/io/jspdf-optional-stub.ts",
-        canvg: "/src/io/jspdf-optional-stub.ts",
+        html2canvas: stub,
+        dompurify: stub,
+        canvg: stub,
       },
     },
     server: { port: 1420, strictPort: true },

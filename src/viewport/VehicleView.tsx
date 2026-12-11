@@ -95,7 +95,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSol
   );
 }
 
-export function VehicleView({ geometry, measurements }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement> }) {
+export function VehicleView({ geometry, measurements, night = false }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement>; night?: boolean }) {
   const hidden = useStore((s) => s.ui.hidden);
   const xray = useStore((s) => s.ui.xray);
   const view = useStore((s) => s.ui.view);
@@ -145,7 +145,7 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
       {visible.map((s) => (
         <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} />
       ))}
-      {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} />}
+      {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}
       {!hidden.cab && <CabInterior geometry={geometry} d={van} />}
       {/* Trennwandebene (entfernt) als gestrichelte Markierung */}
       <Line points={[[-W / 2, L, 0], [W / 2, L, 0], [W / 2, L, H], [-W / 2, L, H], [-W / 2, L, 0]]} color="#2f6fe0" dashed dashSize={40} gapSize={30} lineWidth={1} />
@@ -163,7 +163,7 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
         </group>
       )}
       {showDims && (
-        <group>
+        <group visible={!closedCar}>
           <DimLine a={[-W / 2, -150, 2]} b={[W / 2, -150, 2]} text={`${W} mm max. Breite`} />
           <DimLine a={[-Wa / 2, -60, 2]} b={[Wa / 2, -60, 2]} text={`${Wa} mm zw. Radkästen`} />
           <DimLine a={[-W / 2 - 120, 0, 2]} b={[-W / 2 - 120, L, 2]} text={`${L} mm Bodenlänge bis Trennwandebene`} />

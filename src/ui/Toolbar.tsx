@@ -17,6 +17,7 @@ const VIEWS: { v: ViewPreset; label: string }[] = [
   { v: "front", label: "Front" },
   { v: "rear", label: "Heck" },
   { v: "eye", label: "Innenraum (Augenhöhe)" },
+  { v: "outside", label: "Außen (Stehhöhe)" },
 ];
 
 /** Tag/Nacht-Umschalter: immer sichtbar, für Presets und eigene Ausbauten (Taste U). */
@@ -154,6 +155,7 @@ export function Toolbar() {
       </div>
       <div className="tb-group right">
         <Btn label={ui.expert ? "Expertenmodus" : "Einfacher Modus"} title="Zwischen einfachem Modus und Expertenmodus wechseln" active={ui.expert} onClick={() => setUi({ expert: !ui.expert })} testId="tb-mode" />
+        <Btn label="Natur" title="Natur-Szenerie um das Fahrzeug ein/aus (Taste L) – Wiese, Wald, Berge, Himmel; nur Darstellung" active={ui.scenery} onClick={() => setUi({ scenery: !ui.scenery })} testId="tb-scenery" />
         <Btn label={ui.theme === "dark" ? "Hell" : "Dunkel"} title="Farbschema wechseln" onClick={() => setUi({ theme: ui.theme === "dark" ? "light" : "dark" })} />
         <Btn label="Info" title="Über VanForge 3D, Koordinatensystem, Hinweise" onClick={() => setUi({ dialog: "about" })} />
       </div>

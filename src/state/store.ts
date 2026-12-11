@@ -6,7 +6,7 @@ import { clampJointValue } from "../core/transforms";
 import { applyMode, projectMode } from "../core/modes";
 
 export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
-export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
+export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
 export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
 
 export interface Animation {
@@ -50,6 +50,8 @@ export interface UiState {
   /** Auszug-Editor: vorhandenes Möbel bearbeiten (Knoten-ID) bzw. mit gespeicherter Vorlage starten */
   drawerEditorTarget: string | null;
   drawerEditorTemplate: string | null;
+  /** Natur-Szenerie (Himmel, Wiese, Wald, Berge) um das Fahrzeug – nur Darstellung, lokal gemerkt */
+  scenery: boolean;
 }
 
 export interface Toast {
@@ -137,6 +139,7 @@ export const useStore = create<State>((set, get) => ({
     slideDoorOpen: false,
     rearDoorOpen: false,
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
+    scenery: readPref("vanforge.scenery", true),
     drawerEditorTarget: null,
     drawerEditorTemplate: null,
     planningTab: "weight",
@@ -219,6 +222,7 @@ export const useStore = create<State>((set, get) => ({
     }),
   setUi: (patch) => {
     if (patch.collisionEnabled !== undefined) writePref("vanforge.collisionEnabled", patch.collisionEnabled);
+    if (patch.scenery !== undefined) writePref("vanforge.scenery", patch.scenery);
     set((s) => ({ ui: { ...s.ui, ...patch } }));
   },
   setLivingMode: (mode) => {
@@ -229,7 +233,8 @@ export const useStore = create<State>((set, get) => ({
     for (const n of p.nodes) if (n.type === "group" && n.joint && anims[n.id]) n.joint.value = anims[n.id]!.to;
     // aktuellen Stand merken, Lagen des Zielmodus übernehmen; Gelenke fahren animiert
     applyMode(p, mode, false);
-    set({ project: p, dirty: true, animations: {} });
+    // Nachtmodus schaltet auch die dunkle Oberfläche ein, Tagmodus die helle
+    set((s) => ({ project: p, dirty: true, animations: {}, ui: { ...s.ui, theme: mode === "night" ? "dark" : "light" } }));
     for (const n of p.nodes) if (n.type === "group" && n.joint?.modes) get().animateJoint(n.id, n.joint.modes[mode], 900);
   },
   replaceProject: (p, path) => set({ project: p, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),

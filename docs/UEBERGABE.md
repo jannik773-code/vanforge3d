@@ -94,6 +94,28 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - **Bauanleitung** (`core/instructions.ts`, PDF in `io/pdf.ts` mit jsPDF): Vorbereitung → Fenster → Leitungen → Entdröhnen → Dämmen → Boden → Verkleidung → Möbel (von hinten nach vorne) → Elektrik → Abnahme; Kleinteile geschätzt. PDF mit Überblick, Zulassung, Leitungsliste, Zuschnittplänen.
 - **Teilen** (`core/share.ts`): Projekt komprimiert (deflate-raw) im Fragment `#vf-…` (nur Buchstaben/Ziffern/Bindestrich, damit Hosts wie Claude-Artifacts es durchreichen). „Ansichtsdatei“ = Browser-Version mit eingebettetem Ausbau (`io/selfHtml.ts`, nur in der Browser-Version). Projektdatei: neues optionales Feld `planning` (Schema bleibt 1).
 
+### Ergänzungen 11.12.2026 (Fotorealistisches Fahrzeug, Natur-Szenerie, Nacht = dunkle Oberfläche)
+- **Fahrzeugmodell neu** (`src/viewport/vanShape.ts` Form/Projektion, `src/viewport/vanParts.tsx` Bauteile/Materialien, `VanModel.tsx` Zusammenbau):
+  Seitenprofil nach den Fotos (stark geneigte Frontscheibe, kurze Haube, abgerundete Frontecken in der Draufsicht, Dacheinzug),
+  geglättete Normalen, Klarlack-Weiß, getöntes Glas mit Blick ins Fahrerhaus (Fensterausschnitte per Shader), Siebdruckrand,
+  Scheinwerfer (Gehäuse, Reflektoren, Projektoren, Tagfahrlicht, Blinker, Klarglas), schwarzer Grill mit Chromspange und neutralem
+  Emblem (kein Herstellerlogo), Stoßfänger mit Lamellengrill, Nebelscheinwerfern und Kennzeichen, Rückleuchten (rot/klar/rot),
+  dritte Bremsleuchte, Heckstoßfänger mit Trittfläche, Spaltmaße, Türgriffe, Schutzleisten, Spiegel mit Spiegelglas, Tankklappe links,
+  Schiebetürschiene rechts, geprägte Felder (Laderaum, Schiebetür, Hecktüren), Kennzeichen + Leuchten auf der linken Hecktür,
+  Reifen 205/60 R16 mit Profil, schwarze Stahlfelge mit Langlöchern, Radmuttern, Bremsscheibe, Radhausschalen, Unterboden,
+  Dachträger mit Aero-Profil, Stabantenne, Scheibenwischer, Kontaktschatten. Weiterhin **reine Darstellung** – Kollision nutzt nur `vehicle/geometry.ts`.
+  Kanten/Silhouetten-Linien nur noch bei durchsichtigem Blech.
+- **Natur-Szenerie** (`src/viewport/scenery/`): Himmel mit Wolken (Tag) bzw. Sternen, Milchstraße und Mond (Nacht), Licht aus
+  CC0-HDR-Panoramen (`@pmndrs/assets`, offline eingebettet), Sonne mit 4096er Schatten, Nebel/Luftperspektive, Wiese mit
+  ~180.000 windbewegten Halmen und Blumen, Stellplatz + Fahrspur aus Erde/Kies, Wald aus Zweig-/Blattkarten, See, verschneite Bergkette,
+  Findlinge, Feuerstelle (nachts mit Feuer und Flackerlicht), nachts warmes Innenlicht und leuchtende Fahrzeugleuchten.
+  Schalter „Natur“ (Toolbar und unten links, Taste **L**, lokal gemerkt). Nur in Perspektive/Außen/Augenhöhe; in den
+  orthografischen Ansichten und bei aktivem Schnitt automatisch aus. Bei Software-Rendering (keine Grafikkarte) standardmäßig aus.
+  Alle Teile sind für Mausklicks unsichtbar (kein Raycast) – Auswahl, Verschieben, Zeichnen, Messen unverändert.
+- Neue Ansicht **„Außen (Stehhöhe)“** und Knopf **„Fotoansicht“** (Blech 0 %, Kamera außen).
+- **Nachtmodus (Taste U) schaltet die dunkle Oberfläche ein**, Tagmodus die helle.
+- Bildschärfe passt sich automatisch an, wenn die Grafikkarte nicht hinterherkommt (PerformanceMonitor).
+
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
 | Bereich | Offen |
