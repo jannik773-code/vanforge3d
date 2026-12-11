@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { createProject } from "../core/project";
-import type { Project, SceneNode } from "../core/model";
+import type { LivingMode, Project, SceneNode } from "../core/model";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
+import { applyMode, projectMode } from "../core/modes";
 
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
 export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
@@ -28,7 +29,7 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer";
   cabinetPreset: string | null;
   /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
   sketchTool: SketchTool | null;
@@ -40,6 +41,11 @@ export interface UiState {
   slideDoorOpen: boolean;
   /** Hecktüren (60/40): Zielzustand offen/zu */
   rearDoorOpen: boolean;
+  /** Kollisions- und Bewegungsprüfung an/aus (Bedienzustand, wird lokal gemerkt, nicht im Projekt) */
+  collisionEnabled: boolean;
+  /** Auszug-Editor: vorhandenes Möbel bearbeiten (Knoten-ID) bzw. mit gespeicherter Vorlage starten */
+  drawerEditorTarget: string | null;
+  drawerEditorTemplate: string | null;
 }
 
 export interface Toast {
@@ -69,12 +75,30 @@ interface State {
   select: (ids: string[], additive?: boolean) => void;
   setUi: (patch: Partial<UiState>) => void;
   replaceProject: (p: Project, path: string | null) => void;
+  /** Wohnmodus setzen (Tag = Sofa, Nacht = Bett): Gelenke mit Moduswerten fahren animiert in ihre Stellung. Kein Undo-Schritt. */
+  setLivingMode: (mode: LivingMode) => void;
   markSaved: (path: string) => void;
   toast: (kind: Toast["kind"], text: string) => void;
   dismissToast: (id: number) => void;
 }
 
 const HISTORY_LIMIT = 100;
+
+function readPref(key: string, fallback: boolean): boolean {
+  try {
+    const v = globalThis.localStorage?.getItem(key);
+    return v === null || v === undefined ? fallback : v === "1";
+  } catch {
+    return fallback;
+  }
+}
+function writePref(key: string, value: boolean) {
+  try {
+    globalThis.localStorage?.setItem(key, value ? "1" : "0");
+  } catch {
+    /* Speicher nicht verfügbar – Einstellung gilt nur für diese Sitzung */
+  }
+}
 let toastId = 0;
 
 export const useStore = create<State>((set, get) => ({
@@ -108,6 +132,9 @@ export const useStore = create<State>((set, get) => ({
     bodyTransparency: 80,
     slideDoorOpen: false,
     rearDoorOpen: false,
+    collisionEnabled: readPref("vanforge.collisionEnabled", true),
+    drawerEditorTarget: null,
+    drawerEditorTemplate: null,
   },
   commit: (_label, fn) => {
     const cur = get().project;
@@ -184,7 +211,21 @@ export const useStore = create<State>((set, get) => ({
       }
       return { selection: [...cur] };
     }),
-  setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
+  setUi: (patch) => {
+    if (patch.collisionEnabled !== undefined) writePref("vanforge.collisionEnabled", patch.collisionEnabled);
+    set((s) => ({ ui: { ...s.ui, ...patch } }));
+  },
+  setLivingMode: (mode) => {
+    const p = structuredClone(get().project);
+    if (projectMode(p) === mode) return;
+    // laufende Animationen zählen mit ihrem Ziel (sonst würde eine Zwischenstellung gemerkt)
+    const anims = get().animations;
+    for (const n of p.nodes) if (n.type === "group" && n.joint && anims[n.id]) n.joint.value = anims[n.id]!.to;
+    // aktuellen Stand merken, Lagen des Zielmodus übernehmen; Gelenke fahren animiert
+    applyMode(p, mode, false);
+    set({ project: p, dirty: true, animations: {} });
+    for (const n of p.nodes) if (n.type === "group" && n.joint?.modes) get().animateJoint(n.id, n.joint.modes[mode], 900);
+  },
   replaceProject: (p, path) => set({ project: p, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {

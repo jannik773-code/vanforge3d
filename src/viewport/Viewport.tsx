@@ -12,6 +12,7 @@ import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCa
 import { findNode } from "../core/project";
 import { formatMm } from "../core/units";
 import { SketchLayer } from "./SketchLayer";
+import { MmGrid } from "./MmGrid";
 import { SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 
 /** Prozedurale Studio-Umgebung (offline) für realistische Spiegelungen auf Metall und Holz. */
@@ -193,6 +194,9 @@ function SelectionGizmo() {
   const node = primary ? findNode(project, primary) : undefined;
   // Gelenk-Unterbaugruppen werden über ihr Gelenk bewegt, nicht frei verschoben
   if (!node || node.locked || measure || sketching) return null;
+  // Verschieben geschieht mit der rechten Maustaste direkt am Möbel; die linke Maustaste soll nichts
+  // verschieben, daher kein Verschiebe-Gizmo (nur der Dreh-Gizmo im Modus „Drehen“, T).
+  if (mode === "translate") return null;
   if (node.type === "group" && node.joint) return null;
   const parentHasJoint = node.parentId ? project.nodes.some((n) => n.id === node.parentId && n.type === "group" && !!n.joint) : false;
   if (node.parentId && node.parentId.length > 0 && parentHasJoint) return null;
@@ -206,8 +210,8 @@ function SelectionGizmo() {
       space="local"
       size={1.15}
       {...(s.snapEnabled ? { translationSnap: s.gridMm, rotationSnap: s.rotationSnapDeg * DEG2RAD } : {})}
-      showX={mode === "translate" || useStore.getState().ui.expert}
-      showY={mode === "translate" || useStore.getState().ui.expert}
+      showX={useStore.getState().ui.expert}
+      showY={useStore.getState().ui.expert}
       onMouseUp={() => {
         const st = useStore.getState();
         const n = findNode(st.project, node.id);
@@ -215,7 +219,7 @@ function SelectionGizmo() {
         const grid = st.project.settings.snapEnabled ? st.project.settings.gridMm : 0;
         const pos = { x: roundTo(snap(obj.position.x, grid), 4), y: roundTo(snap(obj.position.y, grid), 4), z: roundTo(snap(obj.position.z, grid), 4) };
         const rot = { x: roundTo(obj.rotation.x * RAD2DEG, 4), y: roundTo(obj.rotation.y * RAD2DEG, 4), z: roundTo(obj.rotation.z * RAD2DEG, 4) };
-        st.commit(mode === "translate" ? "Verschieben" : "Drehen", (d) => {
+        st.commit("Drehen", (d) => {
           const dn = findNode(d, node.id);
           if (dn) dn.transform = { position: pos, rotation: rot };
         });
@@ -306,7 +310,7 @@ export function Viewport() {
   const floorZ = geometry?.usable.finishedFloorZ ?? 0;
   const groundY = useMemo(() => -sill * SCENE_SCALE, [sill]);
   return (
-    <div className="viewport" data-testid="viewport">
+    <div className="viewport" data-testid="viewport" onContextMenu={(e) => e.preventDefault()}>
       {geometryError && <div className="viewport-error">Fahrzeuggeometrie konnte nicht erzeugt werden: {geometryError}</div>}
       <Canvas
         shadows
@@ -335,6 +339,7 @@ export function Viewport() {
         <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#d3d7dc"} sectionColor={theme === "dark" ? "#3d4552" : "#b4bac2"} fadeDistance={18} infiniteGrid />
         <group ref={rootRef} rotation={SCENE_ROOT_ROTATION} scale={SCENE_SCALE}>
           {geometry && <VehicleView geometry={geometry} measurements={measurements} />}
+          <MmGrid />
           <NodesView />
           <MeasureOverlay />
           <SketchLayer />

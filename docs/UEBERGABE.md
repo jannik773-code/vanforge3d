@@ -56,6 +56,33 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - Schalter „Türzonen“ blendet die grünen Freihaltezonen aus (nur Anzeige, Kollisionsprüfung bleibt aktiv).
 - Layoutfehler behoben: Ansichtsfenster schrumpfte im Tab „Projekt“ (Gitterzeilen ohne Hinweisbanner verrutscht).
 - Tests: `tests/sketch.test.ts` (10), E2E S1 (Linie 1200 mm getippt, Rechteck 600x400 → Platte, Freihand), S2 (WASD), S3 (Tür, 0 %).
+- **Ausbau-Presets** (`src/examples/presets.ts`, Bibliothek → „Ausbau-Presets“): P1 Klappsofa + Kamm-Bettauszug, P2 Längssofa + Querauszug,
+  P3 Rock'n'Roll-Bank mit Hundehöhle. Alle: Heckküche (Induktion ≤1000 W, Spüle, 10 l Frischwasser, 5 l Grau), herausnehmbare
+  Powerstation 1200 W auf Auszug, Berger Plus Fan 40×40, Aufstellfenster L/R, Alubutyl + Armaflex, Filz Boden/Wand, Eichenlamellen Decke,
+  Bett ≥1,80 m, Boden vorn frei für den Hund. Konzept/Kosten im Tab „Projekt“ (Notizen). Kosten ≤4.500 € (Test), Preise teils GESCHÄTZT.
+- **Tag/Nacht-Modus** (`src/core/modes.ts`): Schalter „☀ Tag / ☾ Nacht“ in der Werkzeugleiste, Taste U. Pro Teil/Baugruppe im
+  Eigenschaften-Panel: „Vorhanden: immer/nur Tag/nur Nacht“ (`modeOnly`), „Eigene Lage für Tag und Nacht“ (`modeTransforms`),
+  „Eigene Stellung für Tag und Nacht“ für Bewegungen (`joint.modes`). Lage/Stellung werden beim Umschalten für den verlassenen
+  Modus gemerkt. Nur-Tag-Teile fehlen in der Stückliste; Teile des anderen Modus werden nicht auf Kollision geprüft.
+  Alle Felder optional, Dateiformat bleibt Schema v1.
+- Tests: `tests/presets.test.ts` (je Preset Tag+Nacht ohne Konflikte, Bettlänge, Budget, Modus-Roundtrip), E2E P1.
+
+### Ergänzungen 10.12.2026 (Kollision abschaltbar, Auszug-Editor, Millimeterraster)
+- **Kollisionsprüfung an/aus**: Toolbar „Kollision an/aus“ oder Taste **K**. Aus = keine Berechnung, keine roten Markierungen, Statusleiste „Kollisionsprüfung aus (K)“. Bedienzustand, lokal gemerkt (`localStorage` `vanforge.collisionEnabled`), nicht in der Projektdatei.
+- **Auszug-Editor** (Toolbar „▤ Auszug“, Bibliothek „Meine Auszüge → ＋ Eigenen Auszug erstellen“, „Neues Bauteil“ → „Eigener Auszug“, Eigenschaften „✎ Im Auszug-Editor bearbeiten“; `src/ui/DrawerEditor.tsx`):
+  Startpunkte (Einzel, doppelt nebeneinander, 3 übereinander, Heckauszug Schwerlast, Unterbett ohne Deckel), 1–3 nebeneinander (Mittelwände), 1–8 übereinander mit Höhenaufteilung von oben (`1:1:2`),
+  Front eingelegt/aufliegend, Griff (Stange, Knopf, Push-Lock, Griffloch, ohne), Frontmaterial, Führung (Teleskop seitlich / Schwerlast / Unterflur, Einbauluft wird als Richtwert vorbelegt), Schienenlänge, Auszugslänge (Voll/¾/½), Kasten, Live-Vorschau Front + Seite ausgezogen.
+  „Als Vorlage speichern“ → Bibliothek „Meine Auszüge“ (lokal, projektübergreifend; `src/core/drawerTemplates.ts`), klicken/ziehen fügt ein.
+  Datenmodell: nur **optionale** Felder in `CabinetParams` (`drawerColumns`, `drawerRatios`, `frontStyle`, `handleStyle`, `slideLength`, `topPanel`, `frontMaterialId`) und `slideType` um `heavy-duty`/`undermount` erweitert. Schema bleibt v1; ohne die Felder erzeugt der Generator bitgenau dieselben Teile wie vorher (geprüft).
+- **Raster als Millimeterpapier**: bei „Raster an“ liegt auf dem fertigen Boden (beim Zeichnen auch auf Wand-/Höhenebene) ein Raster mit feinen Linien im Rasterabstand und kräftigeren Linien alle 5 und 10 Raster (`src/viewport/MmGrid.tsx`, Shader mit konstanter Pixelbreite, zu dichte Linien blenden aus).
+- Tests: `tests/drawers.test.ts` (11), E2E K1, Z1, R1.
+
+### Ergänzungen 10.12.2026, Teil 2 (Browser-Version, Verschieben mit rechter Maustaste)
+- Enthält PR 1 (Kollision/Auszug-Editor/Raster) und PR 2 (Presets/Tag-Nacht) zusammengeführt.
+- **Verschieben nur mit der rechten Maustaste** (Nutzerwunsch): rechte Taste auf Möbel = Baugruppe auf dem Boden ziehen (Umschalt = Höhe), auf Schublade = Auszug ziehen. Linke Taste: Auswahl, Griff-Klick, Kamera drehen. Rechte Taste auf leerer Fläche: Kamera verschieben. Kein Verschiebe-Gizmo mehr (Dreh-Gizmo mit T bleibt). Kontextmenü auf der 3D-Fläche unterdrückt (`src/viewport/NodesView.tsx`, `Viewport.tsx`).
+- **Browser-Version**: `npm run build:web` → `dist-web/VanForge3D.html` (eine Datei, alles eingebettet, offline per Doppelklick; CI lädt sie als Artefakt „VanForge3D-Browser“ hoch).
+  Speichern/Öffnen im Browser: in Chromium-Browsern (Chrome, Edge, Opera GX) echter Datei-Dialog über die File System Access API, Strg+S schreibt danach in dieselbe Datei; sonst Download bzw. Dateiauswahl. Autosave und eigene Vorlagen im `localStorage` des Browsers.
+  Eingebettet in einem iframe (Claude-Artifact): eigener Rückfrage-Dialog statt `window.confirm` (`src/ui/confirm.ts`), Downloads über die `downloads`-Funktion des Artifacts.
 
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
@@ -117,6 +144,7 @@ npm run typecheck && npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 npm run e2e                                   # CHROME_PATH=/pfad/zu/chrome bei Bedarf
 npm run tauri:dev                             # Entwicklung
+npm run build:web                             # Browser-Version: dist-web/VanForge3D.html
 npx tauri build                               # Windows: NSIS + MSI (auf Windows ausführen)
 powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 ```

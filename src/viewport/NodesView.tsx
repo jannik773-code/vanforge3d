@@ -6,13 +6,14 @@ import { Edges } from "@react-three/drei";
 import { findProduct } from "../core/products";
 import { grainAxis, lookOf, makeBoxGeometry, surfaceOf, textureFor, TILE_MM, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
-import type { GroupNode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
+import type { GroupNode, LivingMode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
 import { DEG2RAD, roundTo, snap } from "../core/units";
 import { useStore } from "../state/store";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
 
 interface Ctx {
   byParent: Map<string | null, SceneNode[]>;
+  mode: LivingMode;
   materials: Map<string, Material>;
   selection: Set<string>;
   collided: Set<string>;
@@ -123,7 +124,7 @@ const NodeView = memo(function NodeView({ node, ctx }: { node: SceneNode; ctx: C
       kids.map((k) => <NodeView key={k.id} node={k} ctx={ctx} />)
     );
   return (
-    <group ref={register(node.id)} name={node.id} position={[t.position.x, t.position.y, t.position.z]} rotation={[t.rotation.x * DEG2RAD, t.rotation.y * DEG2RAD, t.rotation.z * DEG2RAD, "XYZ"]} visible={node.visible}>
+    <group ref={register(node.id)} name={node.id} position={[t.position.x, t.position.y, t.position.z]} rotation={[t.rotation.x * DEG2RAD, t.rotation.y * DEG2RAD, t.rotation.z * DEG2RAD, "XYZ"]} visible={node.visible && (!node.modeOnly || node.modeOnly === ctx.mode)}>
       {node.type === "group" && node.joint ? <JointGroup node={node}>{inner}</JointGroup> : inner}
     </group>
   );
@@ -154,13 +155,16 @@ function quatFromAxisAngle(a: Vector3, ang: number): [number, number, number, nu
  *  - Teil gehört zu einem Gelenk: Ziehen bewegt das Gelenk entlang seiner Achse (begrenzt),
  *    Klick auf den Griff öffnet/schließt animiert
  *  - sonst Klick: Auswahl der Baugruppe; Doppelklick bzw. Alt-Klick: Einzelteil; Strg: Mehrfachauswahl
+ *  - Verschieben (Möbel bzw. Schublade ziehen) nur mit der RECHTEN Maustaste; mit links gezogen dreht die Kamera
  */
 function usePartPointer(node: PartNode) {
   const { camera, gl, controls } = useThree();
   return useCallback(
     (e: ThreeEvent<PointerEvent>) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 && e.button !== 2) return;
       if (useStore.getState().ui.sketchTool) return; // Zeichenmodus: Klicks gehören dem Zeichenwerkzeug
+      const rightButton = e.button === 2;
+      if (rightButton && useStore.getState().ui.measureMode) return;
       e.stopPropagation();
       partPointer.lastTimeStamp = e.nativeEvent.timeStamp;
       const st = useStore.getState();
@@ -183,7 +187,7 @@ function usePartPointer(node: PartNode) {
         raycaster.setFromCamera(ndc, camera);
         return raycaster.ray.intersectPlane(plane, new Vector3());
       };
-      if (joint && joint.joint!.type === "prismatic" && !node.locked) {
+      if (rightButton && joint && joint.joint!.type === "prismatic" && !node.locked) {
         const obj = objectRegistry.get(joint.id);
         if (obj) {
           obj.updateWorldMatrix(true, false);
@@ -202,7 +206,7 @@ function usePartPointer(node: PartNode) {
       // Freies Verschieben: Ziehen auf einem Möbel (nicht Schublade) verschiebt die ganze Baugruppe
       // auf der Bodenebene mit Fangraster; mit gedrückter Umschalttaste in der Höhe.
       let moveSetup: null | { id: string; obj: Object3D; start: Vec3; plane: Plane; startHit: Vector3; vertical: boolean } = null;
-      if (!dragSetup && !st.ui.measureMode) {
+      if (rightButton && !dragSetup && !st.ui.measureMode) {
         const topId = topLevel(node.id);
         const top = st.project.nodes.find((n) => n.id === topId);
         const obj = objectRegistry.get(topId);
@@ -219,11 +223,12 @@ function usePartPointer(node: PartNode) {
           moveSetup = { id: topId, obj, start: { ...top.transform.position }, plane, startHit: e.point.clone(), vertical };
         }
       }
+      // Rechte Maustaste auf einem verschiebbaren Teil: Kamera-Verschieben sofort sperren
+      if ((dragSetup || moveSetup) && ctrl) ctrl.enabled = false;
       let lastPos: Vec3 | null = null;
       const onMove = (ev: PointerEvent) => {
         if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
           moved = true;
-          if ((dragSetup || moveSetup) && ctrl) ctrl.enabled = false;
           if (moveSetup) useStore.getState().select([moveSetup.id]);
         }
         if (moved && moveSetup) {
@@ -269,7 +274,7 @@ function usePartPointer(node: PartNode) {
           return;
         }
         const s = useStore.getState();
-        if (node.isHandle && joint) {
+        if (node.isHandle && joint && !rightButton) {
           const j = joint.joint!;
           const mid = (j.min + j.max) / 2;
           s.animateJoint(joint.id, j.value > mid ? j.min : j.max);
@@ -295,6 +300,7 @@ export function NodesView() {
   const materialsList = useStore((s) => s.project.materials);
   const selectionArr = useStore((s) => s.selection);
   const collidedArr = useCollidedIds();
+  const mode = useStore((s) => s.project.mode ?? "day");
   const ctx = useMemo<Ctx>(() => {
     const byParent = new Map<string | null, SceneNode[]>();
     for (const n of nodes) {
@@ -302,8 +308,8 @@ export function NodesView() {
       arr.push(n);
       byParent.set(n.parentId, arr);
     }
-    return { byParent, materials: new Map(materialsList.map((m) => [m.id, m])), selection: new Set(selectionArr), collided: new Set(collidedArr) };
-  }, [nodes, materialsList, selectionArr, collidedArr]);
+    return { byParent, mode, materials: new Map(materialsList.map((m) => [m.id, m])), selection: new Set(selectionArr), collided: new Set(collidedArr) };
+  }, [nodes, materialsList, selectionArr, collidedArr, mode]);
   const roots = ctx.byParent.get(null) ?? [];
   return (
     <group>

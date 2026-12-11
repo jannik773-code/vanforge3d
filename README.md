@@ -2,11 +2,22 @@
 
 Maßhaltige Camper-Ausbauplanung für den **Toyota Proace City** (HSN 5013 / TSN AOM) als lokale Desktop-Anwendung
 (Tauri 2 + React/TypeScript + Three.js). Läuft vollständig offline. Oberfläche auf Deutsch.
+Zusätzlich als **Browser-Version** in einer einzigen HTML-Datei: `npm run build:web` → `dist-web/VanForge3D.html`.
 
 > Entwicklungsstand: **Phase 1 abgeschlossen, Teile von Phase 2–5 begonnen.** Siehe [docs/UEBERGABE.md](docs/UEBERGABE.md)
 > für den exakten Stand, offene Punkte und bekannte Einschränkungen.
 
 ![Beispielprojekt](docs/screenshot-schubladen-offen.png)
+
+## Im Browser nutzen
+
+* **Online:** [VanForge 3D im Browser](https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh) (Anmeldung bei Claude nötig; Speichern lädt die Projektdatei herunter).
+* **Als Datei, offline:** [`browser/VanForge3D.html`](browser/VanForge3D.html) herunterladen (auf GitHub die Datei öffnen →
+  „Download raw file“) und per Doppelklick in Chrome, Edge oder Opera GX öffnen. Alles steckt in dieser einen Datei, kein
+  Internet nötig. „Speichern“ öffnet einen Datei-Dialog; danach speichert Strg+S in dieselbe `.vanforge`-Datei.
+  Automatische Sicherung und eigene Vorlagen liegen im Speicher des Browsers.
+* Neu bauen: `npm run build:web` (aktualisiert auch `browser/VanForge3D.html`). Die CI hängt die Datei bei jedem Build
+  zusätzlich als Artefakt „VanForge3D-Browser“ an.
 
 ## Funktionen (implementiert und getestet)
 
@@ -20,13 +31,13 @@ Maßhaltige Camper-Ausbauplanung für den **Toyota Proace City** (HSN 5013 / TSN
 * Holzplatten (Voreinstellungen 9/12/15/18 mm, frei wählbar), Quader, parametrische Möbel (Schrank, Küchenmodul,
   Sitzbank-Korpus, Bettunterbau, Staubox) über Assistenten
 * Parametrische Korpusse: **Außenmaße bleiben fixiert**, wenn Plattenstärken geändert werden; stabile Bauteilnummern
-* Schubladen mit seitlichem Teleskopauszug: per Maus ziehen, Klick auf den Griff, Schieberegler oder numerisch;
+* Schubladen mit seitlichem Teleskopauszug: mit der rechten Maustaste ziehen, Klick auf den Griff, Schieberegler oder numerisch;
   Bewegungsgrenzen werden eingehalten; Teil- und Vollauszug; „Alle öffnen/schließen“
 * Kollisionsprüfung: Broad-Phase (AABB) + Narrow-Phase (Separating Axis Test für orientierte Quader) mit **exakt
   berechneter Eindringtiefe**, Mindestabständen, Konflikten mit Türöffnungen, Hinweisen bei unsicherer Fahrzeuggeometrie
 * Bewegungsprüfung entlang des gesamten Auszugswegs (Zwischenpositionen in einstellbaren Schritten)
 * Baugruppen: gruppieren, auflösen, duplizieren, spiegeln an der Fahrzeugmitte, ein-/ausblenden (Kollisionsprüfung bleibt aktiv), sperren
-* Verschieben/Drehen mit der Maus (Gizmo) oder numerisch, Fangraster, Drehraster
+* Verschieben mit der rechten Maustaste, Drehen per Gizmo, oder numerisch, Fangraster, Drehraster
 * Ansichten: Perspektive, Draufsicht, Seiten, Front, Heck (orthografisch), Innenraum auf Augenhöhe, Fokus, Reset,
   Röntgen, Dach/Wände/Heck/Kabine ausblendbar, Schnittebene X/Y/Z
 * Messwerkzeug (Abstand zweier Punkte mit ΔX/ΔY/ΔZ)

@@ -1,3 +1,4 @@
+import { askConfirm } from "./confirm";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { addCabinet, addPanel, addSolid, createProject, deleteNodes, duplicateNode, findNode, groupNodes, mirrorAcrossCenter, ungroup } from "../core/project";
 import { bomToCsv, computeBom } from "../core/bom";
@@ -10,6 +11,7 @@ import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
 import { buildExampleProject } from "../examples/example";
+import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
 
 const st = () => useStore.getState();
 
@@ -25,24 +27,30 @@ export function isGenerated(id: string): boolean {
   return false;
 }
 
-function confirmDiscard(): boolean {
+async function confirmDiscard(): Promise<boolean> {
   if (!st().dirty) return true;
-  return window.confirm("Ungespeicherte Änderungen gehen verloren. Fortfahren?");
+  return askConfirm("Ungespeicherte Änderungen gehen verloren. Fortfahren?");
 }
 
 export const actions = {
-  newProject() {
-    if (!confirmDiscard()) return;
+  async newProject() {
+    if (!(await confirmDiscard())) return;
     st().replaceProject(createProject(), null);
     clearAutosave();
   },
-  loadExample() {
-    if (!confirmDiscard()) return;
+  async loadExample() {
+    if (!(await confirmDiscard())) return;
     st().replaceProject(buildExampleProject(), null);
     st().toast("info", "Beispielprojekt geladen.");
   },
+  async loadPreset(id: PresetId) {
+    if (!(await confirmDiscard())) return;
+    st().replaceProject(buildPresetProject(id, "day"), null);
+    st().setUi({ leftTab: "tree" });
+    st().toast("info", `${PRESETS.find((x) => x.id === id)!.label} geladen – unten links zwischen ☀ Tag und ☾ Nacht umschalten.`);
+  },
   async open() {
-    if (!confirmDiscard()) return;
+    if (!(await confirmDiscard())) return;
     try {
       const r = await openProjectFile();
       if (!r) return;
@@ -190,7 +198,7 @@ export const actions = {
     });
     if (gid) st().select([gid]);
   },
-  ungroupSelection() {
+  async ungroupSelection() {
     const sel = st().selection;
     const n = sel.length === 1 ? findNode(st().project, sel[0]!) : undefined;
     if (!n || n.type !== "group") return;
@@ -198,7 +206,7 @@ export const actions = {
       st().toast("error", "Bewegliche Unterbaugruppen (Schubladen) können nicht aufgelöst werden.");
       return;
     }
-    if (n.generator && !window.confirm("Die parametrische Baugruppe wird zu freien Einzelteilen. Parameter (z. B. Plattenstärke) wirken danach nicht mehr. Fortfahren?")) return;
+    if (n.generator && !(await askConfirm("Die parametrische Baugruppe wird zu freien Einzelteilen. Parameter (z. B. Plattenstärke) wirken danach nicht mehr. Fortfahren?"))) return;
     let kids: string[] = [];
     st().commit("Auflösen", (d) => {
       // generierte Kinder erhalten freie IDs, damit sie normal bearbeitbar sind

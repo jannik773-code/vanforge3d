@@ -16,6 +16,12 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Browser-Version (eine HTML-Datei)
+        run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VanForge3D-Browser
+          path: dist-web/VanForge3D.html
 
   windows:
     needs: test

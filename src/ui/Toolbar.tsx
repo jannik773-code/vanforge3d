@@ -19,6 +19,22 @@ const VIEWS: { v: ViewPreset; label: string }[] = [
   { v: "eye", label: "Innenraum (Augenhöhe)" },
 ];
 
+/** Tag/Nacht-Umschalter: immer sichtbar, für Presets und eigene Ausbauten (Taste U). */
+function ModeToggle() {
+  const mode = useStore((s) => s.project.mode ?? "day");
+  const setLivingMode = useStore((s) => s.setLivingMode);
+  return (
+    <div className="tb-group mode-toggle" role="group" aria-label="Wohnmodus">
+      <button className={`tb ${mode === "day" ? "active" : ""}`} title="Tagmodus: Sofa/Sitzplatz (Taste U wechselt)" onClick={() => setLivingMode("day")} data-testid="tb-mode-day">
+        ☀ Tag
+      </button>
+      <button className={`tb ${mode === "night" ? "active" : ""}`} title="Nachtmodus: Bett (Taste U wechselt)" onClick={() => setLivingMode("night")} data-testid="tb-mode-night">
+        ☾ Nacht
+      </button>
+    </div>
+  );
+}
+
 export function Toolbar() {
   const ui = useStore((s) => s.ui);
   const setUi = useStore((s) => s.setUi);
@@ -37,6 +53,7 @@ export function Toolbar() {
         <button className="primary tb" title="Neues Bauteil einfügen (Kühlbox, Powerstation, Platte, Schrank …) – Taste N" onClick={() => setUi({ dialog: "newPart" })} data-testid="tb-new-part">
           ＋ Neues Bauteil
         </button>
+        <Btn label="▤ Auszug" title="Auszug-Editor: eigene Auszüge und Schubladen erstellen und als Vorlage speichern" onClick={() => setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: null })} testId="tb-drawer" />
         <Btn
           label="✎ Zeichnen"
           title="Skizzieren auf Boden/Wand: Linie mit Lineal, Freihand, Rechteck; Längen direkt eintippen (B)"
@@ -45,6 +62,7 @@ export function Toolbar() {
           testId="tb-sketch"
         />
       </div>
+      <ModeToggle />
       <div className="tb-group">
         <Btn label="Neu" title="Neues Projekt (Strg+N)" onClick={actions.newProject} />
         <Btn label="Öffnen" title="Projekt öffnen (Strg+O)" onClick={actions.open} testId="tb-open" />
@@ -66,6 +84,13 @@ export function Toolbar() {
             </option>
           ))}
         </select>
+        <Btn
+          label={`Kollision ${ui.collisionEnabled ? "an" : "aus"}`}
+          title="Kollisions- und Bewegungsprüfung ein/aus (K). Aus: keine roten Markierungen und Konfliktmeldungen, z. B. beim Umbauen."
+          active={ui.collisionEnabled}
+          onClick={() => setUi({ collisionEnabled: !ui.collisionEnabled })}
+          testId="tb-collision"
+        />
         <Btn label="Messen" title="Abstand zwischen zwei angeklickten Punkten messen (M)" active={ui.measureMode} onClick={() => setUi({ measureMode: !ui.measureMode, measurePoints: [] })} testId="tb-measure" />
         <Btn label="Maße" title="Fahrzeugmaßlinien ein/aus" active={ui.showDimensions} onClick={() => setUi({ showDimensions: !ui.showDimensions })} />
       </div>

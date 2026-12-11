@@ -3,14 +3,14 @@ import { computeBom } from "../core/bom";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { addCabinet, addPanel, addSolid } from "../core/project";
-import { PRODUCTS, findProduct } from "../core/products";
+import { PRODUCTS, PRODUCT_KIND_LABEL, findProduct } from "../core/products";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { actions } from "./actions";
 import { CABINET_PRESETS } from "./LeftPanel";
 import { NumberField, fmtNum } from "./NumberField";
 
-function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
+export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
     <div className="modal-back" onMouseDown={onClose}>
       <div className={`modal ${wide ? "wide" : ""}`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
@@ -202,6 +202,16 @@ export function BomDialog() {
       <p>
         <b>Gesamtgewicht Einbauten: {fmtNum(bom.totalWeightKgEstimated, 1)} kg (GESCHÄTZT)</b> – aus Volumen × Richtdichte, ohne Schrauben, Leim, Kantenmaterial und Beladung.
       </p>
+      {(() => {
+        const bought = project.nodes.filter((n) => n.type === "part" && n.modeOnly !== "day" && findProduct(n.productId)?.priceEur);
+        if (bought.length === 0) return null;
+        const sum = bought.reduce((s, n) => s + (findProduct((n as { productId?: string }).productId)!.priceEur ?? 0), 0);
+        return (
+          <p data-testid="bom-products-price">
+            <b>Kaufteile mit Preisangabe: {fmtNum(sum)} €</b> ({bought.length} Stück, Richtpreise laut Quelle). Weitere Kosten (Holz, Dämmung, Elektrik-Kleinteile) stehen bei Presets im Reiter „Projekt“.
+          </p>
+        );
+      })()}
       <p className={payload === null ? "hint" : ""}>
         {payload === null
           ? "Zuladungsprüfung nicht möglich: zulässige Gesamtmasse (F.2) und Leermasse (G) des konkreten Fahrzeugs sind UNBEKANNT. Bitte im Reiter „Fahrzeug“ → „Gewicht“ eintragen."
@@ -235,10 +245,11 @@ export function AboutDialog() {
       </ul>
       <h4>Bedienung</h4>
       <ul>
-        <li>Linke Maustaste ziehen: Kamera drehen · Rechte Maustaste: verschieben · Mausrad: Zoom</li>
+        <li>Linke Maustaste ziehen: Kamera drehen · Rechte Maustaste auf leerer Fläche: Kamera verschieben · Mausrad: Zoom</li>
+        <li>Möbel mit gedrückter <b>rechter</b> Maustaste ziehen = verschieben (mit Umschalt: Höhe)</li>
         <li>Klick auf Möbel: Baugruppe · zweiter Klick: Einzelteil · Strg+Klick: Mehrfachauswahl</li>
-        <li>Schublade mit der Maus ziehen oder auf den Griff klicken</li>
-        <li>Tastatur: Strg+Z/Y, Strg+S, Strg+D, Strg+G, Entf, F (Fokus), W/E (Verschieben/Drehen), M (Messen), Esc</li>
+        <li>Schublade mit der rechten Maustaste ziehen oder auf den Griff klicken</li>
+        <li>Tastatur: Strg+Z/Y, Strg+S, Strg+D, Strg+G, Entf, F (Fokus), V/T (Verschieben/Drehen), B (Zeichnen), M (Messen), K (Kollisionsprüfung an/aus), N (Neues Bauteil), W/A/S/D/Q/E (Kamera), Esc</li>
       </ul>
       <h4>Farben im Fahrzeug</h4>
       <ul>
@@ -263,6 +274,7 @@ export const PART_TYPES: { id: string; label: string; size: Vec3; materialId: st
   { id: "mattress", label: "Matratze / Polster", size: { x: 1200, y: 1900, z: 100 }, materialId: "upholstery", kind: "solid" },
   { id: "panel", label: "Holzplatte", size: { x: 600, y: 400, z: 15 }, materialId: "birch", kind: "panel" },
   { id: "cabinet", label: "Schrank mit Schubladen (Assistent)", size: { x: 600, y: 500, z: 450 }, materialId: "birch", kind: "cabinet" },
+  { id: "drawer", label: "Eigener Auszug (Auszug-Editor)", size: { x: 600, y: 500, z: 450 }, materialId: "birch", kind: "cabinet" },
   { id: "free", label: "Frei (Quader)", size: { x: 300, y: 300, z: 300 }, materialId: "plastic", kind: "solid" },
 ];
 
@@ -281,7 +293,7 @@ export function NewPartDialog() {
   const pickProduct = (id: string) => {
     const pr = findProduct(id)!;
     setProductId(id);
-    setTypeId(pr.kind === "fridge" ? "fridge" : "power");
+    setTypeId(pr.kind === "fridge" ? "fridge" : pr.kind === "power" ? "power" : "free");
     setName(`${pr.manufacturer} ${pr.model}`);
     setSize({ ...pr.size });
     setMaterialId("plastic");
@@ -296,6 +308,10 @@ export function NewPartDialog() {
     setMaterialId(t.materialId);
   };
   const create = () => {
+    if (type.id === "drawer") {
+      setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: null });
+      return;
+    }
     if (type.kind === "cabinet") {
       setUi({ dialog: "cabinet", cabinetPreset: "drawer1" });
       return;
@@ -314,7 +330,7 @@ export function NewPartDialog() {
       } else id = addSolid(d, { name, size, position: pos, materialId, ...(productId ? { productId } : {}) }).id;
     });
     if (id) useStore.getState().select([id]);
-    useStore.getState().toast("success", `„${name}“ eingefügt. Zum Verschieben einfach mit der Maus ziehen oder Pfeiltasten nutzen.`);
+    useStore.getState().toast("success", `„${name}“ eingefügt. Zum Verschieben mit der rechten Maustaste ziehen oder Pfeiltasten nutzen.`);
     close();
   };
   const invalid = size.x <= 0 || size.y <= 0 || size.z <= 0 || !name.trim();
@@ -334,7 +350,7 @@ export function NewPartDialog() {
             <button key={pr.id} className={`type-card ${pr.id === productId ? "active-card" : ""}`} onClick={() => pickProduct(pr.id)} data-testid={`np-product-${pr.id}`}>
               {pr.manufacturer} {pr.model}
               <small>
-                {pr.kind === "fridge" ? "Kühlbox" : "Powerstation"} · {pr.spec}
+                {PRODUCT_KIND_LABEL[pr.kind]} · {pr.spec}
               </small>
             </button>
           ))}
@@ -381,7 +397,7 @@ export function NewPartDialog() {
       <div className="modal-foot">
         <button onClick={close}>Abbrechen</button>
         <button className="primary" disabled={invalid} onClick={create} data-testid="np-create">
-          {type.kind === "cabinet" ? "Zum Möbel-Assistenten" : "Einfügen"}
+          {type.id === "drawer" ? "Zum Auszug-Editor" : type.kind === "cabinet" ? "Zum Möbel-Assistenten" : "Einfügen"}
         </button>
       </div>
     </Modal>
