@@ -194,12 +194,27 @@ function usePartPointer(node: PartNode) {
       const ctrl = controls as unknown as { enabled: boolean } | null;
       const rect = gl.domElement.getBoundingClientRect();
       const raycaster = new Raycaster();
+      /** Zugebene: waagerecht (Boden) oder senkrecht zur Kamera-Blickrichtung (Höhe). */
+      const dragPlane = (vertical: boolean, through: Vector3): Plane => {
+        let normal = new Vector3(0, 1, 0);
+        if (vertical) {
+          const camDir = new Vector3();
+          camera.getWorldDirection(camDir);
+          normal = new Vector3(camDir.x, 0, camDir.z);
+          if (normal.lengthSq() < 1e-8) normal = new Vector3(0, 0, 1);
+          normal.normalize();
+        }
+        return new Plane().setFromNormalAndCoplanarPoint(normal, through);
+      };
       const hitAt = (cx: number, cy: number, plane: Plane): Vector3 | null => {
         const ndc = new Vector2(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(ndc, camera);
         return raycaster.ray.intersectPlane(plane, new Vector3());
       };
-      if (rightButton && joint && joint.joint!.type === "prismatic" && !node.locked) {
+      // Strg (oder Umschalt) + rechte Maustaste: ganze Baugruppe in der Höhe verschieben – auch wenn eine Schublade getroffen wurde
+      const heightKey = (ev: { ctrlKey: boolean; shiftKey: boolean; metaKey: boolean }) => ev.ctrlKey || ev.metaKey || ev.shiftKey;
+      const wantHeight = rightButton && heightKey(e.nativeEvent);
+      if (rightButton && !wantHeight && joint && joint.joint!.type === "prismatic" && !node.locked) {
         const obj = objectRegistry.get(joint.id);
         if (obj) {
           obj.updateWorldMatrix(true, false);
@@ -216,22 +231,16 @@ function usePartPointer(node: PartNode) {
         }
       }
       // Freies Verschieben: Ziehen auf einem Möbel (nicht Schublade) verschiebt die ganze Baugruppe
-      // auf der Bodenebene mit Fangraster; mit gedrückter Umschalttaste in der Höhe.
+      // auf der Bodenebene mit Fangraster; mit gedrückter Strg- oder Umschalttaste in der Höhe.
+      // Die Taste darf auch während des Ziehens gedrückt/losgelassen werden.
       let moveSetup: null | { id: string; obj: Object3D; start: Vec3; plane: Plane; startHit: Vector3; vertical: boolean } = null;
       if (rightButton && !dragSetup && !st.ui.measureMode) {
         const topId = topLevel(node.id);
         const top = st.project.nodes.find((n) => n.id === topId);
         const obj = objectRegistry.get(topId);
         if (top && !top.locked && obj && !hasLockedAncestor(node.id)) {
-          const vertical = e.nativeEvent.shiftKey;
-          let normal = new Vector3(0, 1, 0);
-          if (vertical) {
-            const camDir = new Vector3();
-            camera.getWorldDirection(camDir);
-            normal = new Vector3(camDir.x, 0, camDir.z).normalize();
-            if (normal.lengthSq() < 1e-8) normal = new Vector3(0, 0, 1);
-          }
-          const plane = new Plane().setFromNormalAndCoplanarPoint(normal, e.point.clone());
+          const vertical = wantHeight;
+          const plane = dragPlane(vertical, e.point.clone());
           moveSetup = { id: topId, obj, start: { ...top.transform.position }, plane, startHit: e.point.clone(), vertical };
         }
       }
@@ -244,6 +253,17 @@ function usePartPointer(node: PartNode) {
           if (moveSetup) useStore.getState().select([moveSetup.id]);
         }
         if (moved && moveSetup) {
+          const vertical = heightKey(ev);
+          if (vertical !== moveSetup.vertical) {
+            // Modus gewechselt: von der aktuellen Lage aus mit neuer Ebene weiterziehen
+            const here = hitAt(ev.clientX, ev.clientY, moveSetup.plane);
+            if (here) {
+              if (lastPos) moveSetup.start = lastPos;
+              moveSetup.vertical = vertical;
+              moveSetup.plane = dragPlane(vertical, here);
+              moveSetup.startHit = here.clone();
+            }
+          }
           const hit = hitAt(ev.clientX, ev.clientY, moveSetup.plane);
           if (!hit) return;
           const a = worldToCad(moveSetup.startHit.clone());

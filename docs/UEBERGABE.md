@@ -33,7 +33,7 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - Helles, ruhiges Standard-Design; realistische Materialoberflächen (prozedural, offline): Holzmaserung entlang Faserrichtung, gebürstetes Metall, Stoff, Filz, Schaum.
 - Fahrzeug-Außenmodell (`src/viewport/VanModel.tsx`): gerundete Karosserie aus Seitenprofil, Räder mit schwarzen Stahlfelgen, Scheiben, Leuchten, Stoßfänger, Schutzleisten, Spiegel, Dachträger. Schnittansicht (zugewandte Wand transparent). **Reine Darstellung** – Lage aus bestätigten Außenmaßen, Konturen nach Fotos GESCHÄTZT; Kollisionsprüfung nutzt weiterhin nur `vehicle/geometry.ts`. Schalter „Karosserie“.
 - Fahrerhaus-Modell: Fahrersitz, Doppel-Beifahrerbank (2 Kopfstützen), Armaturenbrett unter der Scheibe, Lenkrad, Mittelkonsole, Bildschirm. Die Kollisions-Freihaltehüllen der Sitze bleiben als dezente Hüllen sichtbar.
-- Verschieben: Möbel direkt mit der Maus auf der Bodenebene ziehen (Fangraster), Umschalt = Höhe; Pfeiltasten = Rasterschritt (Umschalt ×10), Bild↑/↓ = Höhe, R = 90° drehen. Gizmo vergrößert.
+- Verschieben: Möbel direkt mit der Maus auf der Bodenebene ziehen (Fangraster), Strg oder Umschalt = Höhe (auch während des Ziehens umschaltbar); Pfeiltasten = Rasterschritt (Umschalt ×10), Bild↑/↓ = Höhe, R = 90° drehen. Gizmo vergrößert.
 - „＋ Neues Bauteil“ (Toolbar, Bibliothek, Taste N): Typ (Kühlbox, Powerstation, Batterie, Wassertank, Toilette, Kocher, Staubox, Matratze, Holzplatte, Schrank → Assistent, frei), Maße, Material, Platzierung.
 - E2E-Tests N1 (neues Bauteil) und N2 (Ziehen + Pfeiltasten) ergänzt.
 - Radausschnitt der Außenhaut nur im Radhaus (270 mm je Seite), keine durchgehende „Rolle“ mehr.
@@ -79,7 +79,7 @@ CSV-Export (Excel), JSON- und GLB-Export.
 
 ### Ergänzungen 10.12.2026, Teil 2 (Browser-Version, Verschieben mit rechter Maustaste)
 - Enthält PR 1 (Kollision/Auszug-Editor/Raster) und PR 2 (Presets/Tag-Nacht) zusammengeführt.
-- **Verschieben nur mit der rechten Maustaste** (Nutzerwunsch): rechte Taste auf Möbel = Baugruppe auf dem Boden ziehen (Umschalt = Höhe), auf Schublade = Auszug ziehen. Linke Taste: Auswahl, Griff-Klick, Kamera drehen. Rechte Taste auf leerer Fläche: Kamera verschieben. Kein Verschiebe-Gizmo mehr (Dreh-Gizmo mit T bleibt). Kontextmenü auf der 3D-Fläche unterdrückt (`src/viewport/NodesView.tsx`, `Viewport.tsx`).
+- **Verschieben nur mit der rechten Maustaste** (Nutzerwunsch): rechte Taste auf Möbel = Baugruppe auf dem Boden ziehen (Strg/Umschalt = Höhe, auch auf einer Schublade: dann ganze Baugruppe), auf Schublade = Auszug ziehen. Linke Taste: Auswahl, Griff-Klick, Kamera drehen. Rechte Taste auf leerer Fläche: Kamera verschieben. Kein Verschiebe-Gizmo mehr (Dreh-Gizmo mit T bleibt). Kontextmenü auf der 3D-Fläche unterdrückt (`src/viewport/NodesView.tsx`, `Viewport.tsx`).
 - **Browser-Version**: `npm run build:web` → `dist-web/VanForge3D.html` (eine Datei, alles eingebettet, offline per Doppelklick; CI lädt sie als Artefakt „VanForge3D-Browser“ hoch).
   Speichern/Öffnen im Browser: in Chromium-Browsern (Chrome, Edge, Opera GX) echter Datei-Dialog über die File System Access API, Strg+S schreibt danach in dieselbe Datei; sonst Download bzw. Dateiauswahl. Autosave und eigene Vorlagen im `localStorage` des Browsers.
   Eingebettet in einem iframe (Claude-Artifact): eigener Rückfrage-Dialog statt `window.confirm` (`src/ui/confirm.ts`), Downloads über die `downloads`-Funktion des Artifacts.

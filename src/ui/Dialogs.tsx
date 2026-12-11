@@ -246,7 +246,7 @@ export function AboutDialog() {
       <h4>Bedienung</h4>
       <ul>
         <li>Linke Maustaste ziehen: Kamera drehen · Rechte Maustaste auf leerer Fläche: Kamera verschieben · Mausrad: Zoom</li>
-        <li>Möbel mit gedrückter <b>rechter</b> Maustaste ziehen = verschieben (mit Umschalt: Höhe)</li>
+        <li>Möbel mit gedrückter <b>rechter</b> Maustaste ziehen = verschieben (mit <b>Strg</b> oder Umschalt: Höhe)</li>
         <li>Klick auf Möbel: Baugruppe · zweiter Klick: Einzelteil · Strg+Klick: Mehrfachauswahl</li>
         <li>Schublade mit der rechten Maustaste ziehen oder auf den Griff klicken</li>
         <li>Tastatur: Strg+Z/Y, Strg+S, Strg+D, Strg+G, Entf, F (Fokus), V/T (Verschieben/Drehen), B (Zeichnen), M (Messen), K (Kollisionsprüfung an/aus), N (Neues Bauteil), W/A/S/D/Q/E (Kamera), Esc</li>
