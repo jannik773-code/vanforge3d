@@ -9,6 +9,7 @@ import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
 import type { GroupNode, LivingMode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
 import { DEG2RAD, roundTo, snap } from "../core/units";
 import { useStore } from "../state/store";
+import { WindowModel } from "./windowModel";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
 
 interface Ctx {
@@ -85,6 +86,17 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   useEffect(() => () => geometry.dispose(), [geometry]);
   const map = useMemo(() => textureFor(look, color), [look, color]);
   const surf = surfaceOf(look);
+  if (product?.kind === "window") {
+    // Fenster: eigenes Modell an der Außenhaut; der Quader bleibt unsichtbar als Griff zum Auswählen/Verschieben
+    return (
+      <group>
+        <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} geometry={geometry} onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+        </mesh>
+        <WindowModel node={node} selected={selected || collided} />
+      </group>
+    );
+  }
   return (
     <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
       <meshStandardMaterial

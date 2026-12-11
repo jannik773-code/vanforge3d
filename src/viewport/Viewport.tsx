@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useVanShape } from "./windowModel";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerformanceMonitor, PerspectiveCamera, TransformControls } from "@react-three/drei";
 import { Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
@@ -351,6 +352,7 @@ export function Viewport() {
   // Szenerie nur in Perspektive/Augenhöhe; die globale Schnittebene würde sonst auch Himmel und Gelände schneiden
   const scenery = sceneryPref && !ortho && !sectionOn;
   const van = useMemo(() => vanDims(measurements), [measurements]);
+  useEffect(() => useVanShape.getState().set(van), [van]);
   const sceneCenter = useMemo(() => cadToThree({ x: 0, y: van ? (van.y0 + van.y1) / 2 : L / 2, z: -sill }), [van, L, sill]);
   const interiorLight = useMemo(() => cadToThree({ x: 0, y: L * 0.45, z: H - 120 }), [L, H]);
   // Bildschärfe automatisch anpassen, falls die Grafikkarte nicht hinterherkommt (Planung bleibt flüssig)

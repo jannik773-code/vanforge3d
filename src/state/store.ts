@@ -52,6 +52,8 @@ export interface UiState {
   drawerEditorTemplate: string | null;
   /** Natur-Szenerie (Himmel, Wiese, Wald, Berge) um das Fahrzeug – nur Darstellung, lokal gemerkt */
   scenery: boolean;
+  /** Aufstellfenster: Zielzustand aufgestellt/zu – nur Darstellung */
+  windowsOpen: boolean;
 }
 
 export interface Toast {
@@ -140,6 +142,7 @@ export const useStore = create<State>((set, get) => ({
     rearDoorOpen: false,
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
     scenery: readPref("vanforge.scenery", true),
+    windowsOpen: false,
     drawerEditorTarget: null,
     drawerEditorTemplate: null,
     planningTab: "weight",

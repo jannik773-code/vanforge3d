@@ -172,7 +172,8 @@ table.bom tr.muted { color: var(--muted); }
 .sk-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sk-len { color: var(--muted); font-variant-numeric: tabular-nums; }
 button.mini { font-size: 11px; padding: 1px 6px; min-height: 0; }
-.vf-closed-car .scene-label.veh { display: none; }
+.vf-closed-car .scene-label.veh,
+.vf-no-dims .scene-label.veh { display: none; }
 /* Auszug-Editor */
 .dz-starters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
 .dz-starters .type-card { padding: 6px 10px; }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
+import { WINDOW_HOLE_GLSL, windowHoleUniforms } from "./windowModel";
 import { useFrame } from "@react-three/fiber";
 import { useStore } from "../state/store";
-import { BackSide, BufferGeometry, CanvasTexture, type Group, DoubleSide, FrontSide, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, MeshPhysicalMaterial, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
+import { BackSide, BufferGeometry, CanvasTexture, type Group, DoubleSide, FrontSide, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, type Material, Matrix4, MeshPhysicalMaterial, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Line, RoundedBox } from "@react-three/drei";
 import type { ResolvedMeasurement } from "../vehicle/types";
@@ -125,6 +126,53 @@ export function slideDoorPanel(d: VanDims) {
   return { rear, front, bottom, top };
 }
 
+/** Lichte Schiebetüröffnung (mm, Fahrzeugkoordinaten): Boden 0 = Ladekante. */
+export function slideOpening(d: VanDims) {
+  return { rear: d.door.front - d.door.width, front: d.door.front, bottom: -48, top: Math.min(d.door.height, d.zr - 140) };
+}
+
+/**
+ * Türrahmen der Schiebetür: lackierte Laibung (vorne, hinten, oben) mit Gummidichtung und
+ * Einstiegsschwelle mit Trittschutzleiste – schließt die Wandstärke zwischen Außenhaut und Innenraum.
+ */
+function SlideDoorJamb({ d, paint }: { d: VanDims; paint: MeshPhysicalMaterial }) {
+  const m = vanMats();
+  const op = slideOpening(d);
+  const xin = d.hw - 172;
+  const g = useMemo(() => {
+    const zs = [op.bottom, (op.bottom + op.top) / 2, op.top];
+    const outAt = (y: number) => Math.min(...zs.map((z) => sideX(d, y, z))) - 3;
+    const xr = outAt(op.rear);
+    const xf = outAt(op.front);
+    const xt = Math.min(sideX(d, op.rear, op.top), sideX(d, op.front, op.top)) - 3;
+    const xs = Math.min(sideX(d, op.rear, op.bottom), sideX(d, op.front, op.bottom)) - 1;
+    return { xr, xf, xt, xs };
+  }, [d, op.rear, op.front, op.top, op.bottom]);
+  const B = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: Material, key: string) => (
+    <mesh key={key} position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]} material={mat} castShadow receiveShadow>
+      <boxGeometry args={[Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)]} />
+    </mesh>
+  );
+  return (
+    <group>
+      {/* Laibung (Blech, lackiert) */}
+      {B(xin, g.xr, op.rear - 3, op.rear, op.bottom, op.top, paint, "jr")}
+      {B(xin, g.xf, op.front, op.front + 3, op.bottom, op.top, paint, "jf")}
+      {B(xin, g.xt, op.rear, op.front, op.top, op.top + 3, paint, "jt")}
+      {/* Gummidichtung umlaufend an der Außenkante */}
+      {B(g.xr - 26, g.xr - 4, op.rear, op.rear + 9, op.bottom + 10, op.top - 4, m.rubber, "sr")}
+      {B(g.xf - 26, g.xf - 4, op.front - 9, op.front, op.bottom + 10, op.top - 4, m.rubber, "sf")}
+      {B(g.xt - 26, g.xt - 4, op.rear, op.front, op.top - 9, op.top, m.rubber, "st")}
+      {/* Einstiegsschwelle: Trittschutzleiste (Kunststoff) auf Bodenhöhe bis zur Außenhaut, Stirnseite bis zum Schweller */}
+      {B(xin - 6, g.xs + 2, op.rear, op.front, -6, 4, m.trim, "step")}
+      {B(g.xs - 6, g.xs + 2, op.rear, op.front, op.bottom, -6, m.trim, "stepFace")}
+      {Array.from({ length: Math.max(0, Math.floor((g.xs - xin) / 22)) }, (_, i) => B(xin + 8 + i * 22, xin + 16 + i * 22, op.rear + 20, op.front - 20, 4, 6.5, m.rubber, `rib${i}`))}
+      {/* Unterkante Öffnung: Dichtung auf der Schwelle */}
+      {B(g.xs - 30, g.xs - 8, op.rear + 9, op.front - 9, 4, 14, m.rubber, "sb")}
+    </group>
+  );
+}
+
 /** Öffnungsweg: erst ausstellen (nach außen), dann nach hinten schieben. t = 0 (zu) … 1 (offen). */
 export function slideDoorOffset(t: number, travel: number): { out: number; back: number } {
   const ss = (a: number, b: number, x: number) => {
@@ -175,6 +223,8 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
   useEffect(() => () => [geo.outer, geo.inner, geo.gap, geo.emboss, geo.strip, geo.handleWell].forEach((g) => g?.dispose()), [geo]);
   useFrame((_, dt) => {
     const target = open ? 1 : 0;
+    // Ausschnitt jedes Bild melden: nach Neuaufbau der Karosserie (z. B. Maßänderung) bleibt die Öffnung sonst zu
+    onProgress(t.current);
     if (t.current === target) return;
     const step = Math.min(dt, 0.05) / 1.1; // ca. 1,1 s für den ganzen Weg
     t.current = target > t.current ? Math.min(target, t.current + step) : Math.max(target, t.current - step);
@@ -242,7 +292,9 @@ export function VanExterior({ d, xray, night = false }: { d: VanDims; xray: bool
   const paintSide = usePaint(opacity);
   // Türausschnitte (Schiebetür, Hecktüren) per Shader, solange die Tür offen ist; Fensterausschnitte immer
   const holes = useHoles(d);
-  const slideHole = useMemo(() => ({ min: new Vector3(hw - 170, panel.rear + 2, panel.bottom + 2), max: new Vector3(hw + 60, panel.front - 2, panel.top - 2) }), [hw, panel.rear, panel.front, panel.bottom, panel.top]);
+  // Ausschnitt = lichte Türöffnung (Einstieg bis knapp unter Bodenhöhe); darunter bleibt der Schweller stehen
+  const op = slideOpening(d);
+  const slideHole = useMemo(() => ({ min: new Vector3(hw - 170, op.rear, op.bottom), max: new Vector3(hw + 60, op.front, op.top) }), [hw, op.rear, op.front, op.bottom, op.top]);
   const rear = rearDoorDims(d);
   const rearHole = useMemo(() => ({ min: new Vector3(-rear.edge(rear.z0) - 5, y0 - 80, rear.z0 - 5), max: new Vector3(rear.edge(rear.z0) + 5, y0 + 45, rear.z1 + 5) }), [rear, y0]);
   const contour = useMemo(() => new EdgesGeometry(body, 28), [body]);
@@ -258,6 +310,7 @@ export function VanExterior({ d, xray, night = false }: { d: VanDims; xray: bool
       <mesh geometry={body} castShadow={!xray} receiveShadow renderOrder={2}>
         <meshPhysicalMaterial key={solid ? "solid" : "glass"} {...paintProps(opacity)} side={FrontSide} onBeforeCompile={holes.patch} customProgramCacheKey={holes.key} />
       </mesh>
+      {solid && <SlideDoorJamb d={d} paint={paintSide} />}
       <SlidingDoor d={d} opacity={opacity} onProgress={(t) => holes.set(0, t > 0.001 ? slideHole : null)} />
       <RearDoors d={d} opacity={opacity} onProgress={(t) => holes.set(1, t > 0.001 ? rearHole : null)} />
       {/* Silhouette und Kanten nur bei durchsichtigem Blech – beim geschlossenen Auto wirkt es wie ein Foto */}
@@ -327,7 +380,7 @@ function useHoles(d: VanDims) {
       uWsW: { value: new Vector2(halfWidthAt(d, by, bz) - 105, halfWidthAt(d, ty, tz) - 115) },
     };
     return {
-      key: () => "vf-holes2",
+      key: () => "vf-holes3",
       patch: (shader: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
         shader.uniforms.uHoleMin = uniforms.uHoleMin;
         shader.uniforms.uHoleMax = uniforms.uHoleMax;
@@ -336,12 +389,15 @@ function useHoles(d: VanDims) {
         shader.uniforms.uWsA = { value: new Vector2(by + 30, bz + 20) };
         shader.uniforms.uWsB = { value: new Vector2(ty + 30, tz - 30) };
         shader.uniforms.uWsW = uniforms.uWsW;
+        shader.uniforms.uWhMin = windowHoleUniforms.uWhMin;
+        shader.uniforms.uWhMax = windowHoleUniforms.uWhMax;
         shader.vertexShader = "varying vec3 vCadPos;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvCadPos = position;");
         shader.fragmentShader =
           /* glsl */ `varying vec3 vCadPos;
           uniform vec3 uHoleMin[2]; uniform vec3 uHoleMax[2];
           uniform vec2 uWin[5]; uniform float uWinX;
           uniform vec2 uWsA; uniform vec2 uWsB; uniform vec2 uWsW;
+          ${WINDOW_HOLE_GLSL}
           bool vfInWin(vec3 p) {
             if (abs(p.x) < uWinX) return false;
             for (int i = 0; i < 5; i++) {
@@ -362,7 +418,7 @@ function useHoles(d: VanDims) {
           ` +
           shader.fragmentShader.replace(
             "void main() {",
-            "void main() {\n  for (int i = 0; i < 2; i++) { if (all(greaterThan(vCadPos, uHoleMin[i])) && all(lessThan(vCadPos, uHoleMax[i]))) discard; }\n  if (vfInWin(vCadPos) || vfInWs(vCadPos)) discard;",
+            "void main() {\n  for (int i = 0; i < 2; i++) { if (all(greaterThan(vCadPos, uHoleMin[i])) && all(lessThan(vCadPos, uHoleMax[i]))) discard; }\n  if (vfInWin(vCadPos) || vfInWs(vCadPos) || vfInWindowHole(vCadPos)) discard;",
           );
       },
       set: (i: number, box: { min: Vector3; max: Vector3 } | null) => {
@@ -567,6 +623,7 @@ function RearDoors({ d, opacity, onProgress }: { d: VanDims; opacity: number; on
   const t = useRef(0);
   useFrame((_, dt) => {
     const target = open ? 1 : 0;
+    onProgress(t.current);
     if (t.current === target) return;
     const step = Math.min(dt, 0.05) / 1.4;
     t.current = target > t.current ? Math.min(target, t.current + step) : Math.max(target, t.current - step);

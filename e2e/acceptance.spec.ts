@@ -428,6 +428,20 @@ test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({
   }
 });
 
+test("F1: Aufstellfenster im Preset aufstellen und schließen", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await expect(page.getByTestId("windows-toggle")).toHaveCount(0);
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
+  await page.getByTestId("windows-toggle").click();
+  await expect(page.getByTestId("windows-toggle")).toHaveText("Fenster schließen");
+  await page.waitForTimeout(1500);
+  await page.getByTestId("windows-toggle").click();
+  await expect(page.getByTestId("windows-toggle")).toHaveText("Fenster aufstellen");
+  await expect(page.locator("body")).toContainText("0 Konflikte");
+});
+
 test("W1: Browser – Speichern über Datei-Dialog, erneutes Speichern schreibt ohne Dialog in dieselbe Datei, Öffnen", async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
