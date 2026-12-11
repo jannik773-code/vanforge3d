@@ -479,3 +479,46 @@ test("W1: Browser – Speichern über Datei-Dialog, erneutes Speichern schreibt 
   await page.getByTestId("tree-Holzplatte 18 mm").click();
   await expect(page.getByTestId("size-x")).toHaveValue("777");
 });
+
+test("N4: Strg + rechte Maustaste verschiebt ein Möbel in der Höhe (Raster), Umschalten während des Ziehens", async ({ page }) => {
+  await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-type-box").click();
+  await page.getByTestId("np-create").click();
+  await page.getByTestId("tb-view").selectOption("left");
+  await page.waitForFunction(() => "__vanforgeNodes" in window);
+  await page.waitForTimeout(600);
+  const num = async (id: string) => Number((await page.getByTestId(id).inputValue()).replace(",", "."));
+  const screenOfBox = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __vanforgeScreenOf: (id: string) => { x: number; y: number } | null; __vanforgeNodes: () => { id: string; name: string }[] };
+      const n = w.__vanforgeNodes().find((k) => k.name === "Staubox / Kiste")!;
+      return w.__vanforgeScreenOf(n.id);
+    });
+  const [x0, y0, z0] = [await num("pos-x"), await num("pos-y"), await num("pos-z")];
+  const pos = await screenOfBox();
+  expect(pos).toBeTruthy();
+  await page.keyboard.down("Control");
+  await page.mouse.move(pos!.x, pos!.y);
+  await page.mouse.down({ button: "right" });
+  for (let i = 1; i <= 15; i++) await page.mouse.move(pos!.x + i * 4, pos!.y - i * 6);
+  await page.mouse.up({ button: "right" });
+  await page.keyboard.up("Control");
+  const [x1, y1, z1] = [await num("pos-x"), await num("pos-y"), await num("pos-z")];
+  // nur die Höhe ändert sich, im 10-mm-Raster
+  expect(z1 - z0).toBeGreaterThan(20);
+  expect(x1).toBe(x0);
+  expect(y1).toBe(y0);
+  expect(Math.abs(z1 % 10)).toBeLessThan(1e-6);
+  // Strg erst während des Ziehens drücken: erst waagerecht, dann senkrecht
+  await page.waitForTimeout(300);
+  const p2 = await screenOfBox();
+  await page.mouse.move(p2!.x, p2!.y);
+  await page.mouse.down({ button: "right" });
+  for (let i = 1; i <= 10; i++) await page.mouse.move(p2!.x + i * 6, p2!.y);
+  await page.keyboard.down("Control");
+  for (let i = 1; i <= 10; i++) await page.mouse.move(p2!.x + 60, p2!.y - i * 6);
+  await page.mouse.up({ button: "right" });
+  await page.keyboard.up("Control");
+  expect(Math.abs((await num("pos-x")) - x1)).toBeGreaterThan(20);
+  expect((await num("pos-z")) - z1).toBeGreaterThan(20);
+});
