@@ -155,6 +155,7 @@ export function Toolbar() {
       </div>
       <div className="tb-group right">
         <Btn label={ui.expert ? "Expertenmodus" : "Einfacher Modus"} title="Zwischen einfachem Modus und Expertenmodus wechseln" active={ui.expert} onClick={() => setUi({ expert: !ui.expert })} testId="tb-mode" />
+        <Btn label="✦ KI-Chat" title="Gemini-Chat als Seitenleiste ein/aus (Taste J) – kennt deinen aktuellen Ausbau" active={ui.chatOpen} onClick={() => setUi({ chatOpen: !ui.chatOpen })} testId="tb-chat" />
         <Btn label="Natur" title="Natur-Szenerie um das Fahrzeug ein/aus (Taste L) – Wiese, Wald, Berge, Himmel; nur Darstellung" active={ui.scenery} onClick={() => setUi({ scenery: !ui.scenery })} testId="tb-scenery" />
         <Btn label={ui.theme === "dark" ? "Hell" : "Dunkel"} title="Farbschema wechseln" onClick={() => setUi({ theme: ui.theme === "dark" ? "light" : "dark" })} />
         <Btn label="Info" title="Über VanForge 3D, Koordinatensystem, Hinweise" onClick={() => setUi({ dialog: "about" })} />

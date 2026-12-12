@@ -14,6 +14,7 @@ import { fmtNum } from "./ui/NumberField";
 import { PlanningDialog, WeightPill } from "./ui/Planning";
 import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
+import { GeminiChat } from "./ui/GeminiChat";
 
 function StatusBar() {
   const { issues, enabled: collisionOn } = useAnalysis();
@@ -119,6 +120,7 @@ function useKeyboard() {
         st.setUi({ collisionEnabled: on });
         st.toast("info", on ? "Kollisionsprüfung eingeschaltet." : "Kollisionsprüfung ausgeschaltet – Konflikte werden nicht mehr gemeldet (K schaltet wieder ein).");
       }
+      else if (k === "j") st.setUi({ chatOpen: !st.ui.chatOpen });
       else if (k === "l") st.setUi({ scenery: !st.ui.scenery });
       else if (k === "u") st.setLivingMode((st.project.mode ?? "day") === "day" ? "night" : "day");
     };
@@ -208,6 +210,7 @@ function SharedBanner() {
 export function App() {
   const dialog = useStore((s) => s.ui.dialog);
   const theme = useStore((s) => s.ui.theme);
+  const chatOpen = useStore((s) => s.ui.chatOpen);
   useKeyboard();
   useAutosave();
   useSharedLink();
@@ -216,12 +219,13 @@ export function App() {
       <Toolbar />
       <SharedBanner />
       {!sharedOnStart && <RestoreBanner />}
-      <div className="main">
+      <div className={`main ${chatOpen ? "with-chat" : ""}`}>
         <LeftPanel />
         <div className="center" onDragOver={(e) => e.preventDefault()} onDrop={handleLibraryDrop}>
           <Viewport />
         </div>
         <RightPanel />
+        {chatOpen && <GeminiChat />}
       </div>
       <StatusBar />
       <Toasts />

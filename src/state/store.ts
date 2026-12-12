@@ -54,6 +54,8 @@ export interface UiState {
   scenery: boolean;
   /** Aufstellfenster: Zielzustand aufgestellt/zu – nur Darstellung */
   windowsOpen: boolean;
+  /** KI-Chat (Gemini) als Seitenleiste rechts – lokal gemerkt */
+  chatOpen: boolean;
 }
 
 export interface Toast {
@@ -143,6 +145,7 @@ export const useStore = create<State>((set, get) => ({
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
     scenery: readPref("vanforge.scenery", true),
     windowsOpen: false,
+    chatOpen: readPref("vanforge.chatOpen", false),
     drawerEditorTarget: null,
     drawerEditorTemplate: null,
     planningTab: "weight",
@@ -226,6 +229,7 @@ export const useStore = create<State>((set, get) => ({
   setUi: (patch) => {
     if (patch.collisionEnabled !== undefined) writePref("vanforge.collisionEnabled", patch.collisionEnabled);
     if (patch.scenery !== undefined) writePref("vanforge.scenery", patch.scenery);
+    if (patch.chatOpen !== undefined) writePref("vanforge.chatOpen", patch.chatOpen);
     set((s) => ({ ui: { ...s.ui, ...patch } }));
   },
   setLivingMode: (mode) => {

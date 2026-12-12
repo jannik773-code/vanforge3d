@@ -544,3 +544,54 @@ test("Bibliothek: Kategorien auf-/zuklappen, Zustand gemerkt, Suche", async ({ p
   await page.getByTestId("lib-collapse-all").click();
   await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
 });
+
+test("KI-Chat: Gemini-Seitenleiste mit Schlüssel, Modellliste, Ausbau-Kontext und Streaming (API nachgebildet)", async ({ page }) => {
+  let sentBody = "";
+  let sentKey = "";
+  await page.route("https://generativelanguage.googleapis.com/v1beta/models?**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ models: [
+        { name: "models/gemini-flash-latest", supportedGenerationMethods: ["generateContent"] },
+        { name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent", "countTokens"] },
+        { name: "models/gemini-embedding-001", supportedGenerationMethods: ["embedContent"] },
+      ] }),
+    }),
+  );
+  await page.route("https://generativelanguage.googleapis.com/v1beta/models/*:streamGenerateContent**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+    sentBody = route.request().postData() ?? "";
+    sentKey = (await route.request().allHeaders())["x-goog-api-key"] ?? "";
+    const chunk = (t: string) => `data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: t }] } }] })}\r\n\r\n`;
+    await route.fulfill({ contentType: "text/event-stream", headers: { "access-control-allow-origin": "*" }, body: chunk("Dein Ausbau sieht **gut** aus.\n\n") + chunk("- Punkt eins\n- Punkt zwei") });
+  });
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await page.getByTestId("tb-chat").click();
+  await expect(page.getByTestId("chat-panel")).toBeVisible();
+  await expect(page.getByTestId("chat-settings-box")).toBeVisible();
+  await page.getByTestId("chat-key").fill("AIza-test-key");
+  await page.getByTestId("chat-key-save").click();
+  await expect(page.getByTestId("chat-settings-box")).toHaveCount(0);
+  await expect(page.locator("[data-testid=chat-model] option")).toHaveCount(0); // Einstellungen zu
+  await page.getByTestId("chat-settings").click();
+  await expect(page.locator("[data-testid=chat-model] option")).toHaveText(["gemini-flash-latest", "gemini-3.8-flash"]);
+  await page.getByTestId("chat-settings").click();
+  // Tasten im Chatfeld lösen keine App-Kürzel aus (J würde den Chat schließen)
+  await page.getByTestId("chat-input").fill("");
+  await page.getByTestId("chat-input").pressSequentially("Hallo j");
+  await expect(page.getByTestId("chat-panel")).toBeVisible();
+  await page.getByTestId("chat-input").press("Enter");
+  await expect(page.getByTestId("chat-msg-model")).toContainText("Punkt zwei");
+  await expect(page.getByTestId("chat-msg-model").locator("b")).toHaveText("gut");
+  await expect(page.getByTestId("chat-msg-model").locator("li")).toHaveCount(2);
+  expect(sentKey).toBe("AIza-test-key");
+  const body = JSON.parse(sentBody) as { systemInstruction: { parts: { text: string }[] }; contents: { role: string; parts: { text: string }[] }[] };
+  expect(body.systemInstruction.parts[0]!.text).toContain("Proace City");
+  expect(body.contents.at(-1)!.parts[0]!.text).toBe("Hallo j");
+  // Verlauf bleibt nach Neuladen erhalten, Chat-Leiste bleibt offen
+  await page.reload();
+  await expect(page.getByTestId("chat-msg-model")).toContainText("Punkt zwei");
+  await page.keyboard.press("j");
+  await expect(page.getByTestId("chat-panel")).toHaveCount(0);
+});
