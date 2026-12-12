@@ -128,8 +128,8 @@ function WheelZoom() {
       if (notches === 0) return;
       const zoomIn = notches < 0;
       const k = Math.abs(notches);
-      // Schrittweite in Szeneneinheiten (Meter): Anteil der Entfernung + Mindestschritt 5 cm rein, 15 cm raus
-      const step = (zoomIn ? d * 0.2 + 0.05 : d * 0.3 + 0.15) * k;
+      // Schrittweite in Szeneneinheiten (Meter): Anteil der Entfernung + Mindestschritt 1,5 cm rein, 5 cm raus
+      const step = (zoomIn ? d * 0.15 + 0.015 : d * 0.25 + 0.05) * k;
       const move = dir.clone().multiplyScalar(zoomIn ? step : -step);
       camera.position.add(move);
       // Drehpunkt: beim Hineinzoomen leicht zum Zeiger mitziehen, ganz nah komplett mitnehmen (Durchfliegen)
