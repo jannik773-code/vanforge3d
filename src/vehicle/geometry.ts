@@ -215,8 +215,11 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     c += l.thickness;
   }
   if (archT > 0) {
-    s.push({ ...box("layer-arch-L", "Radkastenverkleidung links", "layer", "layers", { x: -Wa.v / 2, y: ay0 - archT, z: floorT }, { x: -Wa.v / 2 + archT, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol) });
-    s.push({ ...box("layer-arch-R", "Radkastenverkleidung rechts", "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol) });
+    // Oberfläche = zuletzt aufgebrachte Radkastenschicht (bestimmt Material/Optik)
+    const archLayer = layers.filter((x) => x.enabled && x.zone === "wheelarch").at(-1);
+    const lid = archLayer ? { layerId: archLayer.id } : {};
+    s.push({ ...box("layer-arch-L", "Radkastenverkleidung links", "layer", "layers", { x: -Wa.v / 2, y: ay0 - archT, z: floorT }, { x: -Wa.v / 2 + archT, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
+    s.push({ ...box("layer-arch-R", "Radkastenverkleidung rechts", "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
   }
 
   const usable: UsableSpace = {

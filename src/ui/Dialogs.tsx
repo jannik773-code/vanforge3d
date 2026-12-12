@@ -9,6 +9,7 @@ import { useVehicle } from "../state/derived";
 import { actions } from "./actions";
 import { CABINET_PRESETS } from "./LeftPanel";
 import { NumberField, fmtNum } from "./NumberField";
+import { MaterialPicker } from "./MaterialPicker";
 
 export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
@@ -73,13 +74,7 @@ export function CabinetWizard() {
           <NumberField label="Plattenstärke" value={p.thickness} min={3} max={50} onCommit={(v) => up({ thickness: v })} testId="wiz-thickness" />
           <label className="field">
             <span className="field-label">Material</span>
-            <select value={p.materialId} onChange={(e) => up({ materialId: e.target.value, drawerMaterialId: e.target.value })}>
-              {materials.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <MaterialPicker materials={materials} value={p.materialId} onChange={(id) => up({ materialId: id, drawerMaterialId: id })} />
           </label>
           <label className="field">
             <span className="field-label">Platzierung</span>
@@ -373,13 +368,7 @@ export function NewPartDialog() {
             <NumberField label="Höhe (Z)" value={size.z} min={1} onCommit={(v) => setSize((s) => ({ ...s, z: v }))} testId="np-z" />
             <label className="field">
               <span className="field-label">Material</span>
-              <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} data-testid="np-material">
-                {materials.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+              <MaterialPicker materials={materials} value={materialId} onChange={setMaterialId} testId="np-material" />
             </label>
             <label className="field">
               <span className="field-label">Platzierung</span>

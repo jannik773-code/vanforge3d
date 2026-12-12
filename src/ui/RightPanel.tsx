@@ -10,6 +10,7 @@ import type { CollisionIssue, MotionResult } from "../core/analysis";
 import { descendantIds } from "../core/transforms";
 import { findProduct } from "../core/products";
 import { useDrawerTemplates } from "../core/drawerTemplates";
+import { MaterialPicker } from "./MaterialPicker";
 
 const STATUS_TEXT: Record<string, string> = { BESTAETIGT: "BESTÄTIGT", GEMESSEN: "GEMESSEN", ABGELEITET: "ABGELEITET", GESCHAETZT: "GESCHÄTZT", UNBEKANNT: "UNBEKANNT" };
 
@@ -111,13 +112,7 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
       )}
       <label className="field">
         <span className="field-label">Material</span>
-        <select value={node.materialId} disabled={node.locked} onChange={(e) => upd((n) => void (n.materialId = e.target.value))} data-testid="material">
-          {project.materials.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+        <MaterialPicker materials={project.materials} value={node.materialId} disabled={node.locked} onChange={(id) => upd((n) => void (n.materialId = id))} testId="material" />
       </label>
       {node.category === "panel" && (
         <>
@@ -193,13 +188,7 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
       <NumberField label="Rückwand" value={p.backThickness} min={3} max={30} onCommit={(v) => upd({ backThickness: v })} disabled={dis} />
       <label className="field">
         <span className="field-label">Material Korpus</span>
-        <select value={p.materialId} disabled={dis} onChange={(e) => upd({ materialId: e.target.value })}>
-          {materials.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+        <MaterialPicker materials={materials} value={p.materialId} disabled={dis} onChange={(id) => upd({ materialId: id })} />
       </label>
       <h4>Schubladen</h4>
       <NumberField label="Anzahl" unit="Stk" value={p.drawerCount} min={0} max={8} onCommit={(v) => upd({ drawerCount: Math.round(v) })} disabled={dis} testId="cab-drawers" />

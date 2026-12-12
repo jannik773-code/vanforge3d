@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createProject } from "../core/project";
+import { withBuiltinMaterials } from "../core/materials";
 import type { LivingMode, Project, SceneNode } from "../core/model";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
@@ -29,7 +30,7 @@ export interface UiState {
   measurePoints: { x: number; y: number; z: number }[];
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
-  leftTab: "library" | "tree" | "vehicle" | "layers";
+  leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
   dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning";
   planningTab: PlanningTab;
   /** Projekt wurde über einen geteilten Link geöffnet */
@@ -244,7 +245,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ project: p, dirty: true, animations: {}, ui: { ...s.ui, theme: mode === "night" ? "dark" : "light" } }));
     for (const n of p.nodes) if (n.type === "group" && n.joint?.modes) get().animateJoint(n.id, n.joint.modes[mode], 900);
   },
-  replaceProject: (p, path) => set({ project: p, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),
+  replaceProject: (p, path) => set({ project: withBuiltinMaterials(p), past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {
     const id = ++toastId;

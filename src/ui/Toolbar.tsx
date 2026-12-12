@@ -153,6 +153,11 @@ export function Toolbar() {
           <option value="instr">Bauanleitung als PDF …</option>
         </select>
       </div>
+      <div className="tb-group">
+        <Btn label="☰ Projekt" title="Projektstruktur: Bauteile, Baugruppen, Skizzen (öffnet links)" active={ui.leftTab === "tree"} onClick={() => setUi({ leftTab: "tree" })} testId="tab-tree" />
+        <Btn label="🚐 Fahrzeug" title="Fahrzeugdaten, Maße, Messassistent (öffnet links)" active={ui.leftTab === "vehicle"} onClick={() => setUi({ leftTab: "vehicle" })} testId="tab-vehicle" />
+        <Btn label="◧ Material" title="Material für Wände, Decke, Boden und Radkästen wählen (öffnet links)" active={ui.leftTab === "material"} onClick={() => setUi({ leftTab: "material" })} testId="tb-material" />
+      </div>
       <div className="tb-group right">
         <Btn label={ui.expert ? "Expertenmodus" : "Einfacher Modus"} title="Zwischen einfachem Modus und Expertenmodus wechseln" active={ui.expert} onClick={() => setUi({ expert: !ui.expert })} testId="tb-mode" />
         <Btn label="✦ KI-Chat" title="Gemini-Chat als Seitenleiste ein/aus (Taste J) – kennt deinen aktuellen Ausbau" active={ui.chatOpen} onClick={() => setUi({ chatOpen: !ui.chatOpen })} testId="tb-chat" />

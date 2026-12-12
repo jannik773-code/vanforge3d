@@ -179,6 +179,10 @@ export interface Material {
   defaultThickness?: number;
   sheetFormat?: { length: number; width: number } | null;
   builtin: boolean;
+  /** Oberflächenbild (prozedurale Textur), z. B. "wood-cathedral", "felt", "slats"; optional */
+  finish?: string;
+  /** Rubrik in der Materialauswahl, z. B. "Holz dunkel"; optional */
+  category?: string;
 }
 
 export interface ProjectSettings {

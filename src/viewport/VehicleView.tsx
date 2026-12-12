@@ -9,7 +9,7 @@ import type { ResolvedMeasurement } from "../vehicle/types";
 import { partPointer, worldToCad } from "./registry";
 import { windowHolePatch } from "./windowModel";
 import { CabInterior, VanExterior, vanDims } from "./VanModel";
-import { lookOf, makeBoxGeometry, textureFor, TILE_MM, type Look } from "./materialLook";
+import { lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 
 /** Ruhige, helle Fahrzeugdarstellung: Karosserie hellgrau, unbestätigte Teile warm getönt. */
 const COLORS = {
@@ -58,9 +58,12 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSol
   const envelope = s.kind === "seat" || s.id === "dashboard";
   const bodyShell = s.kind === "body" && s.zone !== "floor" && !envelope;
   const opacity = envelope ? 0.035 : s.kind === "opening" ? 0.05 : xray ? 0.12 : s.kind === "layer" ? 0.9 : s.zone === "floor" ? 1 : exterior && bodyShell ? 0.1 : unconfirmed ? 0.22 : 0.28;
-  const map = useMemo(() => (s.kind === "seat" ? null : s.kind === "layer" && layerLook ? textureFor(layerLook, "#ffffff") : null), [s.kind, layerLook]);
+  const tex = useMemo(() => (s.kind === "layer" && layerLook && layerColor ? texturesFor(layerLook, layerColor) : null), [s.kind, layerLook, layerColor]);
+  const map = tex?.map ?? null;
+  const surf = layerLook ? surfaceOf(layerLook) : null;
+  if (map) color = "#ffffff";
   const solidLook: Look | undefined = s.kind === "layer" ? layerLook : undefined;
-  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? TILE_MM[solidLook] : 1000, 0, s.id), [s.size, s.id, solidLook]);
+  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? tileOf(solidLook) : 1000, 0, s.id), [s.size, s.id, solidLook]);
   useEffect(() => () => geo.dispose(), [geo]);
   const matrix = useMemo(() => new Matrix4().copy(s.matrix).multiply(new Matrix4().makeTranslation(s.size.x / 2, s.size.y / 2, s.size.z / 2)), [s]);
   // Fensterausschnitte auch in Wand, Dämmung und Verkleidung (Durchblick von innen und außen)
@@ -90,7 +93,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSol
       }}
       userData={{ vehicleSolid: s.id, label: s.label }}
     >
-      <meshStandardMaterial key={map ? "tex" : "plain"} onBeforeCompile={holePatch} customProgramCacheKey={() => "vf-wh"} color={color} map={map} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : 0.55} metalness={0} envMapIntensity={0.5} />
+      <meshStandardMaterial key={map ? "tex" : "plain"} onBeforeCompile={holePatch} customProgramCacheKey={() => "vf-wh"} color={color} map={map} bumpMap={tex?.bump ?? null} bumpScale={surf?.bump ?? 1} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : map && surf ? surf.roughness : 0.55} metalness={map && surf ? surf.metalness : 0} envMapIntensity={0.5} />
       {s.kind !== "opening" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
       {envelope && <Edges color="#c3b59f" threshold={15} transparent opacity={0.45} />}
       {s.kind === "opening" && <Edges color="#86cfa6" />}
