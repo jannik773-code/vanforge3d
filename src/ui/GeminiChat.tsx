@@ -3,6 +3,7 @@ import { AI_SYSTEM_PROMPT, buildAiContext } from "../core/aiContext";
 import { DEFAULT_MODEL, FALLBACK_MODELS, GeminiError, KEY_URL, listModels, streamChat, type ChatTurn } from "../io/gemini";
 import { useAnalysis, useVehicle } from "../state/derived";
 import { useStore } from "../state/store";
+import { isEmbedded } from "./confirm";
 
 const LS_KEY = "vanforge.gemini.key";
 const LS_MODEL = "vanforge.gemini.model";
@@ -274,6 +275,12 @@ export function GeminiChat() {
         </button>
       </div>
 
+      {isEmbedded() && (
+        <div className="chat-embedded" data-testid="chat-embedded-note">
+          Hinweis: In der Online-Version auf claude.ai blockiert die Seite Verbindungen zu anderen Diensten – der Chat kann Gemini hier nicht erreichen. In der heruntergeladenen Datei
+          VanForge3D.html (und in der Desktop-App) funktioniert er.
+        </div>
+      )}
       {settingsOpen && (
         <div className="chat-settings" data-testid="chat-settings-box">
           <label>
