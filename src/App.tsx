@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Toolbar } from "./ui/Toolbar";
 import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
 import { RightPanel } from "./ui/RightPanel";
@@ -10,7 +10,6 @@ import { useAnalysis, useVehicle } from "./state/derived";
 import { actions } from "./ui/actions";
 import { readAutosave, writeAutosave, isTauri } from "./io/files";
 import { useCollisionHighlight } from "./viewport/NodesView";
-import { fmtNum } from "./ui/NumberField";
 import { PlanningDialog, WeightPill } from "./ui/Planning";
 import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
@@ -131,42 +130,47 @@ function useKeyboard() {
 
 function useAutosave() {
   const project = useStore((s) => s.project);
-  const dirty = useStore((s) => s.dirty);
   useEffect(() => {
-    if (!dirty) return;
+    // Jeder Projektstand wird gesichert (auch frisch geladene Presets), damit ein Neuladen der Seite nichts verliert
     const t = setTimeout(() => {
       writeAutosave(project).catch((e) => useStore.getState().toast("error", `Automatische Sicherung fehlgeschlagen: ${(e as Error).message}`));
-    }, 2000);
+    }, 800);
     return () => clearTimeout(t);
-  }, [project, dirty]);
+  }, [project]);
   useEffect(() => {
+    const flush = () => void writeAutosave(useStore.getState().project).catch(() => {});
     const onBefore = (e: BeforeUnloadEvent) => {
+      flush();
       if (useStore.getState().dirty) e.preventDefault();
     };
+    const onHide = () => document.visibilityState === "hidden" && flush();
     window.addEventListener("beforeunload", onBefore);
-    return () => window.removeEventListener("beforeunload", onBefore);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("beforeunload", onBefore);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+    };
   }, []);
 }
 
-function RestoreBanner() {
-  const [auto] = useState(() => readAutosave());
-  const [open, setOpen] = useState(!!auto && auto.project.nodes.length > 0);
-  if (!open || !auto) return null;
-  return (
-    <div className="banner">
-      Automatische Sicherung vom {new Date(auto.savedAt).toLocaleString("de-DE")} gefunden ({auto.project.meta.name}, {fmtNum(auto.project.nodes.length, 0)} Elemente).
-      <button
-        onClick={() => {
-          useStore.getState().replaceProject(auto.project, null);
-          useStore.setState({ dirty: true });
-          setOpen(false);
-        }}
-      >
-        Wiederherstellen
-      </button>
-      <button onClick={() => setOpen(false)}>Verwerfen</button>
-    </div>
-  );
+/** Beim Start den letzten Stand automatisch zurückholen (z. B. nach Neuladen der Online-Version). */
+function RestoreOnStart() {
+  useRestoreOnStart();
+  return null;
+}
+
+function useRestoreOnStart() {
+  useEffect(() => {
+    const auto = readAutosave();
+    if (!auto || auto.project.nodes.length === 0) return;
+    const st = useStore.getState();
+    if (st.project.nodes.length > 0) return;
+    st.replaceProject(auto.project, null);
+    useStore.setState({ dirty: true });
+    st.toast("info", `Letzter Stand wiederhergestellt (${auto.project.meta.name}, ${new Date(auto.savedAt).toLocaleString("de-DE")}).`);
+  }, []);
 }
 
 /** Geteilter Ausbau aus Link (#vf-…) oder Ansichtsdatei: beim Start und bei Änderung des Fragments laden. */
@@ -218,7 +222,7 @@ export function App() {
     <div className={`app theme-${theme}`}>
       <Toolbar />
       <SharedBanner />
-      {!sharedOnStart && <RestoreBanner />}
+      {!sharedOnStart && <RestoreOnStart />}
       <div className={`main ${chatOpen ? "with-chat" : ""}`}>
         <LeftPanel />
         <div className="center" onDragOver={(e) => e.preventDefault()} onDrop={handleLibraryDrop}>

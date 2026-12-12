@@ -112,6 +112,26 @@ function writePref(key: string, value: boolean) {
 }
 let toastId = 0;
 
+/** Ansichts-Einstellungen, die einen Neustart/Neuladen der Seite überleben (nicht Teil des Projekts). */
+const VIEW_PREFS_KEY = "vanforge.viewPrefs";
+const VIEW_PREF_FIELDS = ["showDimensions", "hidden", "xray", "expert", "bodyTransparency"] as const;
+type ViewPrefs = Partial<Pick<UiState, (typeof VIEW_PREF_FIELDS)[number]>>;
+function readViewPrefs(): ViewPrefs {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(VIEW_PREFS_KEY) ?? "{}") as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    if (typeof v.showDimensions === "boolean") out.showDimensions = v.showDimensions;
+    if (typeof v.xray === "boolean") out.xray = v.xray;
+    if (typeof v.expert === "boolean") out.expert = v.expert;
+    if (typeof v.bodyTransparency === "number") out.bodyTransparency = v.bodyTransparency;
+    if (v.hidden && typeof v.hidden === "object") out.hidden = v.hidden;
+    return out as ViewPrefs;
+  } catch {
+    return {};
+  }
+}
+const viewPrefs = readViewPrefs();
+
 export const useStore = create<State>((set, get) => ({
   project: createProject(),
   past: [],
@@ -127,7 +147,6 @@ export const useStore = create<State>((set, get) => ({
     focusNonce: 0,
     transformMode: "translate",
     xray: false,
-    hidden: { roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false, exterior: false },
     expert: false,
     theme: "light",
     measureMode: false,
@@ -151,6 +170,11 @@ export const useStore = create<State>((set, get) => ({
     drawerEditorTemplate: null,
     planningTab: "weight",
     sharedView: false,
+    ...viewPrefs,
+    hidden: {
+      ...{ roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false, exterior: false },
+      ...(viewPrefs.hidden ?? {}),
+    },
   },
   commit: (_label, fn) => {
     const cur = get().project;
@@ -254,3 +278,18 @@ export const useStore = create<State>((set, get) => ({
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));
+
+// Ansichts-Einstellungen bei jeder Änderung merken
+let lastPrefs = "";
+useStore.subscribe((s) => {
+  const v: Record<string, unknown> = {};
+  for (const k of VIEW_PREF_FIELDS) v[k] = s.ui[k];
+  const json = JSON.stringify(v);
+  if (json === lastPrefs) return;
+  lastPrefs = json;
+  try {
+    globalThis.localStorage?.setItem(VIEW_PREFS_KEY, json);
+  } catch {
+    /* Speicher nicht verfügbar – gilt nur für diese Sitzung */
+  }
+});

@@ -597,3 +597,40 @@ test("KI-Chat: Gemini-Seitenleiste mit Schlüssel, Modellliste, Ausbau-Kontext u
   await page.keyboard.press("j");
   await expect(page.getByTestId("chat-panel")).toHaveCount(0);
 });
+
+test("P2: Aufklappen der Presets lädt nichts; Preset nur mit Rückfrage, Rückgängig; Neuladen behält Stand und Ansicht", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.getByTestId("lib-panel-v").click();
+  await page.getByRole("button", { name: "Maße", exact: true }).click();
+  await page.getByTestId("tab-tree").click();
+  const rows = page.locator("[data-testid^='tree-']");
+  const before = await rows.count();
+  expect(before).toBeGreaterThan(0);
+  // nur die Rubrik auf- und zuklappen: Projekt und Ansicht bleiben
+  await page.getByTestId("tab-library").click();
+  for (let i = 0; i < 4; i++) await page.getByTestId("lib-head-presets").click();
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before);
+  await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
+  // Preset laden: Rückfrage ablehnen → nichts passiert
+  await page.getByTestId("tab-library").click();
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before);
+  // annehmen → Preset geladen, Maße bleiben aus, Strg+Z holt den alten Stand zurück
+  await page.getByTestId("tab-library").click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
+  await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
+  await page.keyboard.press("Control+z");
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before);
+  // Neuladen der Seite: letzter Stand und Ansicht kommen zurück
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
+});
