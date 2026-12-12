@@ -400,11 +400,11 @@ export function Wheel({ x, y, z, side }: { x: number; y: number; z: number; side
 /** Radhausschale: schwarzer Kunststoff im Radausschnitt (verdeckt das Innere). */
 export function ArchLiner({ d, axle, side }: { d: VanDims; axle: number; side: 1 | -1 }) {
   const geo = useGeo(() => {
-    const g = new CylinderGeometry(ARCH_R - 4, ARCH_R - 4, 330, 40, 1, true, -1.9, 3.8);
+    const g = new CylinderGeometry(ARCH_R - 4, ARCH_R - 4, 290, 40, 1, true, -1.9, 3.8);
     return g;
   }, []);
   // Achse Y -> X; Bogen oben
-  return <mesh geometry={geo} material={vanMats().liner} rotation={[0, 0, Math.PI / 2]} position={[side * (d.hw - 168), axle, d.zg + d.wheelR]} />;
+  return <mesh geometry={geo} material={vanMats().liner} rotation={[0, 0, Math.PI / 2]} position={[side * (d.hw - 150), axle, d.zg + d.wheelR]} />;
 }
 
 // ---------------------------------------------------------------- Front

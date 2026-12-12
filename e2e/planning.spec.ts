@@ -12,7 +12,11 @@ test.beforeEach(async ({ page }) => {
     delete w.showOpenFilePicker;
   });
   await page.goto("/");
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => {
+    localStorage.clear();
+    // Bibliothek: Kategorien sind standardmäßig zugeklappt – Presets für den Test aufklappen
+    localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["presets"]));
+  });
   await page.reload();
   await expect(page.getByTestId("viewport").locator("canvas")).toBeVisible();
   page.on("dialog", (d) => d.accept());

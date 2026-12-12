@@ -8,6 +8,7 @@ import type { Material } from "../core/model";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import { partPointer, worldToCad } from "./registry";
 import { windowHolePatch } from "./windowModel";
+import { CargoInterior } from "./CargoInterior";
 import { CabInterior, VanExterior, vanDims } from "./VanModel";
 import { lookOf, makeBoxGeometry, textureFor, TILE_MM, type Look } from "./materialLook";
 
@@ -43,7 +44,7 @@ function zoneToggle(s: VehicleSolid): VehicleZoneToggle {
   }
 }
 
-function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined; layerLook?: Look | undefined; exterior: boolean }) {
+function SolidMesh({ s, xray, layerColor, layerLook, exterior, ghost = false }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined; layerLook?: Look | undefined; exterior: boolean; ghost?: boolean }) {
   const select = useStore((st) => st.select);
   const unconfirmed = isUnconfirmed(s.status);
   let color = s.status === "BESTAETIGT" || s.status === "GEMESSEN" ? COLORS.confirmed : unconfirmed ? COLORS.estimated : COLORS.derived;
@@ -90,10 +91,15 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSol
       }}
       userData={{ vehicleSolid: s.id, label: s.label }}
     >
+      {ghost ? (
+        // Realistischer Laderaum sichtbar: Planungsquader nur noch als unsichtbare Klickfläche (Messen, Auswahl)
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      ) : (
       <meshStandardMaterial key={map ? "tex" : "plain"} onBeforeCompile={holePatch} customProgramCacheKey={() => "vf-wh"} color={color} map={map} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : 0.55} metalness={0} envMapIntensity={0.5} />
-      {s.kind !== "opening" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
-      {envelope && <Edges color="#c3b59f" threshold={15} transparent opacity={0.45} />}
-      {s.kind === "opening" && <Edges color="#86cfa6" />}
+      )}
+      {!ghost && s.kind !== "opening" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
+      {!ghost && envelope && <Edges color="#c3b59f" threshold={15} transparent opacity={0.45} />}
+      {!ghost && s.kind === "opening" && <Edges color="#86cfa6" />}
     </mesh>
   );
 }
@@ -105,6 +111,8 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   const transparency = useStore((s) => s.ui.bodyTransparency);
   // Blech (nahezu) deckend: geschlossenes Auto – Planungshilfen im Innenraum und Maßbeschriftungen ausblenden
   const showDims = useStore((s) => s.ui.showDimensions);
+  // Laderaum wie im Original (Sicken, Verkleidungen …), sobald das Blech deckend ist oder man innen steht
+  const realistic = !xray && (view === "eye" || transparency <= 10);
   const closedCar = !hidden.exterior && !xray && view !== "eye" && transparency <= 10;
   // Beschriftungen beim geschlossenen Auto nur per CSS ausblenden (Html-Labels nicht aushängen)
   useEffect(() => {
@@ -151,8 +159,9 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   return (
     <group>
       {visible.map((s) => (
-        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} />
+        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} />
       ))}
+      {realistic && <CargoInterior geometry={geometry} measurements={measurements} hidden={hidden} />}
       {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}
       {!hidden.cab && <CabInterior geometry={geometry} d={van} />}
       {/* Trennwandebene (entfernt) als gestrichelte Markierung */}

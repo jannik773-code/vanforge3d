@@ -226,10 +226,12 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
       emboss: sideRibbon(d, roundedRect(p.rear + 110, p.front - 90, Z(1240), Math.min(p.top - 70, Z(1700)), 100, 6), 1, 26, 3.2, true),
       strip,
       handleWell: sideGeometry(d, roundedRect(hy - 100, hy + 100, Z(975), Z(1050), 30, 4), 1, 3.5),
+      // Innenverkleidung unten (schwarze Hartfaser-/Kunststofftafel wie im Original)
+      lining: sideGeometry(d, roundedRect(p.rear + 80, p.front - 120, Z(640), Z(1090), 40, 6), 1, -46),
       hy,
     };
   }, [d, p.rear, p.front, p.bottom, p.top]);
-  useEffect(() => () => [geo.outer, geo.inner, geo.gap, geo.emboss, geo.strip, geo.handleWell].forEach((g) => g?.dispose()), [geo]);
+  useEffect(() => () => [geo.outer, geo.inner, geo.gap, geo.emboss, geo.strip, geo.handleWell, geo.lining].forEach((g) => g?.dispose()), [geo]);
   useFrame((_, dt) => {
     const target = open ? 1 : 0;
     // Ausschnitt jedes Bild melden: nach Neuaufbau der Karosserie (z. B. Maßänderung) bleibt die Öffnung sonst zu
@@ -249,9 +251,10 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
     <group ref={ref}>
       <mesh geometry={geo.outer} material={paint} castShadow receiveShadow renderOrder={2} />
       <mesh geometry={geo.inner}>
-        <meshStandardMaterial onBeforeCompile={holePatch} customProgramCacheKey={WH_KEY} color="#c9ccd0" roughness={0.8} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
+        <meshStandardMaterial onBeforeCompile={holePatch} customProgramCacheKey={WH_KEY} color="#e6e8ea" roughness={0.5} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
       </mesh>
       <mesh geometry={geo.gap} material={m.seam} />
+      {opacity >= 1 && <mesh geometry={geo.lining} material={m.trim} />}
       <mesh geometry={geo.emboss} material={paint} />
       {geo.strip && <mesh geometry={geo.strip} material={m.trim} castShadow />}
       <mesh geometry={geo.handleWell} material={m.seam} />
@@ -316,7 +319,7 @@ export function VanExterior({ d, xray, night = false }: { d: VanDims; xray: bool
       {/* Schnittansicht: Innenseiten der Karosserie deckend (die zugewandte Wand entfällt automatisch),
           die zugewandte Außenhaut nur als zarte Hülle – so bleibt der Ausbau aus jedem Blickwinkel sichtbar. */}
       <mesh geometry={body} receiveShadow renderOrder={1}>
-        <meshStandardMaterial color={solid ? "#6c7075" : "#d9dcdf"} roughness={0.75} side={BackSide} transparent={xray} opacity={xray ? 0.15 : 1} depthWrite={!xray} onBeforeCompile={holes.patch} customProgramCacheKey={holes.key} />
+        <meshStandardMaterial color={solid ? "#e2e5e7" : "#d9dcdf"} roughness={0.6} side={BackSide} transparent={xray} opacity={xray ? 0.15 : 1} depthWrite={!xray} onBeforeCompile={holes.patch} customProgramCacheKey={holes.key} />
       </mesh>
       <mesh geometry={body} castShadow={!xray} receiveShadow renderOrder={2}>
         <meshPhysicalMaterial key={solid ? "solid" : "glass"} {...paintProps(opacity)} side={FrontSide} onBeforeCompile={holes.patch} customProgramCacheKey={holes.key} />
@@ -509,9 +512,15 @@ function RearWing({ d, side, opacity, groupRef }: { d: VanDims; side: -1 | 1; op
     <group ref={groupRef} position={[geo.hingeX, d.y0, 0]}>
       <mesh geometry={geo.outer} material={paint} castShadow receiveShadow renderOrder={2} />
       <mesh geometry={geo.inner}>
-        <meshStandardMaterial onBeforeCompile={holePatch} customProgramCacheKey={WH_KEY} color="#c9ccd0" roughness={0.8} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
+        <meshStandardMaterial onBeforeCompile={holePatch} customProgramCacheKey={WH_KEY} color="#e6e8ea" roughness={0.5} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
       </mesh>
       <Line points={geo.line} color="#2c3034" lineWidth={1.6} />
+      {/* Innenverkleidung unten (schwarze Tafel mit Clips) */}
+      {opacity >= 1 && (
+        <mesh position={[(r.split + side * 60 + side * (r.edge(r.z0 + 360) - 130)) / 2 - geo.hingeX, yAt(r.z0 + 360) + 47, r.z0 + 380]} material={m.trim}>
+          <boxGeometry args={[Math.abs(side * (r.edge(r.z0 + 360) - 130) - (r.split + side * 60)), 6, 520]} />
+        </mesh>
+      )}
       <mesh geometry={geo.embGeo} material={paint} />
       {side < 0 && (
         <group>
