@@ -1,7 +1,8 @@
 import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
-import { PANEL_THICKNESS_PRESETS } from "../core/materials";
-import type { CabinetParams, SceneNode, VerificationStatus } from "../core/model";
+import { PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
+import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
+import type { BuildLayer, CabinetParams, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
 import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
 import { PRESETS, presetCosts } from "../examples/presets";
@@ -543,15 +544,105 @@ function LayersTab() {
   );
 }
 
+type Zone = BuildLayer["zone"];
+const ZONES: { zone: Zone; label: string; newLabel: string; hint: string }[] = [
+  { zone: "wall", label: "Wände", newLabel: "Wandverkleidung", hint: "Sichtbare Wandfläche (Filz, Profilholz, Akustik …)" },
+  { zone: "ceiling", label: "Decke", newLabel: "Deckenverkleidung", hint: "Sichtbare Deckenfläche (Akustik-Lamellen, Filz, Holz …)" },
+  { zone: "floor", label: "Boden", newLabel: "Bodenbelag", hint: "Oberster Bodenbelag (Vinyl, Kork, Teppich …)" },
+  { zone: "wheelarch", label: "Radkästen", newLabel: "Radkastenverkleidung", hint: "Verkleidung der Radkästen" },
+];
+
+/** Material-Reiter: sichtbare Oberflächen von Wänden, Decke, Boden und Radkästen wählen. */
+function MaterialTab() {
+  const layers = useStore((s) => s.project.layers);
+  const materials = useStore((s) => s.project.materials);
+  const commit = useStore((s) => s.commit);
+  const [zone, setZone] = useState<Zone>("wall");
+  const z = ZONES.find((x) => x.zone === zone)!;
+  const matOf = (id: string) => materials.find((m) => m.id === id);
+  // Sichtbare Oberfläche = letzte Schicht der Zone, die keine Dämmung ist
+  const surfaceIdx = (ls: BuildLayer[], zn: Zone) => {
+    for (let i = ls.length - 1; i >= 0; i--) if (ls[i]!.zone === zn && matOf(ls[i]!.materialId)?.category !== "Dämmung") return i;
+    return -1;
+  };
+  const nodes = useStore((s) => s.project.nodes);
+  // Decke als Bauteile gebaut (z. B. Preset-Deckenlamellen): dann dort das Material setzen statt eine Schicht anzulegen
+  const isCeilingPart = (n: SceneNode) => n.type === "part" && /^Deckenlamelle|^Deckenverkleidung|^Deckenpaneel/i.test(n.name);
+  const ceilingParts = zone === "ceiling" ? nodes.filter(isCeilingPart) : [];
+  const idx = surfaceIdx(layers, zone);
+  const useParts = idx < 0 && ceilingParts.length > 0;
+  const layer = idx >= 0 ? layers[idx] : undefined;
+  const firstPart = ceilingParts[0];
+  const partMatId = firstPart && firstPart.type === "part" ? firstPart.materialId : undefined;
+  const mat = useParts ? matOf(partMatId ?? "") : layer ? matOf(layer.materialId) : undefined;
+  const pick = (id: string) =>
+    commit(`${z.label}: Material`, (d) => {
+      const i = surfaceIdx(d.layers, zone);
+      const label = `${z.newLabel} (${d.materials.find((x) => x.id === id)?.name ?? id})`;
+      if (useParts) {
+        for (const n of d.nodes) if (isCeilingPart(n) && n.type === "part") n.materialId = id;
+        return;
+      }
+      if (i >= 0) {
+        if (d.layers[i]!.id.startsWith("surface-") || d.layers[i]!.label.startsWith(z.newLabel)) d.layers[i]!.label = label;
+        d.layers[i]!.materialId = id;
+        d.layers[i]!.enabled = true;
+        d.layers[i]!.visible = true;
+      } else {
+        const m = d.materials.find((x) => x.id === id);
+        const t = Math.min(30, m?.defaultThickness ?? 10);
+        d.layers.push({ id: `surface-${zone}`, label, zone, thickness: t, materialId: id, enabled: true, visible: true });
+      }
+    });
+  return (
+    <div className="panel-body mat-tab">
+      <div className="seg" role="tablist" aria-label="Fläche">
+        {ZONES.map((x) => {
+          const li = surfaceIdx(layers, x.zone);
+          const cp = x.zone === "ceiling" && li < 0 ? nodes.find(isCeilingPart) : undefined;
+          const m = li >= 0 && layers[li]!.enabled ? matOf(layers[li]!.materialId) : cp && cp.type === "part" ? matOf(cp.materialId) : undefined;
+          return (
+            <button key={x.zone} className={`seg-btn ${zone === x.zone ? "active" : ""}`} onClick={() => setZone(x.zone)} data-testid={`mat-zone-${x.zone}`} title={m ? m.name : "noch keine Oberfläche"}>
+              <MaterialSwatch mat={m} size={26} />
+              <span>{x.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mat-current">
+        <MaterialSwatch mat={useParts || layer?.enabled ? mat : undefined} size={44} />
+        <div>
+          <b>{z.label}</b>
+          <div className="hint">
+            {useParts ? `${mat?.name ?? "—"} · ${ceilingParts.length} Deckenlamellen (Bauteile)` : layer?.enabled && mat ? mat.name : layer ? `${mat?.name ?? "—"} (Schicht ausgeschaltet)` : "noch keine Oberfläche – Material wählen legt sie an"}
+          </div>
+          {layer && !useParts && (
+            <div className="mat-current-row">
+              <label className="chk">
+                <input type="checkbox" checked={layer.enabled} onChange={() => commit("Schicht", (d) => void (d.layers[idx]!.enabled = !d.layers[idx]!.enabled))} data-testid="mat-surface-enabled" />
+                <span>anzeigen</span>
+              </label>
+              <NumberField label="Stärke" value={layer.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[idx]!.thickness = v))} />
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="hint">{z.hint}. Dämmung und weitere Schichten stellst du im Reiter „Ausbau“ ein.</p>
+      <MaterialGallery key={zone} materials={materials} value={useParts ? partMatId : layer?.enabled ? layer.materialId : undefined} onPick={pick} categories={ZONE_CATEGORIES[zone]} testIdPrefix={`mat-${zone}`} />
+    </div>
+  );
+}
+
 export function LeftPanel() {
   const tab = useStore((s) => s.ui.leftTab);
   const setUi = useStore((s) => s.setUi);
   const tabs = [
     ["library", "Bibliothek"],
-    ["tree", "Projekt"],
-    ["vehicle", "Fahrzeug"],
+    ["material", "Material"],
     ["layers", "Ausbau"],
   ] as const;
+  // Projekt und Fahrzeug sitzen in der Werkzeugleiste; sie öffnen sich hier mit eigener Kopfzeile
+  const extra = tab === "tree" ? "Projekt" : tab === "vehicle" ? "Fahrzeug" : null;
   return (
     <aside className="side left">
       <div className="tabs">
@@ -561,7 +652,16 @@ export function LeftPanel() {
           </button>
         ))}
       </div>
+      {extra && (
+        <div className="side-head">
+          <b>{extra}</b>
+          <button className="small" title="Schließen (zurück zur Bibliothek)" onClick={() => setUi({ leftTab: "library" })} data-testid="side-close">
+            ✕
+          </button>
+        </div>
+      )}
       {tab === "library" && <Library />}
+      {tab === "material" && <MaterialTab />}
       {tab === "tree" && <Tree />}
       {tab === "vehicle" && <VehicleTab />}
       {tab === "layers" && <LayersTab />}

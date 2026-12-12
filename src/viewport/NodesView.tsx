@@ -4,7 +4,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
 import { findProduct } from "../core/products";
-import { grainAxis, lookOf, makeBoxGeometry, surfaceOf, textureFor, TILE_MM, type Look } from "./materialLook";
+import { familyOf, grainAxis, lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
 import type { GroupNode, LivingMode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
 import { DEG2RAD, roundTo, snap } from "../core/units";
@@ -80,11 +80,12 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   const look = product ? "plastic" : lookOf(mat);
   const color = product?.color ?? mat?.color ?? "#cccccc";
   const geometry = useMemo(
-    () => makeBoxGeometry(node.size, TILE_MM[look], grainAxis(node), node.id),
+    () => makeBoxGeometry(node.size, tileOf(look), grainAxis(node), node.id),
     [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const map = useMemo(() => textureFor(look, color), [look, color]);
+  const tex = useMemo(() => texturesFor(look, color), [look, color]);
+  const map = tex?.map ?? null;
   const surf = surfaceOf(look);
   if (product?.kind === "window") {
     // Fenster: eigenes Modell an der Außenhaut; der Quader bleibt unsichtbar als Griff zum Auswählen/Verschieben
@@ -104,9 +105,11 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
         color={collided ? "#ff8a8d" : map ? "#ffffff" : color}
         emissive={selected ? "#2f7dff" : collided ? "#a0141a" : "#000000"}
         emissiveIntensity={selected ? 0.35 : collided ? 0.45 : 0}
+        bumpMap={tex?.bump ?? null}
+        bumpScale={surf.bump}
         roughness={surf.roughness}
         metalness={surf.metalness}
-        envMapIntensity={look === "metal" ? 1.1 : 0.35}
+        envMapIntensity={surf.env}
       />
       <Edges color={selected ? "#2f7dff" : collided ? "#d92d33" : edgeColor(look)} threshold={10} />
     </mesh>
@@ -114,7 +117,7 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
 });
 
 function edgeColor(look: Look): string {
-  switch (look) {
+  switch (familyOf(look)) {
     case "metal":
       return "#6b7178";
     case "wood":

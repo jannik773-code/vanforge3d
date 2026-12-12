@@ -139,6 +139,8 @@ export const projectSchema = z.object({
       defaultThickness: z.number().optional(),
       sheetFormat: z.object({ length: z.number(), width: z.number() }).nullable().optional(),
       builtin: z.boolean(),
+      finish: z.string().optional(),
+      category: z.string().optional(),
     }),
   ),
   settings: z.object({

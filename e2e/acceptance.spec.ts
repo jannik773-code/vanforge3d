@@ -40,7 +40,8 @@ test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async (
   await setField(page, "size-y", "433");
   await setField(page, "pos-x", "-400,25");
   await setField(page, "pos-y", "120");
-  await page.getByTestId("material").selectOption("poplar");
+  await page.getByTestId("material").click();
+  await page.getByTestId("mat-opt-poplar").click();
   await expect(page.getByTestId("size-x")).toHaveValue("812,5");
   const partNo = await page.getByTestId("part-no").textContent();
 
@@ -64,7 +65,7 @@ test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async (
   await expect(page.getByTestId("size-y")).toHaveValue("433");
   await expect(page.getByTestId("size-z")).toHaveValue("18");
   await expect(page.getByTestId("pos-x")).toHaveValue("-400,25");
-  await expect(page.getByTestId("material")).toHaveValue("poplar");
+  await expect(page.getByTestId("material")).toHaveAttribute("data-value", "poplar");
   await expect(page.getByTestId("part-no")).toHaveText(partNo!);
 });
 
@@ -198,13 +199,14 @@ test("N1: „+ Neues Bauteil“ – Kühlbox mit eigenen Maßen und Material ein
   await setField(page, "np-x", "640");
   await setField(page, "np-y", "380");
   await setField(page, "np-z", "470");
-  await page.getByTestId("np-material").selectOption("alu");
+  await page.getByTestId("np-material").click();
+  await page.getByTestId("mat-opt-alu").click();
   await page.getByTestId("np-create").click();
   await expect(page.getByTestId("prop-name")).toHaveValue("Kühlbox");
   await expect(page.getByTestId("size-x")).toHaveValue("640");
   await expect(page.getByTestId("size-y")).toHaveValue("380");
   await expect(page.getByTestId("size-z")).toHaveValue("470");
-  await expect(page.getByTestId("material")).toHaveValue("alu");
+  await expect(page.getByTestId("material")).toHaveAttribute("data-value", "alu");
 });
 
 test("N2: Möbel mit der rechten Maustaste auf dem Boden verschieben (Raster) und mit Pfeiltasten", async ({ page }) => {
@@ -416,7 +418,7 @@ test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
 test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({ page }) => {
   test.setTimeout(480_000); // sechs Presets mit Software-Rendering
   page.on("dialog", (d) => d.accept());
-  for (const id of ["klappsofa", "laengssofa", "rocknroll", "solo", "boxen", "baenke"]) {
+  for (const id of ["klappsofa", "laengssofa", "rocknroll", "festbett", "boxen", "baenke"]) {
     await page.getByTestId("tab-library").click();
     await page.getByTestId(`lib-preset-${id}`).click();
     await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");

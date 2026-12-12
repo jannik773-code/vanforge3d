@@ -14,7 +14,6 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => {
     localStorage.clear();
-    // Bibliothek: Kategorien sind standardmäßig zugeklappt – Presets für den Test aufklappen
     localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["presets"]));
   });
   await page.reload();

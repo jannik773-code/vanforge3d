@@ -100,14 +100,14 @@ describe("Hund", () => {
 });
 
 describe("Neue Presets 4–6", () => {
-  it("Preset 4: Bett fest (Matratze in beiden Modi gleich), Kühlbox vorhanden, Hundematte Tag und Nacht", () => {
-    const day = buildPresetProject("solo", "day");
-    const night = buildPresetProject("solo", "night");
+  it("Preset 4: Bett für zwei fest (Matratze in beiden Modi gleich, mind. 1,29 m breit), Kühlbox vorhanden", () => {
+    const day = buildPresetProject("festbett", "day");
+    const night = buildPresetProject("festbett", "night");
     const md = bounds(day, /^Matratze/, "day");
     const mn = bounds(night, /^Matratze/, "night");
     expect(md.equals(mn)).toBe(true);
+    expect(mn.max.x - mn.min.x).toBeGreaterThanOrEqual(1290);
     expect(day.nodes.some((n) => n.type === "part" && n.productId === "dometic-cff-12")).toBe(true);
-    expect(bounds(night, /^Hundematte/, "night").isEmpty()).toBe(false);
   });
 
   it("Preset 5: Summe deutlich unter den festen Ausbauten", () => {

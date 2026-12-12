@@ -127,14 +127,15 @@ export function layerItems(project: Project, geom: VehicleGeometry | null): Weig
   const out = new Map<string, WeightItem>();
   for (const s of geom.solids) {
     if (s.kind !== "layer") continue;
-    const layer = s.layerId ? project.layers.find((l) => l.id === s.layerId) : archLayer;
+    const isArch = s.id.startsWith("layer-arch-");
+    const layer = s.layerId && !isArch ? project.layers.find((l) => l.id === s.layerId) : archLayer;
     if (!layer) continue;
     let density = mats.get(layer.materialId)?.density ?? 0;
     // Radkastenverkleidung ist ein Paket (Alubutyl + Armaflex + Filz): Mischdichte ca. 200 kg/m³
-    if (!s.layerId) density = 200;
+    if (isArch) density = 200;
     // Quader der Radkastenverkleidung ist voll – nur die Hülle zählt (ca. 3 Flächen × Stärke)
     let vol = (s.size.x * s.size.y * s.size.z) / 1e9;
-    if (!s.layerId) vol = ((s.size.y * s.size.z * 2 + s.size.x * s.size.y) * layer.thickness) / 1e9 / 2;
+    if (isArch) vol = ((s.size.y * s.size.z * 2 + s.size.x * s.size.y) * layer.thickness) / 1e9 / 2;
     const kg = vol * density;
     const y = s.matrix.elements[13]! + s.size.y / 2;
     const key = layer.id;

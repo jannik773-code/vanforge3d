@@ -7,6 +7,7 @@ import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { Modal } from "./Dialogs";
 import { NumberField, fmtNum } from "./NumberField";
+import { MaterialPicker } from "./MaterialPicker";
 
 type Place = "left" | "right" | "rear" | "center";
 
@@ -217,13 +218,7 @@ export function DrawerEditor() {
           <NumberField label="Plattenstärke" value={p.thickness} min={3} max={50} onCommit={(v) => up({ thickness: v })} />
           <label className="field">
             <span className="field-label">Material Korpus</span>
-            <select value={p.materialId} onChange={(e) => up({ materialId: e.target.value })}>
-              {materials.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <MaterialPicker materials={materials} value={p.materialId} onChange={(id) => up({ materialId: id })} />
           </label>
           <label className="chk dz-chk">
             <input type="checkbox" checked={p.topPanel !== false} onChange={(e) => up({ topPanel: e.target.checked })} data-testid="dz-top" />
@@ -271,13 +266,7 @@ export function DrawerEditor() {
           </label>
           <label className="field">
             <span className="field-label">Material Front</span>
-            <select value={p.frontMaterialId ?? p.materialId} onChange={(e) => up({ frontMaterialId: e.target.value })}>
-              {materials.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <MaterialPicker materials={materials} value={p.frontMaterialId ?? p.materialId} onChange={(id) => up({ frontMaterialId: id })} />
           </label>
           <NumberField label="Frontstärke" value={p.frontThickness} min={3} max={40} onCommit={(v) => up({ frontThickness: v })} />
           <NumberField label="Fuge" value={p.frontGap} min={0} max={20} step={0.5} onCommit={(v) => up({ frontGap: v })} />
@@ -326,13 +315,7 @@ export function DrawerEditor() {
           <NumberField label="Bodenstärke" value={p.drawerBottomThickness} min={3} max={30} onCommit={(v) => up({ drawerBottomThickness: v })} />
           <label className="field">
             <span className="field-label">Material Kasten</span>
-            <select value={p.drawerMaterialId} onChange={(e) => up({ drawerMaterialId: e.target.value })}>
-              {materials.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <MaterialPicker materials={materials} value={p.drawerMaterialId} onChange={(id) => up({ drawerMaterialId: id })} />
           </label>
           {!editing && (
             <label className="field">
