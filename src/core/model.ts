@@ -167,6 +167,10 @@ export interface BuildLayer {
   visible: boolean;
   /** Verlegerichtung von Dielen/Lamellen bei Boden und Decke: längs (Fahrtrichtung) oder quer; Standard quer */
   direction?: "length" | "cross";
+  /** Wände: zweites Material oberhalb der Trennhöhe (z. B. unten Holz, oben Filz); optional */
+  upperMaterialId?: string;
+  /** Wände: Trennhöhe in mm über fertigem Boden (nur mit upperMaterialId) */
+  splitHeight?: number;
 }
 
 export interface Material {

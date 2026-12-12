@@ -22,6 +22,8 @@ export interface VehicleSolid {
   /** nimmt an der Kollisionsprüfung teil (Öffnungen: Freihaltezonen) */
   collides: boolean;
   layerId?: string;
+  /** Wandschicht oberhalb der Trennhöhe: Material = upperMaterialId der Schicht */
+  layerUpper?: boolean;
   /** Auflagefläche (Boden, Bodenschichten): Möbel dürfen darauf stehen, nur Überschneidungen zählen */
   support?: boolean;
 }
@@ -204,10 +206,34 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   }
   let w = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "wall")) {
-    s.push({ ...box(`layer-${l.id}-L`, `Schicht links: ${l.label}`, "layer", "layers", { x: -hw + w, y: rDepth.v, z: floorT }, { x: -hw + w + l.thickness, y: L.v - 20, z: zTaper }, "ABGELEITET", 0), layerId: l.id });
-    // rechts nur an geschlossenen Wandflächen (hinter der Schiebetür)
-    if (d0 > rDepth.v) s.push({ ...box(`layer-${l.id}-R`, `Schicht rechts: ${l.label}`, "layer", "layers", { x: hw - w - l.thickness, y: rDepth.v, z: floorT }, { x: hw - w, y: d0, z: zTaper }, "ABGELEITET", 0), layerId: l.id });
-    w += l.thickness;
+    const t = l.thickness;
+    // Zwei Materialien: unterhalb/oberhalb der Trennhöhe getrennte Platten
+    const split = l.upperMaterialId ? Math.max(floorT, Math.min(zTaper, floorT + (l.splitHeight ?? 750))) : null;
+    const wallPanel = (key: string, label: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+      if (y1 - y0 < 1 || z1 - z0 < 1) return;
+      if (split !== null && split > z0 + 1 && split < z1 - 1) {
+        s.push({ ...box(`layer-${l.id}-${key}`, `${label} unten: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: split }, "ABGELEITET", 0), layerId: l.id });
+        s.push({ ...box(`layer-${l.id}-up-${key}`, `${label} oben: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: split }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, layerUpper: true });
+      } else s.push({ ...box(`layer-${l.id}-${key}`, `${label}: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, ...(split !== null && z0 >= split - 1 ? { layerUpper: true } : {}) });
+    };
+    wallPanel("L", "Schicht links", -hw + w, -hw + w + t, rDepth.v, L.v - 20, floorT, zTaper);
+    // rechts: hinter der Schiebetür, über der Türöffnung und davor
+    wallPanel("R", "Schicht rechts", hw - w - t, hw - w, rDepth.v, Math.max(rDepth.v, d0), floorT, zTaper);
+    if (dH.v < zTaper) wallPanel("top-R", "Schicht rechts über Schiebetür", hw - w - t, hw - w, Math.max(rDepth.v, d0), d1, dH.v, zTaper);
+    if (d1 < L.v - 20) wallPanel("front-R", "Schicht rechts vor Schiebetür", hw - w - t, hw - w, d1, L.v - 20, floorT, zTaper);
+    // Dacheinzug (Schräge zwischen Wand und Decke) ebenfalls verkleiden
+    if (slope > 1) {
+      const upper = split !== null ? { layerUpper: true } : {};
+      const nR = new Vector3(rise, 0, inset).divideScalar(slope);
+      const dR = new Vector3(-inset, 0, rise).divideScalar(slope);
+      const oR = new Vector3(hw, rDepth.v, zTaper).addScaledVector(nR, -(w + t));
+      s.push({ ...basisBox(`layer-${l.id}-taper-R`, `Schicht rechts Dacheinzug: ${l.label}`, "layers", { x: oR.x, y: oR.y, z: oR.z }, nR, new Vector3(0, 1, 0), dR, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
+      const nL = new Vector3(-rise, 0, inset).divideScalar(slope);
+      const dL = new Vector3(inset, 0, rise).divideScalar(slope);
+      const oL = new Vector3(-hw, L.v - 20, zTaper).addScaledVector(nL, -(w + t));
+      s.push({ ...basisBox(`layer-${l.id}-taper-L`, `Schicht links Dacheinzug: ${l.label}`, "layers", { x: oL.x, y: oL.y, z: oL.z }, nL, new Vector3(0, -1, 0), dL, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
+    }
+    w += t;
   }
   let c = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "ceiling")) {

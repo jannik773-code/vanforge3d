@@ -130,7 +130,7 @@ export function layerItems(project: Project, geom: VehicleGeometry | null): Weig
     const isArch = s.id.startsWith("layer-arch-");
     const layer = s.layerId && !isArch ? project.layers.find((l) => l.id === s.layerId) : archLayer;
     if (!layer) continue;
-    let density = mats.get(layer.materialId)?.density ?? 0;
+    let density = mats.get(s.layerUpper && layer.upperMaterialId ? layer.upperMaterialId : layer.materialId)?.density ?? 0;
     // Radkastenverkleidung ist ein Paket (Alubutyl + Armaflex + Filz): Mischdichte ca. 200 kg/m³
     if (isArch) density = 200;
     // Quader der Radkastenverkleidung ist voll – nur die Hülle zählt (ca. 3 Flächen × Stärke)

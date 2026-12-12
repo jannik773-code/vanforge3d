@@ -558,6 +558,8 @@ function MaterialTab() {
   const materials = useStore((s) => s.project.materials);
   const commit = useStore((s) => s.commit);
   const [zone, setZone] = useState<Zone>("wall");
+  // Wände mit zwei Materialien: welcher Bereich gerade gewählt wird
+  const [part, setPart] = useState<"lower" | "upper">("lower");
   const z = ZONES.find((x) => x.zone === zone)!;
   const matOf = (id: string) => materials.find((m) => m.id === id);
   // Sichtbare Oberfläche = letzte Schicht der Zone, die keine Dämmung ist
@@ -581,6 +583,12 @@ function MaterialTab() {
       const label = `${z.newLabel} (${d.materials.find((x) => x.id === id)?.name ?? id})`;
       if (useParts) {
         for (const n of d.nodes) if (isCeilingPart(n) && n.type === "part") n.materialId = id;
+        return;
+      }
+      if (i >= 0 && zone === "wall" && d.layers[i]!.upperMaterialId && part === "upper") {
+        d.layers[i]!.upperMaterialId = id;
+        d.layers[i]!.enabled = true;
+        d.layers[i]!.visible = true;
         return;
       }
       if (i >= 0) {
@@ -625,6 +633,53 @@ function MaterialTab() {
               <NumberField label="Stärke" value={layer.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[idx]!.thickness = v))} />
             </div>
           )}
+          {layer && zone === "wall" && (
+            <div className="mat-split">
+              <label className="chk">
+                <input
+                  type="checkbox"
+                  checked={!!layer.upperMaterialId}
+                  onChange={() =>
+                    commit("Wand: zwei Materialien", (d) => {
+                      const L = d.layers[idx]!;
+                      if (L.upperMaterialId) {
+                        delete L.upperMaterialId;
+                        delete L.splitHeight;
+                        setPart("lower");
+                      } else {
+                        L.upperMaterialId = d.materials.some((m) => m.id === "felt-grey-melange") ? "felt-grey-melange" : L.materialId;
+                        L.splitHeight = L.splitHeight ?? 750;
+                        setPart("upper");
+                      }
+                    })
+                  }
+                  data-testid="mat-wall-two"
+                />
+                <span>Zwei Materialien (unten / oben)</span>
+              </label>
+              {layer.upperMaterialId && (
+                <>
+                  <NumberField label="Trennhöhe über Boden" value={layer.splitHeight ?? 750} min={50} max={2000} onCommit={(v) => commit("Trennhöhe", (d) => void (d.layers[idx]!.splitHeight = v))} testId="mat-wall-split" />
+                  <div className="mat-parts" role="group" aria-label="Bereich wählen">
+                    {(
+                      [
+                        ["upper", "Oben", layer.upperMaterialId],
+                        ["lower", "Unten", layer.materialId],
+                      ] as const
+                    ).map(([k, l, id]) => (
+                      <button key={k} className={`mat-part ${part === k ? "active" : ""}`} onClick={() => setPart(k)} data-testid={`mat-part-${k}`} title={`${l}: Material in der Liste unten wählen`}>
+                        <MaterialSwatch mat={matOf(id)} size={28} />
+                        <span>
+                          <b>{l}</b>
+                          <small>{matOf(id)?.name ?? "—"}</small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {layer && !useParts && (zone === "floor" || zone === "ceiling") && (
             <div className="mat-current-row mat-dir" role="group" aria-label="Verlegerichtung">
               <span className="field-label">Verlegung</span>
@@ -649,7 +704,7 @@ function MaterialTab() {
         </div>
       </div>
       <p className="hint">{z.hint}. Dämmung und weitere Schichten stellst du im Reiter „Ausbau“ ein.</p>
-      <MaterialGallery key={zone} materials={materials} value={useParts ? partMatId : layer?.enabled ? layer.materialId : undefined} onPick={pick} categories={ZONE_CATEGORIES[zone]} testIdPrefix={`mat-${zone}`} />
+      <MaterialGallery key={zone} materials={materials} value={useParts ? partMatId : layer?.enabled ? (zone === "wall" && layer.upperMaterialId && part === "upper" ? layer.upperMaterialId : layer.materialId) : undefined} onPick={pick} categories={ZONE_CATEGORIES[zone]} testIdPrefix={`mat-${zone}`} />
     </div>
   );
 }

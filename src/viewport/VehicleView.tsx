@@ -134,7 +134,8 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   const materials = useStore((s) => s.project.materials);
   const layerMat = (s: VehicleSolid): Material | undefined => {
     const l = layers.find((x) => x.id === s.layerId);
-    return materials.find((m: Material) => m.id === l?.materialId);
+    const id = s.layerUpper && l?.upperMaterialId ? l.upperMaterialId : l?.materialId;
+    return materials.find((m: Material) => m.id === id);
   };
   const layerColor = (s: VehicleSolid): string | undefined => layerMat(s)?.color;
   const visible = geometry.solids.filter((s) => {
@@ -173,6 +174,8 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
           measurements={measurements}
           // Deckenverkleidung vorhanden: Dachblech mit Spriegeln liegt dahinter und würde durchragen
           hidden={layers.some((l) => l.zone === "ceiling" && l.enabled && l.visible !== false) ? { ...hidden, roof: true } : hidden}
+          // Wandverkleidung vorhanden: Säulen und Original-Verkleidung liegen dahinter
+          wallLined={layers.some((l) => l.zone === "wall" && l.enabled && l.visible !== false)}
         />
       )}
       {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}

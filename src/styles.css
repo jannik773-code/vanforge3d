@@ -382,3 +382,9 @@ input.text.wide { flex: 1; min-width: 260px; }
 .mode-anim-table th, .mode-anim-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line, #e2e6ec); }
 .mode-anim-table input { width: 64px; }
 .mode-anim-table .linkish { background: none; border: none; padding: 0; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; }
+.mat-split { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.mat-parts { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.mat-part { display: flex; align-items: center; gap: 8px; text-align: left; padding: 4px 6px; }
+.mat-part span { display: flex; flex-direction: column; min-width: 0; }
+.mat-part small { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mat-part.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }

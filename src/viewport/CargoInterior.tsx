@@ -250,7 +250,7 @@ function cargoMats() {
 
 const noRaycast = () => {};
 
-export function CargoInterior({ geometry, measurements, hidden }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement>; hidden: { roof: boolean; wallLeft: boolean; wallRight: boolean; arches: boolean; rear: boolean } }) {
+export function CargoInterior({ geometry, measurements, hidden, wallLined = false }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement>; hidden: { roof: boolean; wallLeft: boolean; wallRight: boolean; arches: boolean; rear: boolean }; wallLined?: boolean }) {
   const m = cargoMats();
   const { W, Wa, H, L } = geometry.dims;
   const hw = W / 2;
@@ -367,10 +367,10 @@ export function CargoInterior({ geometry, measurements, hidden }: { geometry: Ve
       </mesh>
       {/* Wände + Dacheinzug (weißes Blech, Fenster ausgespart) */}
       {(!hidden.wallLeft || !hidden.wallRight) && <mesh geometry={geos.wall} material={m.wall} receiveShadow raycast={noRaycast} />}
-      {!hidden.wallLeft && <mesh geometry={geos.linL} material={m.lining} raycast={noRaycast} />}
-      {!hidden.wallRight && geos.linR && <mesh geometry={geos.linR} material={m.lining} raycast={noRaycast} />}
+      {!hidden.wallLeft && !wallLined && <mesh geometry={geos.linL} material={m.lining} raycast={noRaycast} />}
+      {!hidden.wallRight && !wallLined && geos.linR && <mesh geometry={geos.linR} material={m.lining} raycast={noRaycast} />}
       {/* Wandsäulen mit Erleichterungslöchern */}
-      {[-1, 1].flatMap((s) =>
+      {!wallLined && [-1, 1].flatMap((s) =>
         pillarsY
           .filter((y) => s < 0 || y < d0 - 40 || y > d1 + 40)
           .map((y) => (
