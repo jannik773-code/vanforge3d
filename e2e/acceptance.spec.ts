@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     // Bibliothek-Kategorien sind standardmäßig zugeklappt – in den Tests alle offen
     if (!localStorage.getItem("vanforge.libraryOpen"))
-      localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["mydrawers", "panels", "cabinets", "products", "objects", "presets", "example"]));
+      localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["mydrawers", "panels", "cabinets", "products", "objects", "presets"]));
     const w = window as unknown as Record<string, unknown>;
     if (!w.__keepFsApi) {
       delete w.showSaveFilePicker;
@@ -90,7 +90,7 @@ test("C: Schrank mit Schublade – Auszug begrenzt, Bewegungsprüfung, schließe
 });
 
 test("C2: Hindernis im Auszugsweg wird erkannt", async ({ page }) => {
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   // Quader vor das Küchenmodul links setzen (Front zeigt nach +X bei x=-355)
   await page.getByTestId("lib-solid").click();
   await setField(page, "pos-x", "-200");
@@ -138,7 +138,7 @@ test("G: Offline – Bedienung, Speichern, Öffnen ohne Netzwerk", async ({ page
     if (!r.url().startsWith("http://localhost:4173") && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) external.push(r.url());
   });
   await context.setOffline(true);
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.getByTestId("tb-open-all").click();
   const dl = page.waitForEvent("download");
   await page.getByTestId("tb-save").click();
@@ -158,7 +158,7 @@ test("G: Offline – Bedienung, Speichern, Öffnen ohne Netzwerk", async ({ page
 });
 
 test("Screenshot Beispielprojekt", async ({ page }) => {
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.getByTestId("tab-tree").click();
   await page.getByTestId("tree-Küchenmodul links").click();
   await page.waitForTimeout(800);
@@ -169,7 +169,7 @@ test("Screenshot Beispielprojekt", async ({ page }) => {
 });
 
 test("C3: Schublade mit der Maus herausziehen (Grenze wird eingehalten)", async ({ page }) => {
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.waitForFunction(() => "__vanforgeNodes" in window);
   await page.waitForTimeout(500);
   const pos = await page.evaluate(() => {
@@ -416,9 +416,9 @@ test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
 });
 
 test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({ page }) => {
-  test.setTimeout(240_000); // drei Presets mit Software-Rendering
+  test.setTimeout(480_000); // sechs Presets mit Software-Rendering
   page.on("dialog", (d) => d.accept());
-  for (const id of ["klappsofa", "laengssofa", "rocknroll"]) {
+  for (const id of ["klappsofa", "laengssofa", "rocknroll", "festbett", "boxen", "baenke"]) {
     await page.getByTestId("tab-library").click();
     await page.getByTestId(`lib-preset-${id}`).click();
     await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
