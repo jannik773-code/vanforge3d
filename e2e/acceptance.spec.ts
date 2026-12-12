@@ -35,6 +35,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async ({ page }, info) => {
+  test.setTimeout(120_000); // zwei Starts mit Software-Rendering
   await page.getByTestId("lib-panel-18").click();
   await setField(page, "size-x", "812,5");
   await setField(page, "size-y", "433");
