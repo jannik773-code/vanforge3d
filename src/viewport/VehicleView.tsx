@@ -44,7 +44,7 @@ function zoneToggle(s: VehicleSolid): VehicleZoneToggle {
   }
 }
 
-function SolidMesh({ s, xray, layerColor, layerLook, exterior, ghost = false }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined; layerLook?: Look | undefined; exterior: boolean; ghost?: boolean }) {
+function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, ghost = false }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined; layerLook?: Look | undefined; layerGrain?: 0 | 1; exterior: boolean; ghost?: boolean }) {
   const select = useStore((st) => st.select);
   const unconfirmed = isUnconfirmed(s.status);
   let color = s.status === "BESTAETIGT" || s.status === "GEMESSEN" ? COLORS.confirmed : unconfirmed ? COLORS.estimated : COLORS.derived;
@@ -64,7 +64,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior, ghost = false }: 
   const surf = layerLook ? surfaceOf(layerLook) : null;
   if (map) color = "#ffffff";
   const solidLook: Look | undefined = s.kind === "layer" ? layerLook : undefined;
-  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? tileOf(solidLook) : 1000, 0, s.id), [s.size, s.id, solidLook]);
+  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? tileOf(solidLook) : 1000, layerGrain, s.id), [s.size, s.id, solidLook, layerGrain]);
   useEffect(() => () => geo.dispose(), [geo]);
   const matrix = useMemo(() => new Matrix4().copy(s.matrix).multiply(new Matrix4().makeTranslation(s.size.x / 2, s.size.y / 2, s.size.z / 2)), [s]);
   // Fensterausschnitte auch in Wand, Dämmung und Verkleidung (Durchblick von innen und außen)
@@ -165,7 +165,7 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   return (
     <group>
       {visible.map((s) => (
-        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} />
+        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} layerGrain={layers.find((x) => x.id === s.layerId)?.direction === "length" ? 1 : 0} />
       ))}
       {realistic && (
         <CargoInterior

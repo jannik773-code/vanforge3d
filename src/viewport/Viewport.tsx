@@ -138,7 +138,47 @@ function isTypingTarget(t: EventTarget | null) {
   if (!el || !el.tagName) return false;
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
 }
-export function FlyControls() {
+export /**
+ * Mausrad-Zoom in der Perspektive: zum Mauszeiger hin, mit Mindestschritt statt asymptotischer Annäherung.
+ * Nah am Drehpunkt wandert der Drehpunkt mit (man "fliegt" weiter hinein); rauszoomen ist aus der Nähe genauso zügig.
+ */
+function WheelZoom() {
+  const { camera, gl, controls } = useThree();
+  useEffect(() => {
+    const el = gl.domElement;
+    const ray = new Raycaster();
+    const ndc = new Vector2();
+    const onWheel = (e: WheelEvent) => {
+      const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
+      if (!ctrl) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const dir = ray.ray.direction;
+      const d = camera.position.distanceTo(ctrl.target);
+      // Trackpads liefern viele kleine Schritte, Mausräder wenige große
+      const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      const notches = Math.max(-3, Math.min(3, px / 100));
+      if (notches === 0) return;
+      const zoomIn = notches < 0;
+      const k = Math.abs(notches);
+      // Schrittweite in Szeneneinheiten (Meter): Anteil der Entfernung + Mindestschritt 1,5 cm rein, 5 cm raus
+      const step = (zoomIn ? d * 0.15 + 0.015 : d * 0.25 + 0.05) * k;
+      const move = dir.clone().multiplyScalar(zoomIn ? step : -step);
+      camera.position.add(move);
+      // Drehpunkt: beim Hineinzoomen leicht zum Zeiger mitziehen, ganz nah komplett mitnehmen (Durchfliegen)
+      const follow = Math.min(1, step / Math.max(d, 1e-6));
+      ctrl.target.add(move.multiplyScalar(zoomIn ? follow * 0.6 + (follow >= 1 ? 0.4 : 0) : follow >= 1 ? 1 : 0.15));
+      ctrl.update();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [camera, gl, controls]);
+  return null;
+}
+
+function FlyControls() {
   const { camera, controls } = useThree();
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -423,9 +463,10 @@ export function Viewport() {
       >
         <color attach="background" args={[bg]} />
         {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={scenery ? 5000 : 200} />}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.12} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
+        <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={ortho} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
         <CameraRig L={L} H={H} sill={sill} />
         <FlyControls />
+        {!ortho && <WheelZoom />}
         <Animator />
         <DevHook />
         {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
