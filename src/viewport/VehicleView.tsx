@@ -108,7 +108,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior, ghost = false }: 
 }
 
 export function VehicleView({ geometry, measurements, night = false }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement>; night?: boolean }) {
-  const hidden = useStore((s) => s.ui.hidden);
+  const hiddenRaw = useStore((s) => s.ui.hidden);
   const xray = useStore((s) => s.ui.xray);
   const view = useStore((s) => s.ui.view);
   const transparency = useStore((s) => s.ui.bodyTransparency);
@@ -116,6 +116,9 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   const showDims = useStore((s) => s.ui.showDimensions);
   // Laderaum wie im Original (Sicken, Verkleidungen …), sobald das Blech deckend ist oder man innen steht
   const realistic = !xray && (view === "eye" || transparency <= 10);
+  // Deckendes Auto: das Außendach ist ohnehin zu sehen – „Dach aus“ darf dann nicht die Decke innen
+  // (Deckenverkleidung, Dachblech mit Spriegeln) verschwinden lassen.
+  const hidden = useMemo(() => (realistic && hiddenRaw.roof ? { ...hiddenRaw, roof: false } : hiddenRaw), [realistic, hiddenRaw]);
   const closedCar = !hidden.exterior && !xray && view !== "eye" && transparency <= 10;
   // Beschriftungen beim geschlossenen Auto nur per CSS ausblenden (Html-Labels nicht aushängen)
   useEffect(() => {
@@ -164,7 +167,14 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
       {visible.map((s) => (
         <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} />
       ))}
-      {realistic && <CargoInterior geometry={geometry} measurements={measurements} hidden={hidden} />}
+      {realistic && (
+        <CargoInterior
+          geometry={geometry}
+          measurements={measurements}
+          // Deckenverkleidung vorhanden: Dachblech mit Spriegeln liegt dahinter und würde durchragen
+          hidden={layers.some((l) => l.zone === "ceiling" && l.enabled && l.visible !== false) ? { ...hidden, roof: true } : hidden}
+        />
+      )}
       {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}
       {!hidden.cab && <CabInterior geometry={geometry} d={van} />}
       {/* Trennwandebene (entfernt) als gestrichelte Markierung */}
