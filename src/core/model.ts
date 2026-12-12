@@ -165,6 +165,8 @@ export interface BuildLayer {
   materialId: string;
   enabled: boolean;
   visible: boolean;
+  /** Verlegerichtung von Dielen/Lamellen bei Boden und Decke: längs (Fahrtrichtung) oder quer; Standard quer */
+  direction?: "length" | "cross";
 }
 
 export interface Material {

@@ -625,6 +625,27 @@ function MaterialTab() {
               <NumberField label="Stärke" value={layer.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[idx]!.thickness = v))} />
             </div>
           )}
+          {layer && !useParts && (zone === "floor" || zone === "ceiling") && (
+            <div className="mat-current-row mat-dir" role="group" aria-label="Verlegerichtung">
+              <span className="field-label">Verlegung</span>
+              {(
+                [
+                  ["length", "↕ längs"],
+                  ["cross", "↔ quer"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  className={`small ${(layer.direction ?? "cross") === k ? "active" : ""}`}
+                  title={k === "length" ? "Dielen/Lamellen in Fahrtrichtung verlegen" : "Dielen/Lamellen quer zur Fahrtrichtung verlegen"}
+                  onClick={() => commit("Verlegerichtung", (d) => void (d.layers[idx]!.direction = k))}
+                  data-testid={`mat-dir-${k}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <p className="hint">{z.hint}. Dämmung und weitere Schichten stellst du im Reiter „Ausbau“ ein.</p>
