@@ -287,3 +287,17 @@ button.icon { padding: 2px 7px; }
 input.text.wide { flex: 1; min-width: 260px; }
 .shared-banner { background: var(--accent-soft); }
 @media (max-width: 900px) { .plan-grid { grid-template-columns: 1fr; } }
+/* ---------- Bibliothek: aufklappbare Kategorien ---------- */
+.lib-search { display: flex; gap: 8px; align-items: center; margin: 4px -12px 0; padding: 0 12px 10px; border-bottom: 1px solid var(--line); }
+.lib-search input { flex: 1; min-width: 0; padding: 6px 9px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
+.lib-search .link-btn { font-size: 12px; white-space: nowrap; }
+.lib-section { border-bottom: 1px solid var(--line); margin: 0 -12px; }
+.lib-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 12px; border: 0; border-radius: 0; background: transparent; text-align: left; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text); }
+.lib-head:hover:not(:disabled) { background: var(--panel2); }
+.lib-title { flex: 1; min-width: 0; }
+.lib-chev { display: inline-block; width: 10px; color: var(--muted); transition: transform .15s; }
+.lib-section.open .lib-chev { transform: rotate(90deg); }
+.lib-count { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; min-width: 22px; text-align: center; }
+.lib-items { padding: 2px 12px 8px; }
+.lib-sub { font-size: 11px; font-weight: 600; color: var(--muted); margin: 8px 0 4px; }
+.lib-items > .lib-sub:first-child { margin-top: 2px; }
