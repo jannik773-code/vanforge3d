@@ -374,6 +374,7 @@ test("K1: Kollisionsprüfung mit K bzw. Toolbar ein-/ausschalten (bleibt gemerkt
 });
 
 test("Z1: Auszug-Editor – Doppelauszug erstellen, als Vorlage speichern, aus „Meine Auszüge“ einfügen", async ({ page }) => {
+  test.setTimeout(150_000); // zwei Starts, Heckansicht mit Software-Rendering
   await page.getByTestId("tb-drawer").click();
   await page.getByTestId("dz-start-double").click();
   await setField(page, "dz-width", "1000");
