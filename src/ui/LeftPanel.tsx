@@ -134,11 +134,10 @@ function Library() {
   const searching = q.length > 0;
 
   const presetItems = PRESETS.filter((pr) => !searching || matches(q, pr.label, pr.short));
-  const exampleHit = !searching || matches(q, "Beispielprojekt laden Küchenmodul Bettunterbau Heckauszug Liegefläche");
   const tplHits = templates.filter((t) => !searching || matches(q, t.name, "Auszug Schublade"));
   const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, "Eigenen Auszug erstellen Meine Auszüge");
   const filtered = groups.map((g) => ({ ...g, items: searching ? g.items.filter((it) => matches(q, it.label, it.hint, it.sub ?? "")) : g.items }));
-  const nothing = searching && !myDrawersVisible && !exampleHit && presetItems.length === 0 && filtered.every((g) => g.items.length === 0);
+  const nothing = searching && !myDrawersVisible && presetItems.length === 0 && filtered.every((g) => g.items.length === 0);
 
   // Bei aktiver Suche sind alle Kategorien mit Treffern aufgeklappt (ohne den gemerkten Zustand zu ändern)
   const sec = (id: string) => ({ open: searching || lib.isOpen(id), onToggle: () => (searching ? undefined : lib.toggle(id)) });
@@ -191,14 +190,6 @@ function Library() {
               <small>{pr.short} · ca. {presetCosts(pr.id).total.toLocaleString("de-DE")} €</small>
             </button>
           ))}
-        </LibSection>
-      )}
-      {exampleHit && (
-        <LibSection id="example" title="Beispiel" count={1} {...sec("example")}>
-          <button className="lib-item" onClick={actions.loadExample} data-testid="lib-example">
-            <span>Beispielprojekt laden</span>
-            <small>Küchenmodul, Bettunterbau mit Heckauszug, Liegefläche</small>
-          </button>
         </LibSection>
       )}
     </div>

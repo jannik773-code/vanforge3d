@@ -10,7 +10,6 @@ import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
-import { buildExampleProject } from "../examples/example";
 import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
 
 const st = () => useStore.getState();
@@ -37,11 +36,6 @@ export const actions = {
     if (!(await confirmDiscard())) return;
     st().replaceProject(createProject(), null);
     clearAutosave();
-  },
-  async loadExample() {
-    if (!(await confirmDiscard())) return;
-    st().replaceProject(buildExampleProject(), null);
-    st().toast("info", "Beispielprojekt geladen.");
   },
   async loadPreset(id: PresetId) {
     if (!(await confirmDiscard())) return;

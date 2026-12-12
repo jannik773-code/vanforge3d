@@ -9,7 +9,7 @@ import { buildVehicleGeometry } from "../src/vehicle/geometry";
 import { PROACE_CITY, resolveMeasurements } from "../src/vehicle/resolve";
 import { indexNodes, worldMatrix } from "../src/core/transforms";
 import { Box3, Vector3 } from "three";
-import { isActiveInMode } from "../src/core/modes";
+import { hasLivingModes, isActiveInMode } from "../src/core/modes";
 
 const geom = (p: Project) => buildVehicleGeometry(resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides), p.layers);
 
@@ -47,8 +47,11 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
   it("Pflichtausstattung vorhanden (Induktion, Spüle, 10 l Wasser, Powerstation, Dachhaube, 2 Fenster)", () => {
     const p = buildPresetProject(id);
     const prod = p.nodes.filter((n): n is PartNode => n.type === "part" && !!n.productId).map((n) => n.productId);
-    for (const need of ["induction-1zone-1000", "sink-round-260", "canister-10l", "berger-beps-1200", "berger-plus-fan-40"]) expect(prod).toContain(need);
-    expect(prod.filter((x) => x === "reimo-rw-style-500x300")).toHaveLength(2);
+    for (const need of ["induction-1zone-1000", "sink-round-260", "canister-10l", "berger-beps-1200"]) expect(prod).toContain(need);
+    // Preset 5 kommt bewusst ohne Blechausschnitt aus (keine Dachhaube, keine Fenster)
+    const holes = id !== "boxen";
+    expect(prod.includes("berger-plus-fan-40")).toBe(holes);
+    expect(prod.filter((x) => x === "reimo-rw-style-500x300")).toHaveLength(holes ? 2 : 0);
     expect(p.layers.filter((l) => l.enabled).map((l) => l.materialId)).toEqual(expect.arrayContaining(["alubutyl", "armaflex", "felt-light"]));
     expect(p.nodes.some((n) => n.type === "part" && n.materialId === "oak" && /Deckenlamelle/.test(n.name))).toBe(true);
   });
@@ -63,8 +66,11 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
   it("Tag/Nacht wechselt Gelenke; Speichern und Öffnen erhält Modi", () => {
     const p = buildPresetProject(id, "day");
     const modal = p.nodes.filter((n): n is GroupNode => n.type === "group" && !!n.joint?.modes);
-    expect(modal.length).toBeGreaterThan(0);
+    // Umbau über Gelenke (Auszug, Klapplehne) oder über umgelegte Teile (Polster, Einlegeplatten)
+    expect(hasLivingModes(p)).toBe(true);
+    const moved = p.nodes.filter((n) => n.modeTransforms);
     applyMode(p, "night");
+    for (const n of moved) expect(n.transform).toEqual(n.modeTransforms!.night);
     for (const n of modal) expect(n.joint!.value).toBe(n.joint!.modes!.night);
     const back = parseProjectFile(serializeProject(p));
     expect(back.mode).toBe("night");
@@ -90,6 +96,30 @@ describe("Hund", () => {
       if (b.min.z < 300) maxY = Math.max(maxY, b.max.y);
     }
     expect(2167 - maxY).toBeGreaterThanOrEqual(1000);
+  });
+});
+
+describe("Neue Presets 4–6", () => {
+  it("Preset 4: Bett fest (Matratze in beiden Modi gleich), Kühlbox vorhanden, Hundematte Tag und Nacht", () => {
+    const day = buildPresetProject("solo", "day");
+    const night = buildPresetProject("solo", "night");
+    const md = bounds(day, /^Matratze/, "day");
+    const mn = bounds(night, /^Matratze/, "night");
+    expect(md.equals(mn)).toBe(true);
+    expect(day.nodes.some((n) => n.type === "part" && n.productId === "dometic-cff-12")).toBe(true);
+    expect(bounds(night, /^Hundematte/, "night").isEmpty()).toBe(false);
+  });
+
+  it("Preset 5: Summe deutlich unter den festen Ausbauten", () => {
+    expect(presetCosts("boxen").total).toBeLessThan(presetCosts("klappsofa").total - 800);
+  });
+
+  it("Preset 6: Tischplatte wird nachts Einlegeplatte (gleiche Platte, andere Lage)", () => {
+    const p = buildPresetProject("baenke", "day");
+    const t = p.nodes.find((n) => n.name.startsWith("Tischplatte Eiche = Einlegeplatte"))!;
+    const zDay = t.transform.position.z;
+    applyMode(p, "night");
+    expect(t.transform.position.z).toBeLessThan(zDay - 250);
   });
 });
 
