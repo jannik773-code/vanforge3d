@@ -4,7 +4,10 @@ import { withBuiltinMaterials } from "../core/materials";
 import type { LivingMode, Project, SceneNode } from "../core/model";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
-import { applyMode, projectMode } from "../core/modes";
+import { applyMode, projectMode, splitModeEdit, isActiveInMode } from "../core/modes";
+import { stepsFor, animationLength } from "../core/modeAnimation";
+import { indexNodes } from "../core/transforms";
+import { modePlayback, type PlaybackItem } from "./modePlayback";
 
 export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
@@ -31,7 +34,7 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim";
   planningTab: PlanningTab;
   /** Projekt wurde über einen geteilten Link geöffnet */
   sharedView: boolean;
@@ -55,6 +58,8 @@ export interface UiState {
   scenery: boolean;
   /** Aufstellfenster: Zielzustand aufgestellt/zu – nur Darstellung */
   windowsOpen: boolean;
+  /** Tag und Nacht getrennt bearbeiten: Änderungen gelten nur für den aktuellen Wohnmodus */
+  modeSplit: boolean;
   /** KI-Chat (Gemini) als Seitenleiste rechts – lokal gemerkt */
   chatOpen: boolean;
 }
@@ -81,7 +86,7 @@ interface State {
   redo: () => void;
   /** Gelenkwert ohne Undo-Eintrag (Bedienung/Simulation, kein Konstruktionsschritt) */
   setJointValue: (id: string, value: number) => void;
-  animateJoint: (id: string, to: number, durationMs?: number) => void;
+  animateJoint: (id: string, to: number, durationMs?: number, delayMs?: number) => void;
   stepAnimations: (now: number) => void;
   select: (ids: string[], additive?: boolean) => void;
   setUi: (patch: Partial<UiState>) => void;
@@ -165,6 +170,7 @@ export const useStore = create<State>((set, get) => ({
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
     scenery: readPref("vanforge.scenery", true),
     windowsOpen: false,
+    modeSplit: readPref("vanforge.modeSplit", false),
     chatOpen: readPref("vanforge.chatOpen", false),
     drawerEditorTarget: null,
     drawerEditorTemplate: null,
@@ -185,8 +191,11 @@ export const useStore = create<State>((set, get) => ({
       get().toast("error", (e as Error).message);
       return;
     }
+    if (get().ui.modeSplit) splitModeEdit(cur, draft);
     draft.meta.modifiedAt = new Date().toISOString();
-    const ids = new Set(draft.nodes.map((n) => n.id));
+    const dIndex = indexNodes(draft.nodes);
+    const dMode = projectMode(draft);
+    const ids = new Set(draft.nodes.filter((n) => isActiveInMode(n, dIndex, dMode)).map((n) => n.id));
     set((s) => ({
       project: draft,
       past: [...s.past, cur].slice(-HISTORY_LIMIT),
@@ -196,6 +205,7 @@ export const useStore = create<State>((set, get) => ({
     }));
   },
   undo: () => {
+    modePlayback.finish?.();
     const { past, project, future } = get();
     const prev = past[past.length - 1];
     if (!prev) return;
@@ -203,6 +213,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ project: prev, past: past.slice(0, -1), future: [project, ...future], dirty: true, selection: s.selection.filter((i) => ids.has(i)), animations: {} }));
   },
   redo: () => {
+    modePlayback.finish?.();
     const { past, project, future } = get();
     const next = future[0];
     if (!next) return;
@@ -221,11 +232,11 @@ export const useStore = create<State>((set, get) => ({
     nodes[idx] = updated;
     set({ project: { ...p, nodes }, dirty: true });
   },
-  animateJoint: (id, to, durationMs = 450) => {
+  animateJoint: (id, to, durationMs = 450, delayMs = 0) => {
     const n = get().project.nodes.find((x) => x.id === id);
     if (!n || n.type !== "group" || !n.joint) return;
     const target = clampJointValue(n.joint, to);
-    set((s) => ({ animations: { ...s.animations, [id]: { from: n.joint!.value, to: target, start: performance.now(), duration: durationMs } } }));
+    set((s) => ({ animations: { ...s.animations, [id]: { from: n.joint!.value, to: target, start: performance.now() + delayMs, duration: durationMs } } }));
   },
   stepAnimations: (now) => {
     const anims = get().animations;
@@ -234,6 +245,10 @@ export const useStore = create<State>((set, get) => ({
     const rest: Record<string, Animation> = {};
     for (const k of keys) {
       const a = anims[k]!;
+      if (now < a.start) {
+        rest[k] = a;
+        continue;
+      }
       const t = Math.min(1, (now - a.start) / a.duration);
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       get().setJointValue(k, a.from + (a.to - a.from) * e);
@@ -255,11 +270,16 @@ export const useStore = create<State>((set, get) => ({
     if (patch.collisionEnabled !== undefined) writePref("vanforge.collisionEnabled", patch.collisionEnabled);
     if (patch.scenery !== undefined) writePref("vanforge.scenery", patch.scenery);
     if (patch.chatOpen !== undefined) writePref("vanforge.chatOpen", patch.chatOpen);
+    if (patch.modeSplit !== undefined) writePref("vanforge.modeSplit", patch.modeSplit);
     set((s) => ({ ui: { ...s.ui, ...patch } }));
   },
   setLivingMode: (mode) => {
+    // laufende Umbau-Animation sofort beenden (Projekt ist dort schon im Zielzustand)
+    modePlayback.finish?.();
     const p = structuredClone(get().project);
     if (projectMode(p) === mode) return;
+    const from = projectMode(p);
+    const before = new Map(p.nodes.map((n) => [n.id, structuredClone(n.transform)]));
     // laufende Animationen zählen mit ihrem Ziel (sonst würde eine Zwischenstellung gemerkt)
     const anims = get().animations;
     for (const n of p.nodes) if (n.type === "group" && n.joint && anims[n.id]) n.joint.value = anims[n.id]!.to;
@@ -267,9 +287,26 @@ export const useStore = create<State>((set, get) => ({
     applyMode(p, mode, false);
     // Nachtmodus schaltet auch die dunkle Oberfläche ein, Tagmodus die helle
     set((s) => ({ project: p, dirty: true, animations: {}, ui: { ...s.ui, theme: mode === "night" ? "dark" : "light" } }));
-    for (const n of p.nodes) if (n.type === "group" && n.joint?.modes) get().animateJoint(n.id, n.joint.modes[mode], 900);
+    const plan = p.modeAnimation ? stepsFor(p.modeAnimation, from) : [];
+    const jointSteps = new Map(plan.filter((s) => s.kind === "joint").map((s) => [s.nodeId, s]));
+    for (const n of p.nodes)
+      if (n.type === "group" && n.joint?.modes) {
+        const st = jointSteps.get(n.id);
+        get().animateJoint(n.id, n.joint.modes[mode], st?.duration ?? 900, st?.start ?? 0);
+      }
+    const byId = new Map(p.nodes.map((n) => [n.id, n]));
+    const items: PlaybackItem[] = [];
+    for (const s of plan) {
+      const n = byId.get(s.nodeId);
+      if (!n || s.kind === "joint") continue;
+      items.push({ ...s, from: before.get(n.id) ?? n.transform, to: structuredClone(n.transform) });
+    }
+    if (items.length) modePlayback.current = { start: performance.now(), total: animationLength(items), items };
   },
-  replaceProject: (p, path) => set({ project: withBuiltinMaterials(p), past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),
+  replaceProject: (p, path) => {
+    modePlayback.finish?.();
+    set({ project: withBuiltinMaterials(p), past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
+  },
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {
     const id = ++toastId;

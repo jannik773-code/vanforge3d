@@ -116,6 +116,14 @@ const planningSchema = z.object({
   registration: z.record(z.string(), z.boolean()).optional(),
 });
 
+const modeStep = z.object({
+  nodeId: z.string(),
+  kind: z.enum(["out", "in", "move", "joint"]),
+  start: z.number().finite().min(0),
+  duration: z.number().finite().positive(),
+  lift: z.number().finite().min(0).optional(),
+});
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta: z.object({ name: z.string(), createdAt: z.string(), modifiedAt: z.string(), appVersion: z.string(), notes: z.string() }),
@@ -126,7 +134,7 @@ export const projectSchema = z.object({
     overrides: z.record(z.string(), z.object({ value: z.number().finite(), status, note: z.string().optional(), verifiedAt: z.string(), tolerance: z.number().min(0) })),
   }),
   layers: z.array(
-    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean(), direction: z.enum(["length", "cross"]).optional() }),
+    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean(), direction: z.enum(["length", "cross"]).optional(), upperMaterialId: z.string().optional(), splitHeight: z.number().min(0).optional() }),
   ),
   materials: z.array(
     z.object({
@@ -155,6 +163,13 @@ export const projectSchema = z.object({
   nodes: z.array(z.discriminatedUnion("type", [part, group])),
   sketches: z.array(sketch).optional(),
   mode: z.enum(["day", "night"]).optional(),
+  modeAnimation: z
+    .object({
+      dayToNight: z.array(modeStep),
+      nightToDay: z.array(modeStep),
+      generatedAt: z.string().optional(),
+    })
+    .optional(),
   planning: planningSchema.optional(),
   counters: z.object({ part: z.number().int().min(0) }),
 });

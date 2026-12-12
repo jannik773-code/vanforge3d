@@ -24,6 +24,9 @@ const VIEWS: { v: ViewPreset; label: string }[] = [
 function ModeToggle() {
   const mode = useStore((s) => s.project.mode ?? "day");
   const setLivingMode = useStore((s) => s.setLivingMode);
+  const split = useStore((s) => s.ui.modeSplit);
+  const hasAnim = useStore((s) => !!s.project.modeAnimation);
+  const setUi = useStore((s) => s.setUi);
   return (
     <div className="tb-group mode-toggle" role="group" aria-label="Wohnmodus">
       <button className={`tb ${mode === "day" ? "active" : ""}`} title="Tagmodus: Sofa/Sitzplatz (Taste U wechselt)" onClick={() => setLivingMode("day")} data-testid="tb-mode-day">
@@ -31,6 +34,17 @@ function ModeToggle() {
       </button>
       <button className={`tb ${mode === "night" ? "active" : ""}`} title="Nachtmodus: Bett (Taste U wechselt)" onClick={() => setLivingMode("night")} data-testid="tb-mode-night">
         ☾ Nacht
+      </button>
+      <button
+        className={`tb ${split ? "active split-on" : ""}`}
+        title="Tag und Nacht getrennt bearbeiten: Verschieben, Einfügen und Löschen gelten nur für den aktuellen Modus"
+        onClick={() => setUi({ modeSplit: !split })}
+        data-testid="tb-mode-split"
+      >
+        ✎ Getrennt
+      </button>
+      <button className="tb" title={hasAnim ? "Umbau-Animation ansehen, anpassen oder neu erzeugen" : "Umbau-Animation Tag ↔ Nacht mit einem Klick erzeugen"} onClick={() => setUi({ dialog: "modeAnim" })} data-testid="tb-mode-anim">
+        {hasAnim ? "▶ Umbau" : "✨ Umbau"}
       </button>
     </div>
   );

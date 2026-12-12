@@ -9,6 +9,7 @@ import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { VehicleView } from "./VehicleView";
 import { NodesView } from "./NodesView";
+import { ModeAnimator } from "./ModeAnimator";
 import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
 import { findNode } from "../core/project";
 import { formatMm } from "../core/units";
@@ -468,6 +469,7 @@ export function Viewport() {
         <FlyControls />
         {!ortho && <WheelZoom />}
         <Animator />
+        <ModeAnimator />
         <DevHook />
         {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
         <SectionPlane />

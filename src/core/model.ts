@@ -167,6 +167,10 @@ export interface BuildLayer {
   visible: boolean;
   /** Verlegerichtung von Dielen/Lamellen bei Boden und Decke: längs (Fahrtrichtung) oder quer; Standard quer */
   direction?: "length" | "cross";
+  /** Wände: zweites Material oberhalb der Trennhöhe (z. B. unten Holz, oben Filz); optional */
+  upperMaterialId?: string;
+  /** Wände: Trennhöhe in mm über fertigem Boden (nur mit upperMaterialId) */
+  splitHeight?: number;
 }
 
 export interface Material {
@@ -201,6 +205,22 @@ export interface ProjectSettings {
   manufacturingTolerance: number;
 }
 
+/** Ein Schritt der Umbau-Animation: out = ausblenden, in = einblenden, move = Lage je Modus, joint = Gelenk. Zeiten in ms. */
+export interface ModeAnimStep {
+  nodeId: string;
+  kind: "out" | "in" | "move" | "joint";
+  start: number;
+  duration: number;
+  /** Anheben in mm, um über feste Teile hinweg zu fahren (nur move) */
+  lift?: number;
+}
+
+export interface ModeAnimation {
+  dayToNight: ModeAnimStep[];
+  nightToDay: ModeAnimStep[];
+  generatedAt?: string;
+}
+
 export interface Project {
   schemaVersion: number;
   meta: { name: string; createdAt: string; modifiedAt: string; appVersion: string; notes: string };
@@ -218,6 +238,8 @@ export interface Project {
   sketches?: Sketch[];
   /** Aktueller Wohnmodus (Tag = Sofa, Nacht = Bett); optional, Standard Tag */
   mode?: LivingMode;
+  /** Umbau-Animation Tag ↔ Nacht (core/modeAnimation.ts); ohne Angabe springen Teile ohne Gelenk sofort um */
+  modeAnimation?: ModeAnimation;
   /** Planungsdaten (Gewicht, Strom, Zuschnitt, Zulassung); optional, ältere Dateien haben keine */
   planning?: PlanningData;
   counters: { part: number };

@@ -1,5 +1,6 @@
 import { newId } from "../core/ids";
 import { applyMode } from "../core/modes";
+import { generateModeAnimation } from "../core/modeAnimation";
 import type { BuildLayer, GroupNode, Joint, LivingMode, PartCategory, PartNode, Project } from "../core/model";
 import { createProject, nextPartNo } from "../core/project";
 
@@ -865,6 +866,9 @@ export function buildPresetProject(id: PresetId, mode: LivingMode = "day"): Proj
   ceilingAndHatch(b, id !== "boxen");
   if (id !== "boxen") windows(b);
   p.meta.notes = describe(id);
+  // Umbau-Animation Tag ↔ Nacht automatisch erzeugen (wie der Knopf „Umbau-Animation erzeugen“)
+  p.modeAnimation = generateModeAnimation(p);
+  delete p.modeAnimation.generatedAt;
   applyMode(p, mode);
   return p;
 }
