@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ModeAnimDialog } from "./ui/ModeAnimDialog";
 import { Toolbar } from "./ui/Toolbar";
 import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
 import { RightPanel } from "./ui/RightPanel";
@@ -235,6 +236,7 @@ export function App() {
       {dialog === "newPart" && <NewPartDialog />}
       {dialog === "drawer" && <DrawerEditor />}
       {dialog === "planning" && <PlanningDialog />}
+      {dialog === "modeAnim" && <ModeAnimDialog />}
     </div>
   );
 }
