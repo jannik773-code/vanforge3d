@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useVanShape } from "./windowModel";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerformanceMonitor, PerspectiveCamera, TransformControls } from "@react-three/drei";
-import { Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
+import { BackSide, Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } from "../core/units";
 import { useStore } from "../state/store";
@@ -18,6 +18,41 @@ import { SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
+
+/**
+ * Studio ohne Natur-Szenerie: heller Himmelsverlauf und Boden mit sichtbarem Horizont,
+ * damit man bei offenen Türen von innen nach draußen schauen kann (statt in eine graue Fläche).
+ */
+function StudioSky({ dark, groundY }: { dark: boolean; groundY: number }) {
+  const uniforms = useMemo(
+    () => ({
+      uTop: { value: new Vector3() },
+      uHorizon: { value: new Vector3() },
+    }),
+    [],
+  );
+  const hex = (c: string) => new Vector3(parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255);
+  uniforms.uTop.value.copy(hex(dark ? "#0e1117" : "#a9c4e2"));
+  uniforms.uHorizon.value.copy(hex(dark ? "#262b33" : "#eef2f5"));
+  return (
+    <group>
+      <mesh renderOrder={-10} raycast={() => {}}>
+        <sphereGeometry args={[150, 32, 16]} />
+        <shaderMaterial
+          side={BackSide}
+          depthWrite={false}
+          uniforms={uniforms}
+          vertexShader={"varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }"}
+          fragmentShader={"uniform vec3 uTop; uniform vec3 uHorizon; varying vec3 vDir; void main() { float h = clamp(vDir.y, 0.0, 1.0); gl_FragColor = vec4(mix(uHorizon, uTop, pow(h, 0.6)), 1.0); }"}
+        />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY - 0.002, 0]} receiveShadow raycast={() => {}}>
+        <circleGeometry args={[140, 64]} />
+        <meshStandardMaterial color={dark ? "#2a2f36" : "#cfd3d1"} roughness={0.95} />
+      </mesh>
+    </group>
+  );
+}
 
 /** Prozedurale Studio-Umgebung (offline) für realistische Spiegelungen auf Metall und Holz. */
 function StudioEnvironment() {
@@ -103,7 +138,47 @@ function isTypingTarget(t: EventTarget | null) {
   if (!el || !el.tagName) return false;
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
 }
-export function FlyControls() {
+export /**
+ * Mausrad-Zoom in der Perspektive: zum Mauszeiger hin, mit Mindestschritt statt asymptotischer Annäherung.
+ * Nah am Drehpunkt wandert der Drehpunkt mit (man "fliegt" weiter hinein); rauszoomen ist aus der Nähe genauso zügig.
+ */
+function WheelZoom() {
+  const { camera, gl, controls } = useThree();
+  useEffect(() => {
+    const el = gl.domElement;
+    const ray = new Raycaster();
+    const ndc = new Vector2();
+    const onWheel = (e: WheelEvent) => {
+      const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
+      if (!ctrl) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const dir = ray.ray.direction;
+      const d = camera.position.distanceTo(ctrl.target);
+      // Trackpads liefern viele kleine Schritte, Mausräder wenige große
+      const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      const notches = Math.max(-3, Math.min(3, px / 100));
+      if (notches === 0) return;
+      const zoomIn = notches < 0;
+      const k = Math.abs(notches);
+      // Schrittweite in Szeneneinheiten (Meter): Anteil der Entfernung + Mindestschritt 1,5 cm rein, 5 cm raus
+      const step = (zoomIn ? d * 0.15 + 0.015 : d * 0.25 + 0.05) * k;
+      const move = dir.clone().multiplyScalar(zoomIn ? step : -step);
+      camera.position.add(move);
+      // Drehpunkt: beim Hineinzoomen leicht zum Zeiger mitziehen, ganz nah komplett mitnehmen (Durchfliegen)
+      const follow = Math.min(1, step / Math.max(d, 1e-6));
+      ctrl.target.add(move.multiplyScalar(zoomIn ? follow * 0.6 + (follow >= 1 ? 0.4 : 0) : follow >= 1 ? 1 : 0.15));
+      ctrl.update();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [camera, gl, controls]);
+  return null;
+}
+
+function FlyControls() {
   const { camera, controls } = useThree();
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -388,9 +463,10 @@ export function Viewport() {
       >
         <color attach="background" args={[bg]} />
         {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={scenery ? 5000 : 200} />}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.12} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
+        <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={ortho} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
         <CameraRig L={L} H={H} sill={sill} />
         <FlyControls />
+        {!ortho && <WheelZoom />}
         <Animator />
         <DevHook />
         {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
@@ -404,10 +480,7 @@ export function Viewport() {
             <hemisphereLight args={["#ffffff", "#b9b2a6", 0.3]} />
             <directionalLight position={[3, 6, 2]} intensity={1.15} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
             <directionalLight position={[-4, 3, -3]} intensity={0.35} />
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY - 0.001, 0]} receiveShadow>
-              <planeGeometry args={[60, 60]} />
-              <shadowMaterial transparent opacity={theme === "dark" ? 0.35 : 0.18} />
-            </mesh>
+            <StudioSky dark={theme === "dark"} groundY={groundY} />
             <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#d3d7dc"} sectionColor={theme === "dark" ? "#3d4552" : "#b4bac2"} fadeDistance={18} infiniteGrid />
           </>
         )}
