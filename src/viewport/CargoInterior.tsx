@@ -26,8 +26,8 @@ function floorHeight(x: number, y: number, hw: number, L: number): number {
   let h = -RIB_H;
   // Längssicken in zwei Feldern (hinten / vorne), Teilung 92 mm, Oberseite 46 mm, Flanken 14 mm
   const fields: [number, number][] = [
-    [230, mid - 110],
-    [mid + 110, L - 230],
+    [215, mid - 95],
+    [mid + 95, L - 215],
   ];
   const ax = Math.abs(x);
   if (ax < hw - 110) {
@@ -41,16 +41,23 @@ function floorHeight(x: number, y: number, hw: number, L: number): number {
       h = Math.max(h, -RIB_H + RIB_H * (1 - ss(23, 37, r)));
     }
   }
-  // Runde Prägungen (Näpfe) in Querreihen: hinten, Mitte, vorne
-  const rows = [115, mid, L - 120];
-  for (const ry of rows) {
-    if (Math.abs(y - ry) > 26) continue;
-    const P = 92;
-    const u = (((x + P / 2 + P / 2) % P) + P) % P - P / 2;
-    if (ax > hw - 70) continue;
-    const r = Math.hypot(u, y - ry);
-    if (r < 20) h = -RIB_H - 4 * (1 - ss(10, 20, r));
-  }
+  // Runde Buckel in Querbändern (hinten, Mitte, vorne), abwechselnd auf und zwischen den Sicken
+  const rows: [number, number][] = [
+    [70, 0],
+    [150, 0.5],
+    [mid - 45, 0],
+    [mid + 45, 0.5],
+    [L - 150, 0.5],
+    [L - 70, 0],
+  ];
+  if (ax < hw - 80)
+    for (const [ry, off] of rows) {
+      if (Math.abs(y - ry) > 24) continue;
+      const P = 92;
+      const u = (((x + P / 2 + off * P) % P) + P) % P - P / 2;
+      const r = Math.hypot(u, y - ry);
+      h = Math.max(h, -RIB_H + (RIB_H + 1) * (1 - ss(11, 21, r)));
+    }
   return h;
 }
 
@@ -76,6 +83,94 @@ function floorGeometry(hw: number, L: number): BufferGeometry {
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  // Eingebrannte Verschattung: Täler und Flanken dunkler, Sickenkuppen hell – so sind die
+  // Sicken auch bei weichem Licht gut zu sehen (wie auf dem Foto).
+  const n = g.attributes.normal!;
+  const col: number[] = [];
+  for (let i = 0; i < n.count; i++) {
+    const z = pos[i * 3 + 2]!;
+    const up = Math.max(0, n.getZ(i));
+    const t = Math.min(1, Math.max(0, (z + RIB_H) / RIB_H));
+    const k = (0.8 + 0.2 * t) * (0.55 + 0.45 * up ** 6);
+    col.push(k, k, k * 1.01);
+  }
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/**
+ * Radkasten-Buckel als glatte Blechprägung (wie im Original): oben gewölbt, zur Fahrzeugmitte
+ * hin mit großem Radius abgerundet, auf der Innenseite fächerförmige Sicken um die Radmitte.
+ * s = -1 links, +1 rechts. Vertex-Farben = eingebrannte Verschattung.
+ */
+function archGeometry(s: number, hw: number, Wa: number, ay0: number, ay1: number, aH: number): BufferGeometry {
+  const D = hw - Wa / 2;
+  const R = Math.min(70, D * 0.45);
+  const yc = (ay0 + ay1) / 2;
+  const rx = (ay1 - ay0) / 2;
+  const e = 2 / 3.2; // Superellipse: oben flacher als ein Halbkreis
+  const NT = 72;
+  const ribs = 11;
+  const prof = (th: number) => {
+    const c = Math.cos(th);
+    const sn = Math.sin(th);
+    return [yc + rx * Math.sign(c) * Math.abs(c) ** e, aH * Math.abs(sn) ** e] as const;
+  };
+  // Querschnitt: [Abstand von der Wand, Verkleinerung des Profils (mm), Anteil Innenfläche 0…1]
+  const cross: [number, number, number][] = [[-6, 0, -1]];
+  for (let j = 0; j <= 3; j++) cross.push([((D - R) * j) / 3, 0, -1]);
+  for (let j = 1; j <= 8; j++) {
+    const f = (Math.PI / 2) * (j / 8);
+    cross.push([D - R + R * Math.sin(f), R * (1 - Math.cos(f)), -1]);
+  }
+  for (let j = 1; j <= 16; j++) cross.push([D, R, j / 16]);
+  const pos: number[] = [];
+  const col: number[] = [];
+  for (const [dx, shrink, t] of cross) {
+    for (let i = 0; i <= NT; i++) {
+      const th = (Math.PI * i) / NT;
+      const [py, pz] = prof(th);
+      const vy = py - yc;
+      const vz = pz;
+      const len = Math.hypot(vy, vz) || 1;
+      let k = 1 - shrink / len;
+      let rib = 0;
+      if (t >= 0) {
+        k *= 1 - 0.96 * t;
+        // Fächersicken: Grate in gleichen Winkelabständen, zur Mitte und zum Rand hin auslaufend
+        const ph = (th / Math.PI) * ribs - 0.5;
+        const d = Math.abs(ph - Math.round(ph));
+        const ridge = Math.exp(-((d / 0.11) ** 2));
+        const fade = Math.min(1, Math.max(0, (t - 0.06) / 0.08)) * Math.min(1, Math.max(0, (0.58 - t) / 0.14));
+        rib = th > 0.12 * Math.PI && th < 0.88 * Math.PI ? 7 * ridge * fade : 0;
+      }
+      const x = s * (hw - dx - rib);
+      pos.push(x, yc + vy * k, vz * k + 0.5);
+      col.push(0, 0, 0);
+    }
+  }
+  const row = NT + 1;
+  const idx: number[] = [];
+  for (let j = 0; j < cross.length - 1; j++)
+    for (let i = 0; i < NT; i++) {
+      const a = j * row + i;
+      if (s < 0) idx.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+      else idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const n = g.attributes.normal!;
+  for (let i = 0; i < n.count; i++) {
+    const z = pos[i * 3 + 2]!;
+    // Fuß der Prägung etwas dunkler (Kontaktschatten zum Boden), Seiten leicht abgedunkelt
+    const k = (0.82 + 0.18 * Math.min(1, z / 60)) * (0.72 + 0.28 * Math.max(0, n.getZ(i) * 0.6 + 0.4));
+    col[i * 3] = k;
+    col[i * 3 + 1] = k;
+    col[i * 3 + 2] = k * 1.01;
+  }
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
   return g;
 }
 
@@ -96,21 +191,6 @@ function slopeQuad(xa: number, za: number, xb: number, zb: number, y0: number, y
   g.setIndex(flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
   g.computeVertexNormals();
   return g;
-}
-
-/** Radkasten-Buckel: Profil (y, z), quer in x extrudiert. */
-function archShape(y0: number, y1: number, h: number): Shape {
-  const s = new Shape();
-  const len = y1 - y0;
-  const r = Math.min(h * 0.95, len * 0.32);
-  s.moveTo(y0, 0);
-  s.lineTo(y0 + 10, h - r);
-  s.quadraticCurveTo(y0 + 20, h, y0 + r + 10, h);
-  s.lineTo(y1 - r - 10, h);
-  s.quadraticCurveTo(y1 - 20, h, y1 - 10, h - r);
-  s.lineTo(y1, 0);
-  s.lineTo(y0, 0);
-  return s;
 }
 
 /** Rillenstruktur der Kunststoffverkleidung (Farbe + Relief). */
@@ -143,19 +223,21 @@ function liningTexture(): CanvasTexture | null {
   return t;
 }
 
-let mats: { paint: MeshStandardMaterial; wall: MeshStandardMaterial; lining: MeshStandardMaterial; steel: MeshStandardMaterial; black: MeshStandardMaterial; hole: MeshStandardMaterial } | null = null;
+let mats: { floor: MeshStandardMaterial; archPaint: MeshStandardMaterial; paint: MeshStandardMaterial; wall: MeshStandardMaterial; lining: MeshStandardMaterial; steel: MeshStandardMaterial; black: MeshStandardMaterial; hole: MeshStandardMaterial } | null = null;
 function cargoMats() {
   if (mats) return mats;
   const bump = liningTexture();
-  if (bump) bump.repeat.set(0.004, 0.004);
+  if (bump) bump.repeat.set(0.0025, 0.0025);
   const patch = windowHolePatch(new Matrix4());
   const wall = new MeshStandardMaterial({ color: "#eceeef", roughness: 0.42, metalness: 0.05, side: DoubleSide });
   wall.onBeforeCompile = patch;
   wall.customProgramCacheKey = () => "vf-wh";
-  const lining = new MeshStandardMaterial({ color: "#1b1d20", roughness: 0.78, bumpMap: bump, bumpScale: 1.2, side: DoubleSide });
+  const lining = new MeshStandardMaterial({ color: "#2a2c30", roughness: 0.7, bumpMap: bump, bumpScale: 2, side: DoubleSide });
   lining.onBeforeCompile = patch;
   lining.customProgramCacheKey = () => "vf-wh";
   mats = {
+    floor: new MeshStandardMaterial({ color: "#eceef0", roughness: 0.45, metalness: 0.05, vertexColors: true }),
+    archPaint: new MeshStandardMaterial({ color: "#eceef0", roughness: 0.42, metalness: 0.05, vertexColors: true, side: DoubleSide }),
     paint: new MeshStandardMaterial({ color: "#eef0f1", roughness: 0.38, metalness: 0.08 }),
     wall,
     lining,
@@ -204,20 +286,22 @@ export function CargoInterior({ geometry, measurements, hidden }: { geometry: Ve
     roofPanel.setIndex([0, 2, 1, 0, 3, 2]);
     roofPanel.computeVertexNormals();
     // Radkasten-Buckel (links/rechts) mit Rippen
-    const arch = new ExtrudeGeometry(archShape(ay0, ay1, aH), { depth: hw - Wa / 2 - 28, bevelEnabled: true, bevelThickness: 14, bevelSize: 14, bevelOffset: -14, bevelSegments: 3, curveSegments: 14 });
-    // Extrusion entlang z -> quer (x): (y, z, x) – Basis ändern
-    arch.applyMatrix4(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)));
+    const archLeft = archGeometry(-1, hw, Wa, ay0, ay1, aH);
+    const archRight = archGeometry(1, hw, Wa, ay0, ay1, aH);
     // Untere Verkleidung (Kontur mit Aussparung über dem Radkasten), je Seite
     const lining = (y0: number, y1: number, withArch: boolean): Shape => {
       const s = new Shape();
       s.moveTo(y0, 0);
       if (withArch && ay0 > y0 && ay1 < y1) {
-        s.lineTo(ay0 - 30, 0);
-        s.lineTo(ay0 - 20, aH * 0.55);
-        s.quadraticCurveTo(ay0, aH + 40, ay0 + (ay1 - ay0) * 0.3, aH + 40);
-        s.lineTo(ay1 - (ay1 - ay0) * 0.3, aH + 40);
-        s.quadraticCurveTo(ay1, aH + 40, ay1 + 20, aH * 0.55);
-        s.lineTo(ay1 + 30, 0);
+        // Aussparung folgt der Radkastenkontur (Superellipse wie archGeometry) mit 6 mm Luft
+        const yc = (ay0 + ay1) / 2;
+        const rx = (ay1 - ay0) / 2 + 6;
+        const e = 2 / 3.2;
+        for (let i = 0; i <= 36; i++) {
+          const th = Math.PI - (Math.PI * i) / 36;
+          const c = Math.cos(th);
+          s.lineTo(yc + rx * Math.sign(c) * Math.abs(c) ** e, (aH + 6) * Math.abs(Math.sin(th)) ** e);
+        }
       }
       s.lineTo(y1, 0);
       s.lineTo(y1, liningTop);
@@ -238,24 +322,9 @@ export function CargoInterior({ geometry, measurements, hidden }: { geometry: Ve
     };
     const linL = liningGeo(rDepth + 10, L - 40, -hw + 2, 1);
     const linR = d0 > rDepth + 80 ? liningGeo(rDepth + 10, d0 - 30, hw - 2, -1) : null;
-    return { floor, wall, roofPanel, arch, linL, linR };
+    return { floor, wall, roofPanel, archLeft, archRight, linL, linR };
   }, [hw, L, zTaper, roofHw, H, d0, d1, dH, ay0, ay1, aH, Wa, liningTop, rDepth]);
   useEffect(() => () => Object.values(geos).forEach((g) => g?.dispose()), [geos]);
-
-  // Rippen auf der Radkasten-Innenseite: fächerförmig vom Radmittelpunkt
-  const archRibs = useMemo(() => {
-    const yc = (ay0 + ay1) / 2;
-    const out: { y: number; z: number; len: number; a: number }[] = [];
-    const n = 9;
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI * (0.12 + (0.76 * i) / (n - 1));
-      const rx = (ay1 - ay0) / 2 - 40;
-      const rz = aH - 30;
-      const len = Math.hypot(Math.cos(a) * rx, Math.sin(a) * rz) - 60;
-      out.push({ y: yc + Math.cos(a) * (60 + len / 2), z: Math.sin(a) * (60 + len / 2) * (rz / Math.max(rx, rz)) + 8, len, a });
-    }
-    return out;
-  }, [ay0, ay1, aH]);
 
   // Säulen (Hutprofile) in den Seitenwänden und Querspriegel im Dach
   const pillarsY = [Math.min(d0 - 50, L * 0.38), L * 0.66, L - 60].filter((y) => y > 200);
@@ -274,7 +343,7 @@ export function CargoInterior({ geometry, measurements, hidden }: { geometry: Ve
   return (
     <group>
       {/* Boden mit Sicken und Prägungen */}
-      <mesh geometry={geos.floor} material={m.paint} receiveShadow raycast={noRaycast} />
+      <mesh geometry={geos.floor} material={m.floor} receiveShadow raycast={noRaycast} />
       {/* Verzurrösen */}
       {lashing.map(([s, y], i) => (
         <group key={i} position={[s * (hw - 70), y, -RIB_H]}>
@@ -287,14 +356,15 @@ export function CargoInterior({ geometry, measurements, hidden }: { geometry: Ve
         </group>
       ))}
       {/* Ladekante: schwarze Kunststoffleiste mit Schließbügeln */}
-      <mesh position={[0, -25, -2]} material={m.black} raycast={noRaycast}>
+      <mesh position={[0, -25, -RIB_H - 1]} material={m.paint} raycast={noRaycast}>
         <boxGeometry args={[rWb, 60, 12]} />
       </mesh>
-      {[-130, 130].map((x) => (
-        <mesh key={x} position={[x, 12, 8]} material={m.black} raycast={noRaycast}>
-          <boxGeometry args={[70, 34, 18]} />
-        </mesh>
-      ))}
+      <mesh position={[0, -30, 2]} material={m.black} raycast={noRaycast}>
+        <boxGeometry args={[56, 26, 10]} />
+      </mesh>
+      <mesh position={[110, -22, 0]} material={m.black} raycast={noRaycast}>
+        <boxGeometry args={[36, 18, 6]} />
+      </mesh>
       {/* Wände + Dacheinzug (weißes Blech, Fenster ausgespart) */}
       {(!hidden.wallLeft || !hidden.wallRight) && <mesh geometry={geos.wall} material={m.wall} receiveShadow raycast={noRaycast} />}
       {!hidden.wallLeft && <mesh geometry={geos.linL} material={m.lining} raycast={noRaycast} />}
@@ -316,24 +386,26 @@ export function CargoInterior({ geometry, measurements, hidden }: { geometry: Ve
             </group>
           )),
       )}
-      {/* Schwarze Verkleidung an den Heckpfosten */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (rWb / 2 + (hw - rWb / 2) / 2), rDepth / 2 + 5, liningTop / 2]} material={m.lining} raycast={noRaycast}>
-          <boxGeometry args={[hw - rWb / 2, rDepth + 10, liningTop]} />
-        </mesh>
+      {/* Heckpfosten innen: weißes Blech mit Langlöchern (wie im Original) */}
+      {[-1, 1].map((sg) => (
+        <group key={sg} visible={sg < 0 ? !hidden.wallLeft : !hidden.wallRight}>
+          <mesh position={[sg * (rWb / 2 + (hw - rWb / 2) / 2), rDepth / 2 + 5, zTaper / 2]} material={m.wall} raycast={noRaycast}>
+            <boxGeometry args={[hw - rWb / 2, rDepth + 10, zTaper]} />
+          </mesh>
+          {[0.22, 0.42, 0.62, 0.8].map((k) => (
+            <mesh key={k} position={[sg * (rWb / 2 + (hw - rWb / 2) / 2), -1, zTaper * k]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1.8, 1]} material={m.hole} raycast={noRaycast}>
+              <circleGeometry args={[9, 14]} />
+            </mesh>
+          ))}
+        </group>
       ))}
-      {/* Radkästen mit Rippen */}
-      {!hidden.arches &&
-        [-1, 1].map((s) => (
-          <group key={s} position={[s < 0 ? -hw + 14 : Wa / 2 + 14, 0, 0]}>
-            <mesh geometry={geos.arch} material={m.paint} castShadow receiveShadow raycast={noRaycast} />
-            {archRibs.map((r, i) => (
-              <mesh key={i} position={[s < 0 ? hw - Wa / 2 - 14 + 3 : -14 - 3, r.y, r.z]} rotation={[r.a - Math.PI / 2, 0, 0]} material={m.paint} raycast={noRaycast}>
-                <boxGeometry args={[10, 34, r.len]} />
-              </mesh>
-            ))}
-          </group>
-        ))}
+      {/* Radkästen: gewölbte Blechprägung mit Fächersicken */}
+      {!hidden.arches && (
+        <>
+          <mesh geometry={geos.archLeft} material={m.archPaint} castShadow receiveShadow raycast={noRaycast} />
+          <mesh geometry={geos.archRight} material={m.archPaint} castShadow receiveShadow raycast={noRaycast} />
+        </>
+      )}
       {/* Dach mit Querspriegeln */}
       {!hidden.roof && (
         <group>
