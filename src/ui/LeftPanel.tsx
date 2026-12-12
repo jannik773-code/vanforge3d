@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
 import { PANEL_THICKNESS_PRESETS } from "../core/materials";
 import type { CabinetParams, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
-import { PRODUCTS } from "../core/products";
+import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
 import { PRESETS, presetCosts } from "../examples/presets";
 import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
@@ -12,7 +12,7 @@ import { actions } from "./actions";
 import { askConfirm } from "./confirm";
 import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
-import { findTemplate, useDrawerTemplates } from "../core/drawerTemplates";
+import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
   drawer1: { label: "Schrank mit Schublade", name: "Schubladenschrank", params: defaultCabinetParams() },
@@ -22,11 +22,12 @@ export const CABINET_PRESETS: Record<string, { label: string; name: string; para
   box: { label: "Staubox / Korpus", name: "Staubox", params: { ...defaultCabinetParams(), width: 500, depth: 400, height: 400, drawerCount: 0 } },
 };
 
-type LibItem = { key: string; label: string; hint: string; run: (at?: { x: number; y: number; z: number }) => void };
+type LibItem = { key: string; label: string; hint: string; /** Zwischenüberschrift innerhalb der Kategorie */ sub?: string; run: (at?: { x: number; y: number; z: number }) => void };
 
-function libraryItems(openWizard: (preset: string) => void): { title: string; items: LibItem[] }[] {
+function libraryItems(openWizard: (preset: string) => void): { id: string; title: string; items: LibItem[] }[] {
   return [
     {
+      id: "panels",
       title: "Holzplatten",
       items: [
         ...PANEL_THICKNESS_PRESETS.map((t) => ({ key: `panel-${t}`, label: `Platte ${t} mm (liegend)`, hint: "600 × 400 mm, Birke Multiplex", run: (at?: { x: number; y: number; z: number }) => actions.addPanel(t, "horizontal", at) })),
@@ -34,83 +35,183 @@ function libraryItems(openWizard: (preset: string) => void): { title: string; it
       ],
     },
     {
+      id: "cabinets",
       title: "Möbel & Schubladen",
       items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: `${v.params.width} × ${v.params.depth} × ${v.params.height} mm – Assistent`, run: () => openWizard(k) })),
     },
     {
+      id: "products",
       title: "Kaufteile (Kühlbox, Strom, Küche, Fenster)",
       items: PRODUCTS.map((pr) => ({
         key: `product-${pr.id}`,
         label: `${pr.manufacturer} ${pr.model}`,
+        sub: PRODUCT_KIND_LABEL[pr.kind],
         hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg${pr.priceEur ? ` · ca. ${pr.priceEur} €` : ""} · ${pr.spec}`,
         run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
       })),
     },
     {
+      id: "objects",
       title: "Individuelle Objekte",
       items: [{ key: "solid", label: "Quader (Kühlbox, Wassertank …)", hint: "300 × 300 × 300 mm", run: (at) => actions.addSolid(at) }],
     },
   ];
 }
 
+/** Bibliothek-Kategorien: aufklappbar, standardmäßig zu; offene Kategorien werden lokal gemerkt */
+const LIB_OPEN_KEY = "vanforge.libraryOpen";
+function readLibOpen(): string[] {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(LIB_OPEN_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function useLibOpen() {
+  const [open, setOpen] = useState<string[]>(readLibOpen);
+  const save = (next: string[]) => {
+    setOpen(next);
+    try {
+      globalThis.localStorage?.setItem(LIB_OPEN_KEY, JSON.stringify(next));
+    } catch {
+      /* Speicher nicht verfügbar – gilt nur für diese Sitzung */
+    }
+  };
+  return {
+    isOpen: (id: string) => open.includes(id),
+    toggle: (id: string) => save(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]),
+    closeAll: () => save([]),
+    anyOpen: open.length > 0,
+  };
+}
+
+const norm = (t: string) => t.toLocaleLowerCase("de-DE");
+const matches = (q: string, ...texts: string[]) => {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const hay = norm(texts.join(" "));
+  return words.every((w) => hay.includes(w));
+};
+
+function LibSection({ id, title, count, open, onToggle, children }: { id: string; title: string; count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <div className={`lib-group lib-section${open ? " open" : ""}`} data-testid={`lib-section-${id}`}>
+      <button className="lib-head" onClick={onToggle} aria-expanded={open} data-testid={`lib-head-${id}`}>
+        <span className="lib-chev" aria-hidden>
+          ▸
+        </span>
+        <span className="lib-title">{title}</span>
+        <span className="lib-count">{count}</span>
+      </button>
+      {open && <div className="lib-items">{children}</div>}
+    </div>
+  );
+}
+
+function LibButton({ it }: { it: LibItem }) {
+  return (
+    <button
+      className="lib-item"
+      draggable
+      data-testid={`lib-${it.key}`}
+      onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
+      onClick={() => it.run()}
+      title={it.hint}
+    >
+      <span>{it.label}</span>
+      <small>{it.hint}</small>
+    </button>
+  );
+}
+
 function Library() {
   const setUi = useStore((s) => s.setUi);
   const groups = libraryItems((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
+  const templates = useDrawerTemplates((s) => s.templates);
+  const lib = useLibOpen();
+  const [query, setQuery] = useState("");
+  const q = query.trim();
+  const searching = q.length > 0;
+
+  const presetItems = PRESETS.filter((pr) => !searching || matches(q, pr.label, pr.short));
+  const exampleHit = !searching || matches(q, "Beispielprojekt laden Küchenmodul Bettunterbau Heckauszug Liegefläche");
+  const tplHits = templates.filter((t) => !searching || matches(q, t.name, "Auszug Schublade"));
+  const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, "Eigenen Auszug erstellen Meine Auszüge");
+  const filtered = groups.map((g) => ({ ...g, items: searching ? g.items.filter((it) => matches(q, it.label, it.hint, it.sub ?? "")) : g.items }));
+  const nothing = searching && !myDrawersVisible && !exampleHit && presetItems.length === 0 && filtered.every((g) => g.items.length === 0);
+
+  // Bei aktiver Suche sind alle Kategorien mit Treffern aufgeklappt (ohne den gemerkten Zustand zu ändern)
+  const sec = (id: string) => ({ open: searching || lib.isOpen(id), onToggle: () => (searching ? undefined : lib.toggle(id)) });
+
   return (
     <div className="panel-body">
         <button className="primary new-part-btn" onClick={() => useStore.getState().setUi({ dialog: "newPart" })} data-testid="lib-new-part">
           ＋ Neues Bauteil
         </button>
       <p className="hint">Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.</p>
-      <MyDrawers />
-      {groups.map((g) => (
-        <div key={g.title} className="lib-group">
-          <h4>{g.title}</h4>
-          {g.items.map((it) => (
-            <button
-              key={it.key}
-              className="lib-item"
-              draggable
-              data-testid={`lib-${it.key}`}
-              onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
-              onClick={() => it.run()}
-              title={it.hint}
-            >
-              <span>{it.label}</span>
-              <small>{it.hint}</small>
+      <div className="lib-search">
+        <input
+          type="search"
+          placeholder="Bibliothek durchsuchen …"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+          data-testid="lib-search"
+        />
+        {!searching && lib.anyOpen && (
+          <button className="link-btn" onClick={lib.closeAll} data-testid="lib-collapse-all" title="Alle Kategorien zuklappen">
+            alle zu
+          </button>
+        )}
+      </div>
+      {nothing && <p className="hint">Keine Treffer für „{q}“.</p>}
+      {myDrawersVisible && (
+        <LibSection id="mydrawers" title="Meine Auszüge" count={templates.length} {...sec("mydrawers")}>
+          <MyDrawers templates={tplHits} />
+        </LibSection>
+      )}
+      {filtered.map(
+        (g) =>
+          g.items.length > 0 && (
+            <LibSection key={g.id} id={g.id} title={g.title} count={g.items.length} {...sec(g.id)}>
+              {g.items.map((it, i) => (
+                <Fragment key={it.key}>
+                  {it.sub && it.sub !== g.items[i - 1]?.sub && <div className="lib-sub">{it.sub}</div>}
+                  <LibButton it={it} />
+                </Fragment>
+              ))}
+            </LibSection>
+          ),
+      )}
+      {presetItems.length > 0 && (
+        <LibSection id="presets" title="Ausbau-Presets (komplett, Tag/Nacht)" count={presetItems.length} {...sec("presets")}>
+          {presetItems.map((pr) => (
+            <button key={pr.id} className="lib-item" onClick={() => actions.loadPreset(pr.id)} data-testid={`lib-preset-${pr.id}`}>
+              <span>{pr.label}</span>
+              <small>{pr.short} · ca. {presetCosts(pr.id).total.toLocaleString("de-DE")} €</small>
             </button>
           ))}
-        </div>
-      ))}
-      <div className="lib-group">
-        <h4>Ausbau-Presets (komplett, Tag/Nacht)</h4>
-        {PRESETS.map((pr) => (
-          <button key={pr.id} className="lib-item" onClick={() => actions.loadPreset(pr.id)} data-testid={`lib-preset-${pr.id}`}>
-            <span>{pr.label}</span>
-            <small>{pr.short} · ca. {presetCosts(pr.id).total.toLocaleString("de-DE")} €</small>
+        </LibSection>
+      )}
+      {exampleHit && (
+        <LibSection id="example" title="Beispiel" count={1} {...sec("example")}>
+          <button className="lib-item" onClick={actions.loadExample} data-testid="lib-example">
+            <span>Beispielprojekt laden</span>
+            <small>Küchenmodul, Bettunterbau mit Heckauszug, Liegefläche</small>
           </button>
-        ))}
-      </div>
-      <div className="lib-group">
-        <h4>Beispiel</h4>
-        <button className="lib-item" onClick={actions.loadExample} data-testid="lib-example">
-          <span>Beispielprojekt laden</span>
-          <small>Küchenmodul, Bettunterbau mit Heckauszug, Liegefläche</small>
-        </button>
-      </div>
+        </LibSection>
+      )}
     </div>
   );
 }
 
 /** „Meine Auszüge“: eigene Auszug-Vorlagen aus dem Auszug-Editor (klicken/ziehen = einfügen) */
-function MyDrawers() {
-  const templates = useDrawerTemplates((s) => s.templates);
+function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
   const remove = useDrawerTemplates((s) => s.remove);
   const setUi = useStore((s) => s.setUi);
   const openEditor = (templateId: string | null) => setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: templateId });
   return (
-    <div className="lib-group" data-testid="lib-my-drawers">
-      <h4>Meine Auszüge</h4>
+    <div data-testid="lib-my-drawers">
       <button className="lib-item lib-create" onClick={() => openEditor(null)} data-testid="lib-drawer-editor">
         <span>＋ Eigenen Auszug erstellen</span>
         <small>Einzeln, nebeneinander, übereinander · Führung, Front, Griff</small>

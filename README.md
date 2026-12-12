@@ -9,6 +9,16 @@ Zusätzlich als **Browser-Version** in einer einzigen HTML-Datei: `npm run build
 
 ![Beispielprojekt](docs/screenshot-schubladen-offen.png)
 
+## Im Browser nutzen
+
+* **Online:** [VanForge 3D im Browser](https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh) (Anmeldung bei Claude nötig; Speichern lädt die Projektdatei herunter).
+* **Als Datei, offline:** [`browser/VanForge3D.html`](browser/VanForge3D.html) herunterladen (auf GitHub die Datei öffnen →
+  „Download raw file“) und per Doppelklick in Chrome, Edge oder Opera GX öffnen. Alles steckt in dieser einen Datei, kein
+  Internet nötig. „Speichern“ öffnet einen Datei-Dialog; danach speichert Strg+S in dieselbe `.vanforge`-Datei.
+  Automatische Sicherung und eigene Vorlagen liegen im Speicher des Browsers.
+* Neu bauen: `npm run build:web` (aktualisiert auch `browser/VanForge3D.html`). Die CI hängt die Datei bei jedem Build
+  zusätzlich als Artefakt „VanForge3D-Browser“ an.
+
 ## Funktionen (implementiert und getestet)
 
 * 3D-Fahrzeugmodell aus einer austauschbaren Fahrzeugdefinition (`src/vehicle/data/*.json`) – jedes Maß mit
