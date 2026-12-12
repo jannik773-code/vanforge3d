@@ -386,3 +386,12 @@ function subdividedShape(shape: Shape, step: number): BufferGeometry {
   g.setIndex(ix);
   return g;
 }
+
+/** Schiebetürblatt (mm): hinten/vorne in Y, unten/oben in Z. */
+export function slideDoorPanel(d: VanDims) {
+  const rear = d.door.front - d.door.width - 110;
+  const front = d.door.front + 70;
+  const bottom = d.zg + 300;
+  const top = Math.min(d.door.height + 85, d.zr - 75);
+  return { rear, front, bottom, top };
+}

@@ -89,12 +89,11 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   if (product?.kind === "window") {
     // Fenster: eigenes Modell an der Außenhaut; der Quader bleibt unsichtbar als Griff zum Auswählen/Verschieben
     return (
-      <group>
+      <WindowModel node={node} selected={selected || collided}>
         <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} geometry={geometry} onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
           <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
         </mesh>
-        <WindowModel node={node} selected={selected || collided} />
-      </group>
+      </WindowModel>
     );
   }
   return (
