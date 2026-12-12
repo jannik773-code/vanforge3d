@@ -20,6 +20,7 @@ jobs:
         run: npm run build:web
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3 # Speicherkontingent: nur die letzten Builds behalten
           name: VanForge3D-Browser
           path: dist-web/VanForge3D.html
 
@@ -64,16 +65,19 @@ jobs:
           ls -la out/*
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3 # Speicherkontingent: nur die letzten Builds behalten
           name: VanForge3D-${{ env.VF_VERSION }}-Update-klein
           path: out/update/*.exe
           compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3 # Speicherkontingent: nur die letzten Builds behalten
           name: VanForge3D-${{ env.VF_VERSION }}-Vollversion-offline
           path: out/full/*.exe
           compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3 # Speicherkontingent: nur die letzten Builds behalten
           name: VanForge3D-${{ env.VF_VERSION }}-MSI
           path: out/msi/*.msi
           compression-level: 0
