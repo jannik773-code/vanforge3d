@@ -5,7 +5,8 @@ import { CylinderGeometry, DoubleSide, ExtrudeGeometry, type Group, Matrix4, typ
 import type { PartNode } from "../core/model";
 import { indexNodes, worldMatrix } from "../core/transforms";
 import { useStore } from "../state/store";
-import { sideX, type VanDims } from "./vanShape";
+import { sideX, slideDoorPanel, type VanDims } from "./vanShape";
+import { sceneRootRef } from "./registry";
 
 /**
  * Aufstellfenster (z. B. Reimo RW Style): realistisches Modell statt Quader, Ausschnitt durch
@@ -14,6 +15,11 @@ import { sideX, type VanDims } from "./vanShape";
 
 /** Fahrzeugform für Bauteile, die an der Außenhaut sitzen (vom Viewport gesetzt). */
 export const useVanShape = create<{ d: VanDims | null; set: (d: VanDims | null) => void }>((set) => ({ d: null, set: (d) => set({ d }) }));
+
+// ---------------------------------------------------------------------------------------------
+// Türbewegung (Fahrzeugkoordinaten, mm): von den Türen jedes Bild gesetzt; Fenster in Türen fahren mit
+export const doorMotion = { slide: new Matrix4(), rearL: new Matrix4(), rearR: new Matrix4() };
+export type DoorKey = keyof typeof doorMotion;
 
 // ---------------------------------------------------------------------------------------------
 // Fensterausschnitte: bis zu MAX Quader in Fahrzeugkoordinaten (mm), gemeinsam für alle Shader
@@ -61,6 +67,8 @@ export function windowHolePatch(matrix: Matrix4) {
 }
 
 const UP = new Vector3(0, 1, 0);
+const _a = new Matrix4();
+const _b = new Matrix4();
 
 // ---------------------------------------------------------------------------------------------
 // Materialien (einmal erzeugt)
@@ -120,6 +128,8 @@ interface Frame {
   nOut: number;
   /** Neigung der Außenhaut (rad, um u) */
   tilt: number;
+  /** Tür, in der das Fenster sitzt (fährt beim Öffnen mit) */
+  door: DoorKey | null;
 }
 
 function useWindowFrame(node: PartNode): Frame {
@@ -155,21 +165,29 @@ function useWindowFrame(node: PartNode): Frame {
     const t = size[k]!;
     let nOut = t / 2;
     let tilt = 0;
+    let door: DoorKey | null = null;
     if (d && dom === "x") {
       // Scheibe außen bündig auf die Karosserie setzen (Dicke der Wand + Laibung bis zur Außenhaut)
       const sx = Math.sign(center.x) || 1;
-      const xOut = sideX(d, center.y, center.z) + 3;
+      const p = slideDoorPanel(d);
+      if (sx > 0 && center.y > p.rear + 40 && center.y < p.front - 40 && center.z > p.bottom && center.z < p.top) door = "slide";
+      const xOut = sideX(d, center.y, center.z) + (door ? 6 : 3);
       nOut = Math.max(t / 2, (xOut - sx * center.x) / Math.abs(nw.x));
       // Einzug der Seitenwand nach oben: Außenteil entsprechend neigen (oben nach innen)
       tilt = Math.atan2(sideX(d, center.y, center.z + h / 2) - sideX(d, center.y, center.z - h / 2), h);
+    } else if (d && dom === "y" && nw.y * sign < 0 && center.y < d.y0 + 400) {
+      // Hecktür: Scheibe außen auf das Türblech (Hecktürflügel 60/40, Teilung rechts der Mitte)
+      door = center.x < d.hw * 0.18 ? "rearL" : "rearR";
+      nOut = Math.max(t / 2, (center.y - (d.y0 - 8)) / Math.abs(nw.y));
     }
-    return { basis, w, h, nIn: -t / 2, nOut, tilt };
+    return { basis, w, h, nIn: -t / 2, nOut, tilt, door };
   }, [node.id, node.size.x, node.size.y, node.size.z, nodes, d]);
 }
 
 /** Realistisches Aufstellfenster: Scheibe mit Siebdruckrand, Scharnierleiste, Ausstellarme, Laibung, Innenrahmen. */
-export function WindowModel({ node, selected }: { node: PartNode; selected: boolean }) {
+export function WindowModel({ node, selected, children }: { node: PartNode; selected: boolean; children?: React.ReactNode }) {
   const f = useWindowFrame(node);
+  const wrap = useRef<Group>(null);
   const m = windowMats();
   const open = useStore((s) => s.ui.windowsOpen);
   const sash = useRef<Group>(null);
@@ -209,6 +227,17 @@ export function WindowModel({ node, selected }: { node: PartNode; selected: bool
   }, [node.id, nodes, f.basis, ow, oh, nIn, nOut]);
   // Aufstellen: Flügel um die obere Kante nach außen, bis 37°
   useFrame((_, dt) => {
+    // Fenster in einer Tür: Türbewegung (Fahrzeugkoordinaten) ins lokale System des Bauteils übertragen
+    const wg = wrap.current;
+    if (wg) {
+      const root = sceneRootRef.current;
+      if (f.door && root && wg.parent) {
+        const P = wg.parent.matrixWorld;
+        _a.copy(root.matrixWorld).multiply(doorMotion[f.door]).multiply(_b.copy(root.matrixWorld).invert());
+        wg.matrix.copy(_b.copy(P).invert()).multiply(_a).multiply(P);
+      } else wg.matrix.identity();
+      wg.matrixWorldNeedsUpdate = true;
+    }
     const target = open ? 1 : 0;
     if (t.current !== target) {
       const step = Math.min(dt, 0.05) / 0.9;
@@ -234,6 +263,8 @@ export function WindowModel({ node, selected }: { node: PartNode; selected: bool
   const armGeo = useMemo(() => new CylinderGeometry(4, 4, 1, 10), []);
   useEffect(() => () => armGeo.dispose(), [armGeo]);
   return (
+    <group ref={wrap} matrixAutoUpdate={false}>
+    {children}
     <group matrixAutoUpdate={false} matrix={f.basis}>
       {/* Innenrahmen (Reimo-Rahmen mit Plissee/Fliegengitter, hier aufgerollt) */}
       <mesh geometry={geos.innerFrame} material={m.inner} position={[0, 0, nIn - 14]} castShadow receiveShadow />
@@ -276,6 +307,7 @@ export function WindowModel({ node, selected }: { node: PartNode; selected: bool
           <meshBasicMaterial color="#2f7dff" wireframe transparent opacity={0.6} />
         </mesh>
       )}
+    </group>
     </group>
   );
 }

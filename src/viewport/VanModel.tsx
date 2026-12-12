@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { WINDOW_HOLE_GLSL, windowHoleUniforms } from "./windowModel";
+import { doorMotion, WINDOW_HOLE_GLSL, windowHolePatch, windowHoleUniforms } from "./windowModel";
 import { useFrame } from "@react-three/fiber";
 import { useStore } from "../state/store";
 import { BackSide, BufferGeometry, CanvasTexture, type Group, DoubleSide, FrontSide, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, type Material, Matrix4, MeshPhysicalMaterial, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
@@ -8,6 +8,8 @@ import { Line, RoundedBox } from "@react-three/drei";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { VehicleGeometry } from "../vehicle/geometry";
 import { textureFor } from "./materialLook";
+import { slideDoorPanel } from "./vanShape";
+export { slideDoorPanel };
 import { BEVEL, ARCH_R, densify, frontPull, halfWidthAt, profile, profileShape, roundedRect, sideGeometry, sideRibbon, sideX, type VanDims } from "./vanShape";
 import { ArchLiner, FrontEnd, paintProps, RearEnd, RoofRack, SideDetails, Underbody, useNightLights, vanMats, Wheel, Windshield } from "./vanParts";
 
@@ -118,13 +120,6 @@ function Box({ min, max, color, opacity = 1, rough = 0.6, metal = 0 }: { min: [n
 }
 
 /** Außenkontur des Schiebetürblatts (y, z): etwas größer als die lichte Öffnung. */
-export function slideDoorPanel(d: VanDims) {
-  const rear = d.door.front - d.door.width - 110;
-  const front = d.door.front + 70;
-  const bottom = d.zg + 300;
-  const top = Math.min(d.door.height + 85, d.zr - 75);
-  return { rear, front, bottom, top };
-}
 
 /** Lichte Schiebetüröffnung (mm, Fahrzeugkoordinaten): Boden 0 = Ladekante. */
 export function slideOpening(d: VanDims) {
@@ -188,6 +183,18 @@ export function paintOpacity(transparencyPct: number, xray: boolean): number {
   return xray ? Math.min(a, 0.05) : Math.max(0.03, a);
 }
 
+/** Fensterausschnitte in Türblechen: lokale Geometrie -> Fahrzeugkoordinaten (geschlossene Tür) über matrix. */
+function useDoorHoles(paint: MeshPhysicalMaterial, matrix: Matrix4) {
+  const patch = useMemo(() => windowHolePatch(matrix), [matrix]);
+  useMemo(() => {
+    paint.onBeforeCompile = patch;
+    paint.customProgramCacheKey = () => "vf-wh";
+    paint.needsUpdate = true;
+  }, [paint, patch]);
+  return patch;
+}
+const WH_KEY = () => "vf-wh";
+
 function usePaint(opacity: number, side: typeof FrontSide | typeof DoubleSide = DoubleSide) {
   const mat = useMemo(() => new MeshPhysicalMaterial({ ...paintProps(opacity), side }), [opacity, side]);
   useEffect(() => () => mat.dispose(), [mat]);
@@ -202,6 +209,8 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
   const p = slideDoorPanel(d);
   const travel = d.door.width + 60;
   const paint = usePaint(opacity);
+  const ident = useMemo(() => new Matrix4(), []);
+  const holePatch = useDoorHoles(paint, ident);
   const m = vanMats();
   const geo = useMemo(() => {
     const outline = roundedRect(p.rear, p.front, p.bottom, p.top, 55, 6);
@@ -225,6 +234,8 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
     const target = open ? 1 : 0;
     // Ausschnitt jedes Bild melden: nach Neuaufbau der Karosserie (z. B. Maßänderung) bleibt die Öffnung sonst zu
     onProgress(t.current);
+    const o0 = slideDoorOffset(t.current, travel);
+    doorMotion.slide.makeTranslation(o0.out, -o0.back, 0);
     if (t.current === target) return;
     const step = Math.min(dt, 0.05) / 1.1; // ca. 1,1 s für den ganzen Weg
     t.current = target > t.current ? Math.min(target, t.current + step) : Math.max(target, t.current - step);
@@ -238,7 +249,7 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
     <group ref={ref}>
       <mesh geometry={geo.outer} material={paint} castShadow receiveShadow renderOrder={2} />
       <mesh geometry={geo.inner}>
-        <meshStandardMaterial color="#c9ccd0" roughness={0.8} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
+        <meshStandardMaterial onBeforeCompile={holePatch} customProgramCacheKey={WH_KEY} color="#c9ccd0" roughness={0.8} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
       </mesh>
       <mesh geometry={geo.gap} material={m.seam} />
       <mesh geometry={geo.emboss} material={paint} />
@@ -490,13 +501,15 @@ function RearWing({ d, side, opacity, groupRef }: { d: VanDims; side: -1 | 1; op
     return { outer: make(-4), inner: make(38), line, hingeX, embGeo, plate };
   }, [d, side]); // r ist aus d abgeleitet
   useEffect(() => () => [geo.outer, geo.inner, geo.embGeo].forEach((g) => g.dispose()), [geo]);
+  const hingeM = useMemo(() => new Matrix4().makeTranslation(geo.hingeX, d.y0, 0), [geo.hingeX, d.y0]);
+  const holePatch = useDoorHoles(paint, hingeM);
   const handleX = (side < 0 ? r.split - 80 : r.split + 80) - geo.hingeX;
   const yAt = (z: number) => r.rearY(z) - d.y0;
   return (
     <group ref={groupRef} position={[geo.hingeX, d.y0, 0]}>
       <mesh geometry={geo.outer} material={paint} castShadow receiveShadow renderOrder={2} />
       <mesh geometry={geo.inner}>
-        <meshStandardMaterial color="#c9ccd0" roughness={0.8} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
+        <meshStandardMaterial onBeforeCompile={holePatch} customProgramCacheKey={WH_KEY} color="#c9ccd0" roughness={0.8} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
       </mesh>
       <Line points={geo.line} color="#2c3034" lineWidth={1.6} />
       <mesh geometry={geo.embGeo} material={paint} />
@@ -616,18 +629,29 @@ function ContactShadow({ d }: { d: VanDims }) {
 }
 
 /** Hecktüren: zwei Flügel, animiert (links zuerst), Öffnungswinkel 100°. */
+const _m1 = new Matrix4();
+function hingeMotion(out: Matrix4, x: number, y: number, angle: number) {
+  out.makeTranslation(x, y, 0).multiply(_m1.makeRotationZ(angle)).multiply(_m1.makeTranslation(-x, -y, 0));
+}
+
 function RearDoors({ d, opacity, onProgress }: { d: VanDims; opacity: number; onProgress: (t: number) => void }) {
   const open = useStore((s) => s.ui.rearDoorOpen);
+  const r = rearDoorDims(d);
   const left = useRef<Group>(null);
   const right = useRef<Group>(null);
   const t = useRef(0);
   useFrame((_, dt) => {
     const target = open ? 1 : 0;
     onProgress(t.current);
-    if (t.current === target) return;
-    const step = Math.min(dt, 0.05) / 1.4;
-    t.current = target > t.current ? Math.min(target, t.current + step) : Math.max(target, t.current - step);
+    if (t.current !== target) {
+      const step = Math.min(dt, 0.05) / 1.4;
+      t.current = target > t.current ? Math.min(target, t.current + step) : Math.max(target, t.current - step);
+    }
     const a = rearDoorAngles(t.current);
+    // Bewegung der Flügel für mitfahrende Bauteile (Fenster in der Tür)
+    const hx = r.edge(r.z0);
+    hingeMotion(doorMotion.rearL, -hx, d.y0, (-a.left * Math.PI) / 180);
+    hingeMotion(doorMotion.rearR, hx, d.y0, (a.right * Math.PI) / 180);
     // Linker Flügel schwenkt um sein Scharnier links nach hinten aus, rechter spiegelbildlich
     if (left.current) left.current.rotation.z = (-a.left * Math.PI) / 180;
     if (right.current) right.current.rotation.z = (a.right * Math.PI) / 180;
