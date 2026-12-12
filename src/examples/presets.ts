@@ -20,7 +20,7 @@ import { createProject, nextPartNo } from "../core/project";
 
 type V3 = [number, number, number];
 
-export type PresetId = "klappsofa" | "laengssofa" | "rocknroll" | "solo" | "boxen" | "baenke";
+export type PresetId = "klappsofa" | "laengssofa" | "rocknroll" | "festbett" | "boxen" | "baenke";
 
 export interface PresetInfo {
   id: PresetId;
@@ -32,7 +32,7 @@ export const PRESETS: PresetInfo[] = [
   { id: "klappsofa", label: "Preset 1 – Sofa quer + Kamm-Bettauszug", short: "Sofa in Fahrtrichtung, Bett zieht nachts nach vorne, Hund tagsüber vorne frei, nachts darunter" },
   { id: "laengssofa", label: "Preset 2 – Längssofa links + Querauszug", short: "Sofa an der linken Wand, Bett zieht nachts zur Seite, Hund rechts vorne an der Schiebetür" },
   { id: "rocknroll", label: "Preset 3 – Rückbank mit Hundehöhle", short: "Bank mit Klapplehne und Tisch, Hund hat eine feste Höhle vorne, Bett entsteht durch Umklappen" },
-  { id: "solo", label: "Preset 4 – Solo-Längsbett + Innenküche", short: "Festes Bett links, Küchenzeile rechts mit Arbeitsplatte als Esstisch, Kompressor-Kühlbox – null Umbau, Kochen bei Regen drinnen" },
+  { id: "festbett", label: "Preset 4 – Sommer-Festbett für zwei", short: "Bett 1,80 m bleibt immer gebaut, Sofa zur offenen Schiebetür, Heckküche und Garage für Stühle, Collie schläft im Fahrerhaus" },
   { id: "boxen", label: "Preset 5 – Modulboxen ohne Löcher im Blech", short: "Zwei Boxen und ein Klappbett, alles in 15 Minuten heraus, kein Fenster/Dach-Ausschnitt – günstigstes Preset" },
   { id: "baenke", label: "Preset 6 – Zwei Längsbänke + Hundegasse", short: "Vier Sitzplätze gegenüber, Tischplatte wird nachts Einlegeplatte, Hund schläft im Gang unter dem Bett" },
 ];
@@ -484,81 +484,52 @@ function movePerMode(n: PartNode, day: V3, night: V3) {
   n.transform = t(day);
 }
 
-/* ---------- Preset 4: Solo-Längsbett + Innenküche (ohne Umbau) ---------- */
+/* ---------- Preset 4: Sommer-Festbett für zwei (kein Umbau) ---------- */
 
-function buildSolo(b: Builder) {
-  // Bett links fest: 1.810 × 750 mm, darunter vier Auszüge zum Gang (Powerstation vorne an der Schiebetür)
-  const bx1 = -46; // Innenkante Korpus (Front der Auszüge)
-  const by1 = 1876;
-  const g = b.group("Bettmodul links (fest, 1,81 × 0,75 m)", null);
-  b.part(g.id, "Boden Bettmodul", [-XM, Y0, FF], [bx1 - -XM, by1 - Y0, T], "poplar");
-  b.part(g.id, "Stirnseite hinten Bettmodul", [-XM, Y0, FF + T], [bx1 - -XM, T, BED_Z - FF - T], "poplar", { edges: true });
-  b.part(g.id, "Stirnseite vorne Bettmodul", [-XM, by1 - T, FF + T], [bx1 - -XM, T, BED_Z - FF - T], "poplar", { edges: true });
-  b.part(g.id, "Frontriegel oben Bettmodul", [bx1 - T, Y0 + T, 340], [T, by1 - Y0 - 2 * T, BED_Z - 340], "poplar", { edges: true });
-  b.part(g.id, "Auflageleiste Wand links", [-XW, Y0, BED_Z - 40], [40, by1 - Y0, 40], "poplar");
-  const cuts: [number, number, string, "box" | "tray"][] = [
-    [Y0 + T, 586, "Kleiderschublade hinten", "box"],
-    [601, 1106, "Kleiderschublade Mitte", "box"],
-    [1121, 1371, "Schuhe & Hundezubehör", "box"],
-    [1386, by1 - T, "Powerstation-Auszug (zur Schiebetür)", "tray"],
-  ];
-  const fr: Frame = { dir: "+X", f: bx1 };
-  for (const [u0, u1, name, kind] of cuts) {
-    if (u1 < by1 - T) b.part(g.id, `Trennwand nach ${name}`, [-XM + T, u1, FF + T], [bx1 - T - -XM - T, T, BED_Z - FF - T], "poplar");
-    drawer(b, g.id, name, fr, u0, u1, FF + T, 336, 520, kind === "tray" ? 420 : 450, {
-      kind,
-      ...(kind === "tray"
-        ? { contents: (add: Adder, inn: { u0: number; u1: number }) => add("Powerstation Berger BEPS 1200", (inn.u0 + inn.u1) / 2 - 164.5, 30, 0, 329, 209, 262, "plastic", { productId: "berger-beps-1200" }) }
-        : {}),
-    });
-  }
-  b.part(g.id, "XT60-/12-V-Schnellkupplung + Sicherungsverteiler", [-XM + T + 2, 1480, FF + T + 60], [10, 220, 110], "plastic", { category: "hardware" });
-  b.part(g.id, "USB-C-Ladebuchsen (2×) + Leselampe", [bx1 - 4 - T, 300, 345], [4, 120, 30], "plastic", { category: "hardware" });
-  for (const [ya, yb, k] of [[Y0, 666, 1], [667, 1266, 2], [1267, by1, 3]] as const) b.part(g.id, `Bettplatte Birke 18 mm (Teil ${k}, Klappe zum Stauraum)`, [-XW, ya, BED_Z], [bx1 + 15 - -XW, yb - ya, BED_TOP - BED_Z], "birch", { edges: true });
-  b.part(g.id, "Matratze Kaltschaum 10 cm (1,81 × 0,75 m, bleibt liegen)", [-XW, Y0, BED_TOP], [750, by1 - Y0, 100], "cushion-sand", { category: "solid" });
-  b.part(g.id, "Rückenkissen an der Wand (Tag)", [-765, 300, BED_TOP + 100], [110, 1300, 380], "cushion-olive", { category: "solid", modeOnly: "day" });
-  b.part(g.id, "Kopfkissen + Decke (Nacht)", [-740, Y0 + 20, BED_TOP + 100], [660, 450, 60], "felt-light", { category: "solid", modeOnly: "night" });
+function buildFestbett(b: Builder) {
+  // Heckküche wie Preset 1, darüber fängt das feste Bett an
+  const g = b.group("Heckmodul mit Küche (unter dem Festbett)", null);
+  rearKitchen(b, g, 760, 745);
+  for (let k = 0; k < 22; k++) b.part(g.id, `Bettlamelle hinten ${k + 1}`, [slatX(k), Y0, BED_Z], [69, 760 - Y0, BED_TOP - BED_Z], "birch");
 
-  // Küchenzeile rechts auf Arbeitshöhe 70 cm – gleichzeitig Esstisch vom Bett aus
-  const kx0 = 431;
-  const ky1 = 1251; // endet vor der Schiebetür
-  const k = b.group("Küchenzeile rechts (Arbeitsplatte 70 cm = Esstisch)", null);
-  const zTop = 680;
-  b.part(k.id, "Boden Küchenzeile hinter Radkasten", [kx0, Y0, FF], [XW - kx0, 330 - Y0, T], "poplar");
-  b.part(k.id, "Boden Küchenzeile neben Radkasten", [kx0, 330, FF], [584 - kx0, ky1 - 330, T], "poplar");
-  b.part(k.id, "Zwischenboden über Radkasten", [kx0 + T, 345, 342], [XW - kx0 - T, ky1 - T - 345, T], "poplar");
-  b.part(k.id, "Stirnseite hinten Küche", [kx0, Y0, FF + T], [XW - kx0, T, zTop - FF - T], "poplar", { edges: true });
-  b.part(k.id, "Stirnseite vorne Küche (zur Schiebetür)", [kx0, ky1 - T, FF + T], [XW - kx0, T, zTop - FF - T], "poplar", { edges: true });
-  b.part(k.id, "Trennwand Wasser/Töpfe (unten)", [kx0 + T, 330, FF + T], [XW - kx0 - T, T, 545 - FF - T], "poplar");
-  b.part(k.id, "Trennwand Töpfe/Vorrat", [kx0 + T, 790, 357], [XW - kx0 - T, T, zTop - 357], "poplar");
-  b.part(k.id, "Blende unter der Arbeitsplatte", [kx0, Y0 + T, zTop - 40], [T, ky1 - Y0 - 2 * T, 40], "poplar", { edges: true });
-  const kf: Frame = { dir: "-X", f: kx0 };
-  drawer(b, k.id, "Wasserauszug (10 l frisch, 5 l grau)", kf, Y0 + T, 330, FF + T, 545, 330, 300, {
-    contents: (add, inn) => {
-      const cu = (inn.u0 + inn.u1) / 2;
-      add("Frischwasser 10 l (mit 12-V-Tauchpumpe)", cu - 95, 0, 0, 190, 300, 270, "plastic", { productId: "canister-10l" });
-      add("Ablage Grauwasser", cu - 95, 0, 271, 190, 300, 4, "birch");
-      add("Grauwasser 5 l (Abfluss mit Steckkupplung)", cu - 95, 20, 276, 190, 250, 150, "plastic", { productId: "canister-5l-grey" });
-    },
+  const xr = 509; // rechte Bettkante vor der Schiebetür (Freihaltezone beginnt bei X 515)
+  const yF = 1866; // Fußende
+  const u = b.group("Bettunterbau vorne (Garage + Auszüge nach vorne)", null);
+  b.part(u.id, "Boden Garage zwischen den Radkästen", [-XM, 766, FF], [2 * XM, 1236 - 766, T], "poplar");
+  b.part(u.id, "Boden Bettunterbau vorne", [-XW, 1236, FF], [xr + XW, yF - 1236, T], "poplar");
+  b.part(u.id, "Radkastenseite links", [-XM, 766, FF + T], [T, 1236 - 766, BED_Z - FF - T], "poplar");
+  b.part(u.id, "Radkastenseite rechts", [XM - T, 766, FF + T], [T, 1236 - 766, BED_Z - FF - T], "poplar");
+  b.part(u.id, "Wandseite links vorne", [-XW, 1251, FF + T], [T, yF - 1251, BED_Z - FF - T], "poplar");
+  b.part(u.id, "Rückwand Auszüge / Garage", [-XW, 1236, FF + T], [xr + XW, T, BED_Z - FF - T], "poplar");
+  b.part(u.id, "Stirnseite Fußende", [-XW + T, yF - T, FF + T], [xr - (-XW + T), T, BED_Z - FF - T], "poplar", { edges: true });
+  b.part(u.id, "Frontriegel oben zur Schiebetür", [xr - T, 1251, 340], [T, yF - T - 1251, BED_Z - 340], "poplar", { edges: true });
+  b.part(u.id, "Rückwand Seitenauszüge (dahinter Stauraum unter der Bettklappe)", [-106, 1251, FF + T], [T, yF - T - 1251, BED_Z - FF - T], "poplar");
+  b.part(u.id, "Trennwand Seitenauszüge", [-91, 1475, FF + T], [xr - T + 91, T, BED_Z - FF - T], "poplar");
+  for (const side of [-1, 1] as const) b.part(u.id, `Auflageleiste Wand ${side < 0 ? "links" : "rechts"} (über Radkasten)`, [side < 0 ? -XW : XW - 40, 766, BED_Z - 40], [40, 1236 - 766, 40], "poplar");
+  const sf: Frame = { dir: "+X", f: xr };
+  drawer(b, u.id, "Schuh- und Kleinkramauszug (hinter dem Türrahmen, 25 cm Auszug)", sf, 1251, 1475, FF + T, 336, 590, 250);
+  drawer(b, u.id, "Powerstation-Auszug (in den Einstieg)", sf, 1490, yF - T, FF + T, 336, 500, 420, {
+    kind: "tray",
+    contents: (add, inn) => add("Powerstation Berger BEPS 1200", (inn.u0 + inn.u1) / 2 - 164.5, 30, 0, 329, 209, 262, "plastic", { productId: "berger-beps-1200" }),
   });
-  drawer(b, k.id, "Topfschublade (über Radkasten)", kf, 360, 790, 357, zTop - 45, 330, 300);
-  drawer(b, k.id, "Vorratsschublade (über Radkasten)", kf, 805, ky1 - T, 357, zTop - 45, 330, 300);
-  b.part(k.id, "Arbeitsplatte Eiche massiv 18 mm (mit Spülenausschnitt)", [kx0 - 6, Y0, zTop], [XW - 11 - kx0 + 6, ky1 - Y0, 18], "oak", { edges: true });
-  b.part(k.id, "Spüle Ø 260 mit Klapphahn", [kx0 + 30, 86, zTop + 18 - 140], [280, 280, 140], "stainless", { productId: "sink-round-260" });
-  b.part(k.id, "Induktionskochfeld 1 Zone (≤ 1.000 W, steht auf der Platte)", [kx0 + 30, 840, zTop + 18], [290, 340, 55], "plastic", { productId: "induction-1zone-1000" });
-  b.part(k.id, "Offenes Fach neben dem Radkasten: Napf, Schuhe", [kx0 + T, 360, FF + T], [584 - kx0 - T, 6, 6], "felt-light", { category: "solid" });
-  // Tischklappe: tagsüber hochgeklappt zum Bett hin, nachts abgenommen (Einhängebeschlag)
-  const tf = b.group("Tischklappe an der Arbeitsplatte (Tag)", k.id, undefined, { modeOnly: "day" });
-  b.part(tf.id, "Tischklappe Eiche 380 × 500", [kx0 - 6 - 380, 700, zTop], [380, 500, 18], "oak", { edges: true });
-  b.part(tf.id, "Klappstütze (Einhängebeschlag)", [kx0 - 6 - 50, 940, zTop - 38], [50, 20, 38], "alu", { category: "hardware" });
+  b.part(u.id, "XT60-/12-V-Schnellkupplung + Sicherungsverteiler + Landstrom-FI", [-90, 1600, FF + T + 60], [10, 220, 110], "plastic", { category: "hardware" });
+  b.part(u.id, "Bettplatte Mitte = Klappe zur Garage (Gasdruckfedern)", [-XW, 766, BED_Z], [2 * XW, 1236 - 766, BED_TOP - BED_Z], "birch", { edges: true });
+  b.part(u.id, "Bettplatte vorne", [-XW, 1237, BED_Z], [xr + XW, yF - 1237, BED_TOP - BED_Z], "birch", { edges: true });
+  b.part(u.id, "USB-C-Ladebuchsen (2×) + 2 Leselampen", [xr - 4 - T, 1500, 345], [4, 120, 30], "plastic", { category: "hardware" });
+  // Matratze bleibt liegen: 1,56 m breit bis vor die Schiebetür, am Fußende 1,29 m
+  b.part(u.id, "Matratze Kaltschaum 12 cm (Kopfteil 1,56 m breit)", [-XW, Y0, BED_TOP], [2 * XW, 1236 - Y0, 100], "cushion-sand", { category: "solid" });
+  b.part(u.id, "Matratze Kaltschaum 12 cm (Fußteil 1,29 m breit)", [-XW, 1237, BED_TOP], [xr + XW, yF - 1237, 100], "cushion-sand", { category: "solid" });
+  b.part(u.id, "Rückenrolle (Tag: Sofa zur offenen Schiebetür)", [130, 1490, BED_TOP + 100], [140, 370, 300], "cushion-olive", { category: "solid", modeOnly: "day" });
+  b.part(u.id, "Kopfkissen (Nacht)", [-740, Y0 + 30, BED_TOP + 100], [1480, 380, 80], "felt-light", { category: "solid", modeOnly: "night" });
 
-  // Kompressor-Kühlbox vor dem Bett (hinter dem Fahrersitz), Deckel nach oben frei
+  tableOnWallRail(b, "Klapptisch an der Wandschiene rechts", 1, 1160, 1460, 400);
+
   const f = b.group("Kühlbox hinter dem Fahrersitz", null);
   b.part(f.id, "Kühlbox Dometic CFF 12 (Kompressor, 13 l)", [-XW, 1892, FF], [562, 235, 380], "plastic", { productId: "dometic-cff-12" });
-  b.part(f.id, "Halteleiste Kühlbox (mit Spanngurt an den Zurrösen)", [-XW + 570, 1892, FF], [20, 235, 60], "birch");
+  b.part(f.id, "Halteleiste Kühlbox (Spanngurt an den Zurrösen)", [-XW + 570, 1892, FF], [20, 235, 60], "birch");
 
-  const dog = b.group("Hundeplatz vorne rechts", null);
-  b.part(dog.id, "Hundematte 52 × 83 cm (Platz geht bis zum Beifahrersitz)", [-20, 1300, FF], [520, 830, 15], "felt-light", { category: "solid" });
+  const dog = b.group("Collie: Napfplatz vorne (geschlafen wird im Fahrerhaus)", null);
+  b.part(dog.id, "Gummimatte abwaschbar mit Wasser- und Futternapf", [-150, 1890, FF], [640, 250, 10], "vinyl", { category: "solid" });
 }
 
 /* ---------- Preset 5: Modulboxen ohne Löcher im Blech ---------- */
@@ -767,12 +738,12 @@ const PRESET_COSTS: Record<PresetId, CostItem[]> = {
     { label: "Polster Kaltschaum 10 cm, Bezug", eur: 420 },
     { label: "Eichenplatte Tisch/Bettfeld", eur: 70 },
   ],
-  solo: [
-    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 2,5 Platten)", eur: 230 },
-    { label: "7 Paar Vollauszüge (4 unter dem Bett, 3 in der Küche)", eur: 230 },
-    { label: "Arbeitsplatte Eiche massiv 1.200 × 360 + Tischklappe mit Einhängebeschlag", eur: 140 },
+  festbett: [
+    { label: "Möbelholz Pappel/Birke 15 mm (ca. 2,8 Platten)", eur: 250 },
+    { label: "8 Paar Vollauszüge (Küche 5, vorne 3), 2 Gasdruckfedern Bettklappe", eur: 260 },
+    { label: "Matratze Kaltschaum 12 cm, 2 Teile, Bezug abnehmbar/waschbar", eur: 380 },
+    { label: "Klapptisch an Wandschiene", eur: 60 },
     { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
-    { label: "Matratze Kaltschaum 10 cm 181 × 75 + 2 Rückenkissen, Bezug", eur: 260 },
   ],
   boxen: [],
   baenke: [
@@ -791,6 +762,7 @@ const BOXEN_COSTS: CostItem[] = [
   { label: "12-V-Verteilung: XT60-Schnellkupplung, Sicherungsverteiler, Kabel", eur: 60 },
   { label: "Licht: 2 LED-Bänder in den Deckenfugen, Dimmer, Leselampe", eur: 80 },
   { label: "Lüftung: 2 Fensterlüftungsgitter Fahrerhaus + 12-V-Lüfter", eur: 70 },
+  { label: "Moskitonetze für Schiebetür und Hecktüren (magnetisch)", eur: 70 },
   { label: "Induktion 1 Zone (auf ≤ 1.000 W begrenzbar)", eur: 120 },
   { label: "Spüle Ø 260 + Klapphahn + 12-V-Pumpe", eur: 110 },
   { label: "Kanister 10 l Frisch- + 5 l Grauwasser", eur: 30 },
@@ -830,25 +802,25 @@ Tag: Sitzbank mit Blick nach hinten (Sitzhöhe ca. 50 cm) und breiter Tisch zwis
 Nacht: Tisch auf Betthöhe absenken, Lehne nach vorne auf die Hundehöhle klappen, Füllpolster einlegen → Bett über die Hundehöhle, ca. 2,0 m lang; hinten und am Tisch volle Breite 1,56 m, ab der Bank 1,29 m (Einstieg an der Schiebetür bleibt frei). Der Hund bleibt nachts an seinem Platz.
 Heck: gleiche Heckküche wie Preset 1.
 Powerstation: in der Bank auf einem Auszug zur Schiebetür hin.`,
-  solo: `KONZEPT – für eine Person mit Hund, ohne jeden Umbau
-Bett: fest an der linken Wand, 1,81 × 0,75 m, Matratze bleibt immer liegen. Tagsüber zwei Rückenkissen an der Wand → Sofa mit Blick zur Küche. Abends nur Kissen weg, Decke drauf, fertig. Kein Auszug, keine Polster-Puzzle.
-Küche innen rechts auf 70 cm Arbeitshöhe (über dem Radkasten, endet vor der Schiebetür): Spüle hinten, Induktion vorne, darunter Wasserauszug (10 l frisch, 5 l grau übereinander), Topf- und Vorratsschublade. Kochen geht bei Regen drinnen – vom Bett aus im Sitzen oder kniend. Die Arbeitsplatte ist gleichzeitig der Esstisch; tagsüber kommt eine 38 cm Tischklappe zum Bett hin dazu (nachts abgenommen), dann ist es ein 74 cm tiefer Tisch direkt vor dem Sofa.
-Gang: 46 cm zwischen Bett und Küche. Hund: Hundematte 52 × 83 cm vorne rechts zwischen Gang und Schiebetür, Tag und Nacht derselbe Platz – kein Umziehen für den Hund.
-Unter dem Bett: vier Vollauszüge zum Gang (zwei Kleiderschubladen, Schuhe/Hundezubehör, Powerstation ganz vorne – direkt an der Schiebetür, also von außen erreichbar und mit XT60-Kupplung herausnehmbar).
-Kühlbox: Kompressor Dometic CFF 12 hinter dem Fahrersitz am Bettende, Deckel nach oben frei, mit Spanngurt an den Zurrösen. Verbrauch ca. 150–250 Wh/Tag → mit 200 W Solar dauerhaft autark.
-Fenster: das rechte Aufstellfenster sitzt höher (über der Arbeitsplatte, Unterkante ca. 69 cm, die Arbeitsplatte endet 1 cm vor dem Rahmen) – Lage am Fahrzeug prüfen, Dacheinzug!
-Grenze: nur eine Liegefläche von 75 cm. Für zwei Personen eins der anderen Presets nehmen.`,
+  festbett: `KONZEPT – Bett bleibt immer gebaut, gelebt wird draußen
+Für zwei, die im Sommer unterwegs sind: abends kein Umbau, keine Polster schieben. Das Bett ist fest: 1,80 m lang, vom Kopfende bis zur Schiebetür 1,56 m breit, am Fußende 1,29 m (die Schiebetür bleibt frei).
+Tag: Rückenrolle an die Bettkante, Schiebetür auf → Sofa mit Blick nach draußen, Füße im Einstieg. Klapptisch an der Wandschiene rechts. Bei schönem Wetter sitzt ihr draußen: zwei Campingstühle und ein Tisch liegen in der Garage unter der Bettklappe (Gasdruckfedern).
+Heck: Küche wie Preset 1 (Doppelauszug mit Induktion, Spülenauszug mit 10 l frisch / 5 l grau, Vorrat) – gekocht wird unter der offenen Hecktür.
+Unter dem Bett an der Schiebetür: die Powerstation auf einem Auszug direkt in den Einstieg (auch von draußen erreichbar, mit XT60 abstecken und herausheben), daneben ein Schuh-/Kleinkramauszug. Kleidung in Packwürfeln unter der großen Bettklappe – dort ist Platz für zwei Taschen plus Campingstühle und Tisch.
+Kühlbox: Kompressor Dometic CFF 12 hinter dem Fahrersitz, Deckel nach oben frei.
+Collie: schläft im Fahrerhaus auf der Beifahrer-Doppelsitzbank (Schondecke, ca. 0,9 × 0,5 m) oder im Fußraum davor – kühler und luftiger als unter einem Bett, und die Langhaare bleiben aus dem Bett. Vorne vor dem Bett steht der Napfplatz auf einer abwaschbaren Gummimatte. Tagsüber ist er mit euch draußen.
+Grenze: Bei Dauerregen gibt es drinnen nur das Bett als Sitzplatz.`,
   boxen: `KONZEPT – reversibel, keine Löcher im Blech, günstigstes Preset
 Zwei frei stehende Boxen, mit Spanngurten an den vorhandenen Zurrösen gehalten (für die Wohnmobil-Zulassung zusätzlich mit je 4 Schrauben in die Zurrösen-Gewinde – kein Bohren). In ca. 15 Minuten ist alles draußen und der Wagen wieder ein Transporter.
 Küchenbox hinten (84 × 65 cm): Spülenauszug mit 10 l frisch, 5 l grau, Pumpe; daneben Kochauszug mit Induktion und darunter Vorrat. Kochen unter der offenen Hecktür.
 Sitzbox vorne links (56 × 60 cm): Sitz mit Rückenkissen, darunter Powerstation auf Auszug zum Gang.
 Klappbett: Die hintere Bettplatte liegt lose auf der Küchenbox und zwei Böcken auf den Radkästen. Tagsüber liegen die beiden Klappteile gestapelt darauf, die gefaltete Klappmatratze ist die Rückenlehne → Sofa hinten mit Blick nach vorne, dazu ein frei stehender Campingtisch (den man auch draußen nutzt). Nachts: Klappteil 1 über die Radkästen, Klappteil 2 mit vier Klappbeinen nach vorne, Matratze auslegen → 1,80 m lang, hinten 1,56 m breit, vorne 1,29 m (Schiebetür bleibt frei).
-Hund: tagsüber der ganze Gang und Boden vorne, nachts unter Klappteil 2 (35 cm hoch, vorne offen) oder vorne im Fußraum.
-Ohne Blechausschnitt: keine Dachhaube, keine Aufstellfenster. Lüftung über Lüftungsgitter in den Fahrerhaus-Seitenscheiben und einen 12-V-Lüfter; Strom über einen 200-W-Solarkoffer statt Dachmodul. Nachteil: weniger Licht und Luft als mit Fenstern, Kondenswasser im Winter beachten.`,
-  baenke: `KONZEPT – vier Sitzplätze, Hund schläft mitten im Bett „darunter“
+Collie: tagsüber der ganze Gang und Boden vorne. Nachts schläft er im Fahrerhaus auf der Beifahrerbank (Schondecke) oder unter Klappteil 2 (35 cm hoch, vorne offen – zum Liegen reicht es, aufsetzen kann er sich dort nicht).
+Ohne Blechausschnitt: keine Dachhaube, keine Aufstellfenster. Im Sommer schlaft ihr mit offener Schiebetür bzw. angelehnten Hecktüren hinter magnetischen Moskitonetzen, dazu Lüftungsgitter in den Fahrerhaus-Seitenscheiben und ein 12-V-Lüfter. Strom über einen 200-W-Solarkoffer, der im Schatten des Autos nicht mitbrät. Nachteil: Bei Regen oder auf unsicheren Stellplätzen bleiben die Türen zu, dann wird es zu dritt schnell warm und stickig – das ist die ehrliche Schwäche dieses Presets.`,
+  baenke: `KONZEPT – vier Sitzplätze, der Hund schläft unter dem Bett
 Tag: zwei Längsbänke gegenüber (Sitzhöhe ca. 50 cm), links 1,10 m lang, rechts 0,71 m (endet vor der Schiebetür). Dazwischen ein 44 cm Gang mit Tisch 52 × 55 cm auf einem Steckbein. Mit Besuch sitzt man zu viert, versetzt gegenüber.
 Nacht: Tischplatte auf Betthöhe legen (sie ist Einlegeplatte 1), Einlegeplatte 2 und Fußteil rechts einstecken, Füllpolster rein → Bett 1,80 m lang, hinten und in der Mitte 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei).
-Hund: tagsüber liegt er im Gang und vorne vor den Sitzen. Nachts wird der Gang zur Höhle unter den Einlegeplatten (35 cm hoch, nach vorne offen) – der Hund schläft mitten unter euch statt im Fußraum.
+Collie: tagsüber liegt er im Gang und vorne vor den Sitzen. Nachts wird der Gang zur Höhle unter den Einlegeplatten (44 cm breit, 35 cm hoch, nach vorne offen). Für einen ausgewachsenen Collie ist das eng – wenn es ihm dort zu warm oder zu knapp ist, schläft er im Fahrerhaus auf der Beifahrerbank.
 Heck: gleiche Heckküche wie Preset 1 (Doppelauszug Kochen, Spülenauszug mit 10 l, Vorrat), darüber feste Liegefläche.
 Powerstation: in der linken Bank vorne auf einem Vollauszug zum Gang, dahinter Sicherungen, XT60 und Landstrom-FI. Rechte Bank: Hundeschublade und Schuhauszug zur Schiebetür.`,
 };
@@ -865,7 +837,10 @@ Dämmung wie in den anderen Presets (Alubutyl-Teilflächen, Armaflex 19/10 mm, h
 Dämmung`;
   return `${DESCRIPTIONS[id]}
 
-${common}${id === "boxen" ? "" : `: Alubutyl (Teilflächen, ca. 30–50 % der Blechfelder), Armaflex 19 mm an Wand/Dach, 10 mm am Boden. Boden und Wände mit hellem Filz, Decke mit Eichenlamellen (mit LED-Bändern in zwei Fugen). Dachhaube Berger Plus Fan 40 × 40 zwischen den Dachträgern über dem vorderen Wohnbereich. Aufstellfenster links und rechts über der Liegefläche (Wandbereich hinter der Schiebetür).
+FÜR EUCH: 2 ERWACHSENE + LANGHAAR-COLLIE, APRIL BIS SEPTEMBER
+Keine Heizung eingeplant – das Geld geht in Luft, Schatten und Strom. Hitze ist für den Collie das größere Risiko als Kälte: nie im geschlossenen Auto lassen; Silber-Thermomatten für Front- und Seitenscheiben halten die Sonne draußen. Polster- und Hundedeckenbezüge abnehmbar und waschbar (Langhaar), Hundeplatz abwaschbar. 10 l Wasser reichen zu dritt im Sommer etwa einen Tag – einen zweiten 10-l-Kanister zum Nachfüllen mitnehmen.
+
+${common}${id === "boxen" ? "" : `: Alubutyl (Teilflächen, ca. 30–50 % der Blechfelder), Armaflex 19 mm an Wand/Dach, 10 mm am Boden. Boden und Wände mit hellem Filz, Decke mit Eichenlamellen (mit LED-Bändern in zwei Fugen). Dachhaube Berger Plus Fan 40 × 40 (mit Lüfter) zwischen den Dachträgern über dem vorderen Wohnbereich. Aufstellfenster links und rechts über der Liegefläche (Wandbereich hinter der Schiebetür) – zusammen mit dem Lüfter der Dachhaube zieht nachts Luft quer durchs Auto, Fliegengitter sind in den Rahmen.
 Strom: Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W (ein 2.300-W-Feld würde die Powerstation überlasten); 1 kWh reicht für ca. 1 Stunde Kochen. Deshalb 200 W Solar + Landstrom eingeplant.`}
 
 KOSTEN (Richtpreise, Stand 12/2026, ohne Werkzeug)
@@ -884,11 +859,11 @@ export function buildPresetProject(id: PresetId, mode: LivingMode = "day"): Proj
   if (id === "klappsofa") buildKlappsofa(b);
   else if (id === "laengssofa") buildLaengssofa(b);
   else if (id === "rocknroll") buildRocknroll(b);
-  else if (id === "solo") buildSolo(b);
+  else if (id === "festbett") buildFestbett(b);
   else if (id === "boxen") buildBoxen(b);
   else buildBaenke(b);
   ceilingAndHatch(b, id !== "boxen");
-  if (id !== "boxen") windows(b, id === "solo" ? { zRight: 690 } : {});
+  if (id !== "boxen") windows(b);
   p.meta.notes = describe(id);
   applyMode(p, mode);
   return p;

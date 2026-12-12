@@ -416,7 +416,7 @@ test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
 test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({ page }) => {
   test.setTimeout(480_000); // sechs Presets mit Software-Rendering
   page.on("dialog", (d) => d.accept());
-  for (const id of ["klappsofa", "laengssofa", "rocknroll", "solo", "boxen", "baenke"]) {
+  for (const id of ["klappsofa", "laengssofa", "rocknroll", "festbett", "boxen", "baenke"]) {
     await page.getByTestId("tab-library").click();
     await page.getByTestId(`lib-preset-${id}`).click();
     await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
