@@ -1,10 +1,15 @@
-name: Windows-Build
+name: Build (Windows + Mac)
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
+# Fertige Installer landen auf main (und bei manuellem Start) in der GitHub-Release "aktuell".
+# Release-Dateien zählen nicht zum Artifact-Speicherkontingent, das sonst ständig voll ist.
+permissions:
+  contents: write
 
 jobs:
   test:
@@ -19,6 +24,7 @@ jobs:
       - name: Browser-Version (eine HTML-Datei)
         run: npm run build:web
       - uses: actions/upload-artifact@v4
+        continue-on-error: true # volles Speicherkontingent soll den Build nicht rot machen
         with:
           retention-days: 3 # Speicherkontingent: nur die letzten Builds behalten
           name: VanForge3D-Browser
@@ -63,25 +69,60 @@ jobs:
           mkdir -p out/update
           for f in src-tauri/target/release/bundle/nsis/*.exe; do cp "$f" "out/update/$(basename "${f%.exe}")_Update.exe"; done
           ls -la out/*
-      - uses: actions/upload-artifact@v4
+      # PRs: nur den kleinen Update-Installer als Artifact (zum Testen)
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        continue-on-error: true # volles Speicherkontingent soll den Build nicht rot machen
         with:
-          retention-days: 3 # Speicherkontingent: nur die letzten Builds behalten
+          retention-days: 2
           name: VanForge3D-${{ env.VF_VERSION }}-Update-klein
           path: out/update/*.exe
           compression-level: 0
-      # Große Installer (~300 MB) nur bei manuellem Start oder auf main – sonst ist das Speicherkontingent sofort voll
-      - if: github.event_name != 'pull_request'
+      # main / manueller Start: alle Installer in die Release "aktuell" (alte Windows-Dateien werden ersetzt)
+      - name: In Release "aktuell" hochladen
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-upload.sh windows out/update/*.exe out/full/*.exe out/msi/*.msi
+
+  mac:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - name: Rust-Tests (Dateiablage)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      # Unsigniert (ad-hoc-Signatur "-"): läuft auf Apple Silicon und Intel, beim ersten Öffnen fragt Gatekeeper
+      - name: Build-Konfiguration
+        run: |
+          V="0.1.${{ github.run_number }}"
+          echo "{\"version\":\"$V\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"-\",\"minimumSystemVersion\":\"11.0\"}}}" > mac.conf.json
+          echo "VF_VERSION=$V" >> "$GITHUB_ENV"
+      - name: "Tauri-Build macOS (Universal = Apple Silicon + Intel, .dmg)"
+        run: npx tauri build --target universal-apple-darwin --bundles dmg --config mac.conf.json
+      - name: DMG beiseitelegen
+        run: |
+          mkdir -p out/mac
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/mac/
+          ls -la out/mac
+      - if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
+        continue-on-error: true # volles Speicherkontingent soll den Build nicht rot machen
         with:
           retention-days: 2
-          name: VanForge3D-${{ env.VF_VERSION }}-Vollversion-offline
-          path: out/full/*.exe
+          name: VanForge3D-${{ env.VF_VERSION }}-Mac
+          path: out/mac/*.dmg
           compression-level: 0
-      # Große Installer (~300 MB) nur bei manuellem Start oder auf main – sonst ist das Speicherkontingent sofort voll
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          retention-days: 2
-          name: VanForge3D-${{ env.VF_VERSION }}-MSI
-          path: out/msi/*.msi
-          compression-level: 0
+      - name: In Release "aktuell" hochladen
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-upload.sh mac out/mac/*.dmg
