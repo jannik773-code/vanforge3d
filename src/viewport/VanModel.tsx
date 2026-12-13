@@ -675,32 +675,53 @@ function RearDoors({ d, opacity, onProgress }: { d: VanDims; opacity: number; on
 }
 
 /** Sitz in einem Hüllquader (Fahrzeugkoordinaten, Lehne bei y0, Blick nach +Y). */
-function Seat({ x0, x1, y0, headrests, floorZ }: { x0: number; x1: number; y0: number; headrests: number; floorZ: number }) {
+function Seat({ x0, x1, y0, headrests, floorZ, bench = false }: { x0: number; x1: number; y0: number; headrests: number; floorZ: number; bench?: boolean }) {
   const fabric = textureFor("textile", "#ffffff");
   const w = x1 - x0;
   const cx = (x0 + x1) / 2;
   const cushionTop = 130;
   const backH = 600;
   const tilt = 0.2;
+  // Doppelbank (wie im Fahrzeug): außen ein voller Sitz, die Mittellehne ist umgeklappt = Tisch
+  const outerW = bench ? w * 0.56 : w;
+  const outerCx = bench ? x1 - outerW / 2 : cx;
+  const midW = w - outerW;
+  const midCx = x0 + midW / 2;
+  const cloth = "#34373b";
+  const bolster = "#26282b";
   return (
     <group>
       {/* Sitzkonsole */}
-      <Box min={[cx - w / 2 + 60, y0 + 160, floorZ]} max={[cx + w / 2 - 60, y0 + 560, cushionTop - 110]} color="#2a2d31" rough={0.7} />
-      {/* Sitzfläche */}
+      <Box min={[cx - w / 2 + 60, y0 + 160, floorZ]} max={[cx + w / 2 - 60, y0 + 560, cushionTop - 110]} color="#1d1f22" rough={0.7} />
+      {/* Sitzfläche mit Seitenwangen */}
       <RoundedBox args={[w, 500, 110]} radius={40} smoothness={4} position={[cx, y0 + 380, cushionTop - 55]} castShadow>
-        <meshStandardMaterial color="#4a5058" map={fabric} roughness={0.95} />
+        <meshStandardMaterial color={cloth} map={fabric} roughness={0.95} />
       </RoundedBox>
-      {/* Lehne, leicht nach hinten geneigt */}
-      <group position={[cx, y0 + 150, cushionTop - 20]} rotation={[-tilt, 0, 0]}>
-        <RoundedBox args={[w - 10, 120, backH]} radius={45} smoothness={4} position={[0, -40, backH / 2]} castShadow>
-          <meshStandardMaterial color="#4a5058" map={fabric} roughness={0.95} />
+      {[outerCx - outerW / 2 + 35, outerCx + outerW / 2 - 35].map((bx) => (
+        <RoundedBox key={bx} args={[70, 470, 40]} radius={18} smoothness={3} position={[bx, y0 + 385, cushionTop + 10]} castShadow>
+          <meshStandardMaterial color={bolster} map={fabric} roughness={0.95} />
         </RoundedBox>
-        {Array.from({ length: headrests }, (_, i) => {
-          const hx = -w / 2 + (w / headrests) * (i + 0.5);
+      ))}
+      {/* Lehne, leicht nach hinten geneigt; Rückseite schwarze Kunststoffschale */}
+      <group position={[outerCx, y0 + 150, cushionTop - 20]} rotation={[-tilt, 0, 0]}>
+        <RoundedBox args={[outerW - 10, 120, backH]} radius={45} smoothness={4} position={[0, -40, backH / 2]} castShadow>
+          <meshStandardMaterial color={cloth} map={fabric} roughness={0.95} />
+        </RoundedBox>
+        <RoundedBox args={[outerW - 30, 30, backH - 30]} radius={14} smoothness={3} position={[0, -112, backH / 2 - 5]} castShadow>
+          <meshStandardMaterial color="#141517" roughness={0.45} />
+        </RoundedBox>
+        {[-1, 1].map((sd) => (
+          <RoundedBox key={sd} args={[60, 110, backH - 120]} radius={20} smoothness={3} position={[sd * (outerW / 2 - 40), -5, backH / 2 + 20]} castShadow>
+            <meshStandardMaterial color={bolster} map={fabric} roughness={0.95} />
+          </RoundedBox>
+        ))}
+        {Array.from({ length: bench ? 1 : headrests }, (_, i) => {
+          const n = bench ? 1 : headrests;
+          const hx = -outerW / 2 + (outerW / n) * (i + 0.5);
           return (
             <group key={i}>
-              <RoundedBox args={[Math.min(260, w / headrests - 60), 90, 170]} radius={35} smoothness={4} position={[hx, -45, backH + 150]} castShadow>
-                <meshStandardMaterial color="#4a5058" map={fabric} roughness={0.95} />
+              <RoundedBox args={[Math.min(270, outerW / n - 60), 100, 190]} radius={40} smoothness={4} position={[hx, -45, backH + 160]} castShadow>
+                <meshStandardMaterial color={bolster} map={fabric} roughness={0.95} />
               </RoundedBox>
               {[-60, 60].map((o) => (
                 <mesh key={o} position={[hx + o, -45, backH + 35]}>
@@ -712,6 +733,17 @@ function Seat({ x0, x1, y0, headrests, floorZ }: { x0: number; x1: number; y0: n
           );
         })}
       </group>
+      {bench && (
+        <group>
+          {/* Umgeklappte Mittellehne als Tisch (graue Kunststoffplatte) */}
+          <RoundedBox args={[midW - 30, 470, 70]} radius={22} smoothness={3} position={[midCx, y0 + 360, cushionTop + 35]} castShadow>
+            <meshStandardMaterial color="#141517" roughness={0.5} />
+          </RoundedBox>
+          <RoundedBox args={[midW - 60, 440, 8]} radius={4} smoothness={2} position={[midCx, y0 + 365, cushionTop + 72]}>
+            <meshStandardMaterial color="#6f7276" roughness={0.6} />
+          </RoundedBox>
+        </group>
+      )}
     </group>
   );
 }
@@ -750,7 +782,10 @@ export function CabInterior({ geometry, d }: { geometry: VehicleGeometry; d: Van
   return (
     <group>
       <Seat x0={sx0} x1={sx0 + drv.size.x} y0={sy0 + 60} headrests={1} floorZ={floorZ} />
-      <Seat x0={bx0} x1={bx0 + bench.size.x} y0={sy0 + 60} headrests={2} floorZ={floorZ} />
+      <Seat x0={bx0} x1={bx0 + bench.size.x} y0={sy0 + 60} headrests={2} floorZ={floorZ} bench />
+      {/* Dachhimmel (grauer Filz) mit Ablage über der Frontscheibe */}
+      <Box min={[-geometry.dims.W / 2 + 40, sy0 - 60, geometry.dims.H - 40]} max={[geometry.dims.W / 2 - 40, dashGeo ? dashGeo.yR + 420 : sy0 + 1200, geometry.dims.H - 15]} color="#8e8f8d" rough={1} />
+      <Box min={[-geometry.dims.W / 2 + 160, dashGeo ? dashGeo.yR + 120 : sy0 + 900, geometry.dims.H - 150]} max={[geometry.dims.W / 2 - 160, dashGeo ? dashGeo.yR + 420 : sy0 + 1200, geometry.dims.H - 40]} color="#9a9b98" rough={1} />
       {dashGeo && (
         <group>
           <mesh geometry={dashGeo.g} castShadow receiveShadow>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { BackSide, BufferGeometry, CanvasTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Matrix4, MeshStandardMaterial, RepeatWrapping, Shape, Vector3 } from "three";
+import { BackSide, BufferGeometry, CanvasTexture, CatmullRomCurve3, TubeGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial, RepeatWrapping, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
@@ -110,7 +110,7 @@ function archGeometry(s: number, hw: number, Wa: number, ay0: number, ay1: numbe
   const rx = (ay1 - ay0) / 2;
   const e = 2 / 3.2; // Superellipse: oben flacher als ein Halbkreis
   const NT = 72;
-  const ribs = 11;
+  const ribs = 13;
   const prof = (th: number) => {
     const c = Math.cos(th);
     const sn = Math.sin(th);
@@ -140,9 +140,9 @@ function archGeometry(s: number, hw: number, Wa: number, ay0: number, ay1: numbe
         // Fächersicken: Grate in gleichen Winkelabständen, zur Mitte und zum Rand hin auslaufend
         const ph = (th / Math.PI) * ribs - 0.5;
         const d = Math.abs(ph - Math.round(ph));
-        const ridge = Math.exp(-((d / 0.11) ** 2));
-        const fade = Math.min(1, Math.max(0, (t - 0.06) / 0.08)) * Math.min(1, Math.max(0, (0.58 - t) / 0.14));
-        rib = th > 0.12 * Math.PI && th < 0.88 * Math.PI ? 7 * ridge * fade : 0;
+        const ridge = Math.exp(-((d / 0.15) ** 2));
+        const fade = Math.min(1, Math.max(0, (t - 0.03) / 0.08)) * Math.min(1, Math.max(0, (0.7 - t) / 0.16));
+        rib = th > 0.1 * Math.PI && th < 0.9 * Math.PI ? 13 * ridge * fade : 0;
       }
       const x = s * (hw - dx - rib);
       pos.push(x, yc + vy * k, vz * k + 0.5);
@@ -174,14 +174,146 @@ function archGeometry(s: number, hw: number, Wa: number, ay0: number, ay1: numbe
   return g;
 }
 
-/** Wandfläche (x fest) als Viereck in (y, z) mit Normale nach innen. */
-function wallQuad(x: number, y0: number, y1: number, z0: number, z1: number, inwardSign: number): BufferGeometry {
+
+/** Deterministischer Zufall (gleiches Lochbild bei jedem Laden). */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type Panel = { y0: number; y1: number; z0: number; z1: number; r: number; depth: number };
+
+/**
+ * Seitenwand als Blech mit Prägungen (wie auf den Fotos): große, nach außen gedrückte Felder mit
+ * runden Ecken zwischen den Säulen, eine waagerechte Sicke oben. x = Wandebene, inward = Richtung Laderaum.
+ * Vertex-Farben = eingebrannte Verschattung an den Prägungskanten.
+ */
+function wallGeometry(x: number, inward: number, y0: number, y1: number, z0: number, z1: number, panels: Panel[], swageZ: number): BufferGeometry {
+  const step = 12;
+  const ny = Math.max(1, Math.ceil((y1 - y0) / step));
+  const nz = Math.max(1, Math.ceil((z1 - z0) / step));
+  const pos: number[] = [];
+  const offs: number[] = [];
+  const ss = (a: number, b: number, v: number) => {
+    const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  for (let j = 0; j <= nz; j++) {
+    const z = z0 + ((z1 - z0) * j) / nz;
+    for (let i = 0; i <= ny; i++) {
+      const y = y0 + ((y1 - y0) * i) / ny;
+      let off = 0;
+      for (const p of panels) {
+        // Abstand zum abgerundeten Rechteck (negativ = innen)
+        const cy = (p.y0 + p.y1) / 2;
+        const cz = (p.z0 + p.z1) / 2;
+        const qy = Math.abs(y - cy) - ((p.y1 - p.y0) / 2 - p.r);
+        const qz = Math.abs(z - cz) - ((p.z1 - p.z0) / 2 - p.r);
+        const sdf = Math.hypot(Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qy, qz), 0) - p.r;
+        off = Math.min(off, -p.depth * (1 - ss(-14, 6, sdf)));
+      }
+      off += 5 * Math.exp(-(((z - swageZ) / 11) ** 2));
+      pos.push(x + inward * off, y, z);
+      offs.push(off);
+    }
+  }
+  const row = ny + 1;
+  const idx: number[] = [];
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < ny; i++) {
+      const a = j * row + i;
+      if (inward > 0) idx.push(a, a + 1, a + row + 1, a, a + row + 1, a + row);
+      else idx.push(a, a + row + 1, a + 1, a, a + row, a + row + 1);
+    }
   const g = new BufferGeometry();
-  const p = [x, y0, z0, x, y1, z0, x, y1, z1, x, y0, z1];
-  g.setAttribute("position", new Float32BufferAttribute(p, 3));
-  g.setIndex(inwardSign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]);
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const n = g.attributes.normal!;
+  const col: number[] = [];
+  for (let i = 0; i < n.count; i++) {
+    const flat = Math.abs(n.getX(i));
+    const k = (0.62 + 0.38 * flat ** 8) * (1 - 0.06 * Math.min(1, -offs[i]! / 14));
+    col.push(k, k, k * 1.01);
+  }
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/** Gewelltes Dachblech: Längssicken über die ganze Breite (von unten gesehen Rinnen). */
+function roofGeometry(hw: number, L: number, H: number): BufferGeometry {
+  const P = 112;
+  const nx = Math.ceil((2 * hw) / 6);
+  const ys = [0, 30, L / 2, L - 30, L];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const ss = (a: number, b: number, v: number) => {
+    const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  for (const y of ys) {
+    const endFade = Math.min(1, Math.min(y, L - y) / 30);
+    for (let i = 0; i <= nx; i++) {
+      const x = -hw + (2 * hw * i) / nx;
+      const u = Math.abs(((((x + P / 2) % P) + P) % P) - P / 2);
+      const ch = 1 - ss(16, 26, u); // Rinne in der Mitte jeder Teilung
+      const edge = ss(0, 40, hw - Math.abs(x));
+      const z = H - 14 + 14 * ch * endFade * edge;
+      pos.push(x, y, z);
+      const k = ch > 0.05 && ch < 0.95 ? 0.72 : ch >= 0.95 ? 0.86 : 1;
+      col.push(k, k, k * 1.01);
+    }
+  }
+  const row = nx + 1;
+  const idx: number[] = [];
+  for (let j = 0; j < ys.length - 1; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = j * row + i;
+      idx.push(a, a + row + 1, a + 1, a, a + row, a + row + 1);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+/** Viele kleine Kreise (Löcher, Stopfen) als eine Geometrie, flach auf einer Wand x = const. */
+function dotsGeometry(dots: { x: number; y: number; z: number; r: number; inward: number; ry?: number }[]): BufferGeometry | null {
+  if (dots.length === 0) return null;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const seg = 12;
+  for (const d of dots) {
+    const base = pos.length / 3;
+    pos.push(d.x, d.y, d.z);
+    for (let k = 0; k <= seg; k++) {
+      const a = (2 * Math.PI * k) / seg;
+      pos.push(d.x, d.y + Math.cos(a) * d.r * (d.ry ?? 1), d.z + Math.sin(a) * d.r);
+    }
+    for (let k = 1; k <= seg; k++) {
+      if (d.inward > 0) idx.push(base, base + k + 1, base + k);
+      else idx.push(base, base + k, base + k + 1);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Kabelbaum als Rohr entlang Stützpunkten (y, z) an der Wand. */
+function harnessGeometry(x: number, pts: [number, number][], r: number): BufferGeometry {
+  const curve = new CatmullRomCurve3(pts.map(([y, z]) => new Vector3(x, y, z)), false, "catmullrom", 0.4);
+  return new TubeGeometry(curve, pts.length * 14, r, 7, false);
 }
 
 /** Schräge Dacheinzugsfläche zwischen (xa, za) und (xb, zb) über y0…y1. */
@@ -223,24 +355,31 @@ function liningTexture(): CanvasTexture | null {
   return t;
 }
 
-let mats: { floor: MeshStandardMaterial; underbody: MeshStandardMaterial; archPaint: MeshStandardMaterial; paint: MeshStandardMaterial; wall: MeshStandardMaterial; lining: MeshStandardMaterial; steel: MeshStandardMaterial; black: MeshStandardMaterial; hole: MeshStandardMaterial } | null = null;
+let mats: { wallV: MeshStandardMaterial; roofV: MeshStandardMaterial; rubber: MeshStandardMaterial; backing: MeshStandardMaterial; floor: MeshStandardMaterial; underbody: MeshStandardMaterial; archPaint: MeshStandardMaterial; paint: MeshStandardMaterial; wall: MeshStandardMaterial; lining: MeshStandardMaterial; steel: MeshStandardMaterial; black: MeshStandardMaterial; hole: MeshStandardMaterial } | null = null;
 function cargoMats() {
   if (mats) return mats;
   const bump = liningTexture();
   if (bump) bump.repeat.set(0.0025, 0.0025);
   const patch = windowHolePatch(new Matrix4());
-  const wall = new MeshStandardMaterial({ color: "#eceeef", roughness: 0.42, metalness: 0.05, side: DoubleSide });
+  const wall = new MeshStandardMaterial({ color: "#dfe2e4", roughness: 0.42, metalness: 0.05, side: DoubleSide });
   wall.onBeforeCompile = patch;
   wall.customProgramCacheKey = () => "vf-wh";
   const lining = new MeshStandardMaterial({ color: "#2a2c30", roughness: 0.7, bumpMap: bump, bumpScale: 2, side: DoubleSide });
   lining.onBeforeCompile = patch;
   lining.customProgramCacheKey = () => "vf-wh";
+  const wallV = new MeshStandardMaterial({ color: "#dfe2e4", roughness: 0.34, metalness: 0.06, vertexColors: true, side: DoubleSide });
+  wallV.onBeforeCompile = patch;
+  wallV.customProgramCacheKey = () => "vf-wh";
   mats = {
-    floor: new MeshStandardMaterial({ color: "#eceef0", roughness: 0.45, metalness: 0.05, vertexColors: true }),
+    wallV,
+    roofV: new MeshStandardMaterial({ color: "#dfe2e4", roughness: 0.36, metalness: 0.06, vertexColors: true, side: DoubleSide }),
+    rubber: new MeshStandardMaterial({ color: "#151618", roughness: 0.55, side: DoubleSide }),
+    backing: new MeshStandardMaterial({ color: "#8a7558", roughness: 0.9 }),
+    floor: new MeshStandardMaterial({ color: "#dfe2e4", roughness: 0.45, metalness: 0.05, vertexColors: true }),
     // Unterseite des Bodenblechs (Unterbodenschutz): von unten ist das Blech zu, keine Luft unter dem Bodenaufbau
     underbody: new MeshStandardMaterial({ color: "#3d4044", roughness: 0.85, metalness: 0.1, side: BackSide }),
-    archPaint: new MeshStandardMaterial({ color: "#eceef0", roughness: 0.42, metalness: 0.05, vertexColors: true, side: DoubleSide }),
-    paint: new MeshStandardMaterial({ color: "#eef0f1", roughness: 0.38, metalness: 0.08 }),
+    archPaint: new MeshStandardMaterial({ color: "#dfe2e4", roughness: 0.42, metalness: 0.05, vertexColors: true, side: DoubleSide }),
+    paint: new MeshStandardMaterial({ color: "#dfe2e4", roughness: 0.38, metalness: 0.08 }),
     wall,
     lining,
     steel: new MeshStandardMaterial({ color: "#b9bdc1", roughness: 0.3, metalness: 0.85 }),
@@ -270,67 +409,73 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
   const d0 = side ? side.matrix.elements[13]! : L;
   const d1 = side ? d0 + side.size.y : L;
   const dH = side ? side.size.z : zTaper;
-  const liningTop = Math.min(zTaper - 60, 640);
+  // Säulen (Hutprofile) in den Seitenwänden – zwischen ihnen liegen die geprägten Wandfelder
+  const pillarsY = [Math.min(d0 - 50, L * 0.38), L * 0.66, L - 60].filter((y) => y > 200);
+  const bowsY = [L * 0.2, L * 0.5, L * 0.8, L - 30];
+  const ventY = Math.max(rDepth + 90, ay0 - 70);
 
   const geos = useMemo(() => {
     const floor = floorGeometry(hw, L);
-    // Wände (Innenseite): links durchgehend, rechts um die Schiebetüröffnung herum, darüber Dacheinzug
-    const walls: BufferGeometry[] = [wallQuad(-hw, 0, L, 0, zTaper, 1)];
-    if (d0 > 0) walls.push(wallQuad(hw, 0, d0, 0, zTaper, -1));
-    if (dH < zTaper) walls.push(wallQuad(hw, d0, d1, dH, zTaper, -1));
-    if (d1 < L) walls.push(wallQuad(hw, d1, L, 0, zTaper, -1));
-    walls.push(slopeQuad(-hw, zTaper, -roofHw, H, 0, L, false), slopeQuad(hw, zTaper, roofHw, H, 0, L, true));
-    const wall = mergeGeometries(walls.map((g) => g.toNonIndexed()))!;
-    walls.forEach((g) => g.dispose());
-    // Dach: weißes Blech mit Längsrillen, darunter Querspriegel (Hutprofil)
-    const roofPanel = new BufferGeometry();
-    roofPanel.setAttribute("position", new Float32BufferAttribute([-roofHw, 0, H, roofHw, 0, H, roofHw, L, H, -roofHw, L, H], 3));
-    roofPanel.setIndex([0, 2, 1, 0, 3, 2]);
-    roofPanel.computeVertexNormals();
-    // Radkasten-Buckel (links/rechts) mit Rippen
+    // Geprägte Wandfelder zwischen Heckpfosten, Säulen und Trennwandebene (oben, über Radkastenhöhe)
+    const bounds = [rDepth + 10, ...pillarsY, L];
+    const panelsFor = (skip?: [number, number]): Panel[] =>
+      bounds.slice(0, -1).flatMap((b, i) => {
+        const y0 = b + 70;
+        const y1 = bounds[i + 1]! - 70;
+        if (y1 - y0 < 220) return [];
+        if (skip && y1 > skip[0] && y0 < skip[1]) return [];
+        return [{ y0, y1, z0: Math.max(380, aH + 120), z1: zTaper - 90, r: 80, depth: 13 }];
+      });
+    const swage = zTaper - 45;
+    const wallParts: BufferGeometry[] = [wallGeometry(-hw, 1, 0, L, 0, zTaper, panelsFor(), swage)];
+    if (d0 > 0) wallParts.push(wallGeometry(hw, -1, 0, d0, 0, zTaper, panelsFor([d0, L]), swage));
+    if (dH < zTaper) wallParts.push(wallGeometry(hw, -1, d0, d1, dH, zTaper, [], swage));
+    if (d1 < L) wallParts.push(wallGeometry(hw, -1, d1, L, 0, zTaper, [], swage));
+    const wallV = mergeGeometries(wallParts)!;
+    wallParts.forEach((g) => g.dispose());
+    // Dacheinzug (schräg) bleibt glattes Blech
+    const slopes = [slopeQuad(-hw, zTaper, -roofHw, H, 0, L, false), slopeQuad(hw, zTaper, roofHw, H, 0, L, true)];
+    const wall = mergeGeometries(slopes.map((g) => g.toNonIndexed()))!;
+    slopes.forEach((g) => g.dispose());
+    const roof = roofGeometry(roofHw, L, H);
     const archLeft = archGeometry(-1, hw, Wa, ay0, ay1, aH);
     const archRight = archGeometry(1, hw, Wa, ay0, ay1, aH);
-    // Untere Verkleidung (Kontur mit Aussparung über dem Radkasten), je Seite
-    const lining = (y0: number, y1: number, withArch: boolean): Shape => {
-      const s = new Shape();
-      s.moveTo(y0, 0);
-      if (withArch && ay0 > y0 && ay1 < y1) {
-        // Aussparung folgt der Radkastenkontur (Superellipse wie archGeometry) mit 6 mm Luft
-        const yc = (ay0 + ay1) / 2;
-        const rx = (ay1 - ay0) / 2 + 6;
-        const e = 2 / 3.2;
-        for (let i = 0; i <= 36; i++) {
-          const th = Math.PI - (Math.PI * i) / 36;
-          const c = Math.cos(th);
-          s.lineTo(yc + rx * Math.sign(c) * Math.abs(c) ** e, (aH + 6) * Math.abs(Math.sin(th)) ** e);
-        }
+    // Löcher und Stopfen im Blech (schwarz): Reihe unter der Sicke, an den Säulen, verstreut wie im Original
+    const rand = rng(7);
+    const dots: { x: number; y: number; z: number; r: number; inward: number; ry?: number }[] = [];
+    for (const sg of [-1, 1]) {
+      const x = sg * hw - sg * 1.2;
+      const onWall = (y: number, z: number) => sg < 0 || y < d0 - 30 || y > d1 + 30 || z > dH + 30;
+      for (let y = 140; y < L - 60; y += 165) if (onWall(y, swage - 26)) dots.push({ x, y, z: swage - 26, r: 6, inward: -sg });
+      for (let i = 0; i < 16; i++) {
+        const y = 80 + rand() * (L - 160);
+        const z = 60 + rand() * (zTaper - 160);
+        const inArch = y > ay0 - 20 && y < ay1 + 20 && z < aH + 30;
+        if (!inArch && onWall(y, z)) dots.push({ x, y, z, r: 4 + rand() * 6, inward: -sg, ry: rand() < 0.3 ? 1.8 : 1 });
       }
-      s.lineTo(y1, 0);
-      s.lineTo(y1, liningTop);
-      s.lineTo(y0, liningTop);
-      s.lineTo(y0, 0);
-      return s;
-    };
-    const liningGeo = (y0: number, y1: number, x: number, sgn: number) => {
-      const g = new ExtrudeGeometry(lining(y0, y1, true), { depth: 6, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelOffset: -3, bevelSegments: 1, curveSegments: 10 });
-      g.applyMatrix4(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(sgn, 0, 0)));
-      g.translate(x, 0, 0);
-      // UV aus Fahrzeugkoordinaten (y, z), damit die Rillen waagerecht liegen
-      const pos = g.attributes.position!;
-      const uv: number[] = [];
-      for (let i = 0; i < pos.count; i++) uv.push(pos.getY(i), pos.getZ(i));
-      g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
-      return g;
-    };
-    const linL = liningGeo(rDepth + 10, L - 40, -hw + 2, 1);
-    const linR = d0 > rDepth + 80 ? liningGeo(rDepth + 10, d0 - 30, hw - 2, -1) : null;
-    return { floor, wall, roofPanel, archLeft, archRight, linL, linR };
-  }, [hw, L, zTaper, roofHw, H, d0, d1, dH, ay0, ay1, aH, Wa, liningTop, rDepth]);
+      for (const py of pillarsY) for (const k of [0.25, 0.45, 0.65, 0.85]) if (onWall(py, zTaper * k)) dots.push({ x: x - sg * 15, y: py, z: zTaper * k, r: k === 0.45 ? 15 : 8, inward: -sg, ry: k === 0.65 ? 1.6 : 1 });
+    }
+    const holes = dotsGeometry(dots);
+    // Kabelbaum: vom Heckpfosten über den Radkasten nach vorn (beide Seiten, wie auf den Fotos)
+    const harness = [-1, 1].map((sg) => {
+      const x = sg * (hw - 9);
+      const yEnd = sg > 0 ? Math.min(d0 - 40, L - 80) : L - 80;
+      const pts: [number, number][] = [
+        [rDepth + 30, 470],
+        [ventY - 40, 420],
+        [ay0 + 40, aH + 70],
+        [(ay0 + ay1) / 2, aH + 95],
+        [ay1 - 20, aH + 60],
+        [ay1 + 120, 210],
+        [Math.min(yEnd, ay1 + 400), 150],
+        [yEnd, 170],
+      ];
+      return harnessGeometry(x, pts.filter((p, i) => i === 0 || p[0] > pts[i - 1]![0]), 5);
+    });
+    return { floor, wall, wallV, roof, archLeft, archRight, holes, harnessL: harness[0]!, harnessR: harness[1]! };
+  }, [hw, L, zTaper, roofHw, H, d0, d1, dH, ay0, ay1, aH, Wa, rDepth, ventY, pillarsY.join(",")]);
   useEffect(() => () => Object.values(geos).forEach((g) => g?.dispose()), [geos]);
 
-  // Säulen (Hutprofile) in den Seitenwänden und Querspriegel im Dach
-  const pillarsY = [Math.min(d0 - 50, L * 0.38), L * 0.66, L - 60].filter((y) => y > 200);
-  const bowsY = [L * 0.18, L * 0.45, L * 0.72, L * 0.95];
   const lashing = [
     [-1, 160],
     [1, 160],
@@ -339,26 +484,25 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
     [-1, L - 140],
     [1, L - 140],
   ] as const;
-  const slopeLen = Math.hypot(hw - roofHw, H - zTaper);
-  const slopeAng = Math.atan2(hw - roofHw, H - zTaper);
+  const showSide = (sg: number) => (sg < 0 ? !hidden.wallLeft : !hidden.wallRight);
 
   return (
     <group>
       {/* Boden mit Sicken und Prägungen */}
       <mesh geometry={geos.floor} material={m.floor} receiveShadow raycast={noRaycast} />
       <mesh geometry={geos.floor} material={m.underbody} position={[0, 0, -2]} raycast={noRaycast} />
-      {/* Verzurrösen */}
+      {/* Verzurrösen (D-Ringe in Mulden) */}
       {lashing.map(([s, y], i) => (
         <group key={i} position={[s * (hw - 70), y, -RIB_H]}>
-          <mesh material={m.steel} raycast={noRaycast}>
-            <cylinderGeometry args={[30, 34, 4, 20]} />
+          <mesh material={m.hole} raycast={noRaycast}>
+            <cylinderGeometry args={[34, 38, 3, 20]} />
           </mesh>
-          <mesh material={m.steel} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 4]} raycast={noRaycast}>
-            <torusGeometry args={[20, 4, 8, 20]} />
+          <mesh material={m.steel} rotation={[0, 0, Math.PI / 2]} position={[0, 0, 3]} scale={[1, 1, 0.55]} raycast={noRaycast}>
+            <torusGeometry args={[22, 4, 8, 20, Math.PI]} />
           </mesh>
         </group>
       ))}
-      {/* Ladekante: schwarze Kunststoffleiste mit Schließbügeln */}
+      {/* Ladekante mit Schließbügel */}
       <mesh position={[0, -25, -RIB_H - 1]} material={m.paint} raycast={noRaycast}>
         <boxGeometry args={[rWb, 60, 12]} />
       </mesh>
@@ -368,30 +512,63 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
       <mesh position={[110, -22, 0]} material={m.black} raycast={noRaycast}>
         <boxGeometry args={[36, 18, 6]} />
       </mesh>
-      {/* Wände + Dacheinzug (weißes Blech, Fenster ausgespart) */}
-      {(!hidden.wallLeft || !hidden.wallRight) && <mesh geometry={geos.wall} material={m.wall} receiveShadow raycast={noRaycast} />}
-      {!hidden.wallLeft && !wallLined && <mesh geometry={geos.linL} material={m.lining} raycast={noRaycast} />}
-      {!hidden.wallRight && !wallLined && geos.linR && <mesh geometry={geos.linR} material={m.lining} raycast={noRaycast} />}
-      {/* Wandsäulen mit Erleichterungslöchern */}
-      {!wallLined && [-1, 1].flatMap((s) =>
-        pillarsY
-          .filter((y) => s < 0 || y < d0 - 40 || y > d1 + 40)
-          .map((y) => (
-            <group key={`${s}-${y}`} visible={s < 0 ? !hidden.wallLeft : !hidden.wallRight}>
-              <mesh position={[s * (hw - 14), y, (liningTop + zTaper) / 2]} material={m.wall} raycast={noRaycast}>
-                <boxGeometry args={[28, 70, zTaper - liningTop]} />
-              </mesh>
-              {[0.3, 0.7].map((k) => (
-                <mesh key={k} position={[s * (hw - 29), y, liningTop + (zTaper - liningTop) * k]} rotation={[0, (-s * Math.PI) / 2, 0]} material={m.hole} raycast={noRaycast}>
-                  <circleGeometry args={[16, 16]} />
-                </mesh>
-              ))}
-            </group>
-          )),
+      {/* Seitenwände: geprägtes Blech, Dacheinzug */}
+      {(!hidden.wallLeft || !hidden.wallRight) && (
+        <>
+          <mesh geometry={geos.wallV} material={m.wallV} receiveShadow raycast={noRaycast} />
+          <mesh geometry={geos.wall} material={m.wall} receiveShadow raycast={noRaycast} />
+        </>
       )}
-      {/* Heckpfosten innen: weißes Blech mit Langlöchern (wie im Original) */}
+      {!wallLined && (
+        <>
+          {geos.holes && (!hidden.wallLeft || !hidden.wallRight) && <mesh geometry={geos.holes} material={m.rubber} raycast={noRaycast} />}
+          {/* Kabelbäume mit Haltern */}
+          {showSide(-1) && <mesh geometry={geos.harnessL} material={m.rubber} castShadow raycast={noRaycast} />}
+          {showSide(1) && <mesh geometry={geos.harnessR} material={m.rubber} castShadow raycast={noRaycast} />}
+          {[-1, 1].map((sg) => (
+            <group key={`v${sg}`} visible={showSide(sg)}>
+              {/* Zwangsentlüftung hinter dem Radkasten: schwarzes Lamellengitter */}
+              <group position={[sg * (hw - 10), ventY, 230]}>
+                <mesh material={m.rubber} raycast={noRaycast}>
+                  <boxGeometry args={[16, 110, 270]} />
+                </mesh>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <mesh key={i} position={[-sg * 10, 0, -105 + i * 30]} rotation={[sg * 0.5, 0, 0]} material={m.black} raycast={noRaycast}>
+                    <boxGeometry args={[4, 96, 14]} />
+                  </mesh>
+                ))}
+              </group>
+              {/* Aussparung mit Steckern darüber */}
+              <mesh position={[sg * (hw - 2), ventY + 10, 450]} material={m.hole} raycast={noRaycast}>
+                <boxGeometry args={[6, 120, 140]} />
+              </mesh>
+              {/* Montageöffnungen unten vorn mit Dämmung dahinter */}
+              {(sg < 0 || d0 > L - 40) &&
+                [0, 1, 2].map((k) => (
+                  <mesh key={k} position={[sg * (hw - 1), L - 420 + k * 130, 290]} material={m.backing} raycast={noRaycast}>
+                    <boxGeometry args={[4, 85, 95]} />
+                  </mesh>
+                ))}
+            </group>
+          ))}
+          {/* Wandsäulen (Hutprofil) */}
+          {[-1, 1].flatMap((sg) =>
+            pillarsY
+              .filter((y) => sg < 0 || y < d0 - 40 || y > d1 + 40)
+              .map((y) => {
+                const zb = y > ay0 - 40 && y < ay1 + 40 ? aH + 20 : 0;
+                return (
+                  <mesh key={`${sg}-${y}`} visible={showSide(sg)} position={[sg * (hw - 7), y, (zb + zTaper) / 2]} material={m.paint} castShadow raycast={noRaycast}>
+                    <boxGeometry args={[14, 64, zTaper - zb]} />
+                  </mesh>
+                );
+              }),
+          )}
+        </>
+      )}
+      {/* Heckpfosten innen: weißes Blech mit Langlöchern */}
       {[-1, 1].map((sg) => (
-        <group key={sg} visible={sg < 0 ? !hidden.wallLeft : !hidden.wallRight}>
+        <group key={sg} visible={showSide(sg)}>
           <mesh position={[sg * (rWb / 2 + (hw - rWb / 2) / 2), rDepth / 2 + 5, zTaper / 2]} material={m.wall} raycast={noRaycast}>
             <boxGeometry args={[hw - rWb / 2, rDepth + 10, zTaper]} />
           </mesh>
@@ -409,23 +586,18 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
           <mesh geometry={geos.archRight} material={m.archPaint} castShadow receiveShadow raycast={noRaycast} />
         </>
       )}
-      {/* Dach mit Querspriegeln */}
+      {/* Dach: gewelltes Blech mit Querspriegeln (Löcher in den Spriegeln) */}
       {!hidden.roof && (
         <group>
-          <mesh geometry={geos.roofPanel} material={m.wall} raycast={noRaycast} />
-          {Array.from({ length: Math.floor((2 * roofHw) / 160) }, (_, i) => -roofHw + 80 + i * 160).map((x) => (
-            <mesh key={x} position={[x, L / 2, H - 4]} material={m.wall} raycast={noRaycast}>
-              <boxGeometry args={[34, L - 120, 8]} />
-            </mesh>
-          ))}
-          {bowsY.map((y) => (
+          <mesh geometry={geos.roof} material={m.roofV} receiveShadow raycast={noRaycast} />
+          {bowsY.map((y, bi) => (
             <group key={y}>
-              <mesh position={[0, y, H - 22]} material={m.wall} castShadow raycast={noRaycast}>
-                <boxGeometry args={[2 * roofHw, 64, 44]} />
+              <mesh position={[0, y, H - 30]} material={m.paint} castShadow raycast={noRaycast}>
+                <boxGeometry args={[2 * roofHw, bi === bowsY.length - 1 ? 60 : 70, 34]} />
               </mesh>
-              {[-1, 1].map((s) => (
-                <mesh key={s} position={[s * (roofHw + (hw - roofHw) / 2) - s * 18, y, (zTaper + H) / 2 - 10]} rotation={[0, s * slopeAng, 0]} material={m.wall} raycast={noRaycast}>
-                  <boxGeometry args={[40, 64, slopeLen]} />
+              {[-0.6, -0.2, 0.2, 0.6].map((k) => (
+                <mesh key={k} position={[k * roofHw, y, H - 47.5]} rotation={[Math.PI, 0, 0]} scale={[1.7, 1, 1]} material={m.hole} raycast={noRaycast}>
+                  <circleGeometry args={[11, 14]} />
                 </mesh>
               ))}
             </group>
@@ -435,4 +607,3 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
     </group>
   );
 }
-
