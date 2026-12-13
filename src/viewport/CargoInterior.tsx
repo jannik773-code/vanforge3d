@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { BufferGeometry, CanvasTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Matrix4, MeshStandardMaterial, RepeatWrapping, Shape, Vector3 } from "three";
+import { BackSide, BufferGeometry, CanvasTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Matrix4, MeshStandardMaterial, RepeatWrapping, Shape, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
@@ -223,7 +223,7 @@ function liningTexture(): CanvasTexture | null {
   return t;
 }
 
-let mats: { floor: MeshStandardMaterial; archPaint: MeshStandardMaterial; paint: MeshStandardMaterial; wall: MeshStandardMaterial; lining: MeshStandardMaterial; steel: MeshStandardMaterial; black: MeshStandardMaterial; hole: MeshStandardMaterial } | null = null;
+let mats: { floor: MeshStandardMaterial; underbody: MeshStandardMaterial; archPaint: MeshStandardMaterial; paint: MeshStandardMaterial; wall: MeshStandardMaterial; lining: MeshStandardMaterial; steel: MeshStandardMaterial; black: MeshStandardMaterial; hole: MeshStandardMaterial } | null = null;
 function cargoMats() {
   if (mats) return mats;
   const bump = liningTexture();
@@ -237,6 +237,8 @@ function cargoMats() {
   lining.customProgramCacheKey = () => "vf-wh";
   mats = {
     floor: new MeshStandardMaterial({ color: "#eceef0", roughness: 0.45, metalness: 0.05, vertexColors: true }),
+    // Unterseite des Bodenblechs (Unterbodenschutz): von unten ist das Blech zu, keine Luft unter dem Bodenaufbau
+    underbody: new MeshStandardMaterial({ color: "#3d4044", roughness: 0.85, metalness: 0.1, side: BackSide }),
     archPaint: new MeshStandardMaterial({ color: "#eceef0", roughness: 0.42, metalness: 0.05, vertexColors: true, side: DoubleSide }),
     paint: new MeshStandardMaterial({ color: "#eef0f1", roughness: 0.38, metalness: 0.08 }),
     wall,
@@ -344,6 +346,7 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
     <group>
       {/* Boden mit Sicken und Prägungen */}
       <mesh geometry={geos.floor} material={m.floor} receiveShadow raycast={noRaycast} />
+      <mesh geometry={geos.floor} material={m.underbody} position={[0, 0, -2]} raycast={noRaycast} />
       {/* Verzurrösen */}
       {lashing.map(([s, y], i) => (
         <group key={i} position={[s * (hw - 70), y, -RIB_H]}>
