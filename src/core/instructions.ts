@@ -3,6 +3,9 @@ import { computePower } from "./power";
 import { findProduct } from "./products";
 import { descendantIds, indexNodes, worldMatrix } from "./transforms";
 import { Vector3 } from "three";
+import { battenCuts, type BattenCut } from "./floorBuild";
+import { buildVehicleGeometry } from "../vehicle/geometry";
+import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
 
 /**
  * Bauanleitung: Reihenfolge von der Vorbereitung über Dämmung und Verkleidung bis zu den Möbeln,
@@ -163,7 +166,8 @@ export function buildInstructions(project: Project): BuildStep[] {
       hardware: [{ label: "Andrückrolle, Cutter", qty: "1" }],
       nodeIds: [],
     });
-  const insul = layers.filter((l) => mats.get(l.materialId)?.kind === "foam" && l.materialId !== "alubutyl");
+  const insul = layers.filter((l) => mats.get(l.materialId)?.kind === "foam" && l.materialId !== "alubutyl" && !l.battens);
+  const battenLayers = layers.filter((l) => l.zone === "floor" && l.battens);
   if (insul.length)
     steps.push({
       title: "Dämmen",
@@ -173,12 +177,44 @@ export function buildInstructions(project: Project): BuildStep[] {
       hardware: [{ label: "Kontaktkleber (z. B. Armaflex 520)", qty: "ca. 1 l je 4 m²" }],
       nodeIds: [],
     });
-  const floor = layers.filter((l) => l.zone === "floor" && !butyl.includes(l) && !insul.includes(l));
+  if (battenLayers.length) {
+    let cuts: BattenCut[] = [];
+    try {
+      const ms = resolveMeasurements(getDefinition(project.vehicle.definitionId), project.vehicle.variant, project.vehicle.overrides);
+      cuts = battenCuts(project, buildVehicleGeometry(ms, project.layers).solids);
+    } catch {
+      cuts = [];
+    }
+    const lenText = (c: BattenCut) => {
+      const counts = new Map<number, number>();
+      for (const v of c.lengths) counts.set(v, (counts.get(v) ?? 0) + 1);
+      return [...counts.entries()].map(([v, n]) => `${n} × ${fmt(v)} mm`).join(", ");
+    };
+    steps.push({
+      title: "Bodenunterkonstruktion: Latten und Armaflex",
+      phase: "Dämmung",
+      text: [
+        "Latten quer zur Fahrtrichtung auf die Sickenkuppen legen (nicht in die Täler), Randlatten direkt an Ladekante, Radkästen und Trennwandebene. Mit Karosseriekleber (z. B. Sikaflex) kleben – nicht ins Blech schrauben.",
+        "Armaflex passgenau zwischen die Latten kleben (Kleber 520), Stöße dicht. Leitungen vorher in Leerrohr zwischen den Latten führen.",
+        "Danach liegt die Bodenplatte vollflächig auf Latten und Dämmung auf; über den Latten mit der Platte verschrauben.",
+        ...battenLayers.map((l) => `${l.label}: Latten ${fmt(l.thickness)} × ${fmt(l.battens!.width)} mm, Achsabstand höchstens ${fmt(l.battens!.spacing)} mm`),
+        ...cuts.map((c) => `Zuschnitt ${c.materialName} ${fmt(c.thickness)} × ${fmt(c.width)} mm: ${lenText(c)} (zusammen ${fmt(c.totalM)} m)`),
+      ],
+      parts: [],
+      hardware: [
+        ...cuts.map((c) => ({ label: `Latten ${c.materialName} ${fmt(c.thickness)} × ${fmt(c.width)} mm`, qty: `${fmt(Math.ceil(c.totalM * 1.1 * 10) / 10)} m (inkl. 10 % Verschnitt)` })),
+        { label: "Karosseriekleber (z. B. Sikaflex 221)", qty: "1–2 Kartuschen" },
+        { label: "Kontaktkleber (z. B. Armaflex 520)", qty: "ca. 1 l je 4 m²" },
+      ],
+      nodeIds: [],
+    });
+  }
+  const floor = layers.filter((l) => l.zone === "floor" && !butyl.includes(l) && !insul.includes(l) && !l.battens);
   if (floor.length)
     steps.push({
       title: "Boden verlegen",
       phase: "Verkleidung",
-      text: ["Bodenplatte nach Schablone (Pappe) zuschneiden, Radkästen und Zurrösen aussparen.", "Bodenplatte über die vorhandenen Zurrpunkte bzw. Einnietmuttern verschrauben – sie trägt später die Möbel.", ...floor.map((l) => `${l.label} (${fmt(l.thickness)} mm)`)],
+      text: ["Bodenplatte nach Schablone (Pappe) zuschneiden, Radkästen und Zurrösen aussparen.", battenLayers.length ? "Bodenplatte auf die Lattung schrauben (Senkkopf-Holzschrauben 3,5 × 25 alle 20–25 cm in jede Latte) – sie trägt später die Möbel." : "Bodenplatte über die vorhandenen Zurrpunkte bzw. Einnietmuttern verschrauben – sie trägt später die Möbel.", ...floor.map((l) => `${l.label} (${fmt(l.thickness)} mm)`)],
       parts: [],
       hardware: [{ label: "Einnietmuttern M6 + Linsenkopfschrauben M6 × 30 mit Unterlegscheiben", qty: "8–10 Stück" }],
       nodeIds: [],

@@ -134,7 +134,7 @@ export const projectSchema = z.object({
     overrides: z.record(z.string(), z.object({ value: z.number().finite(), status, note: z.string().optional(), verifiedAt: z.string(), tolerance: z.number().min(0) })),
   }),
   layers: z.array(
-    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean(), direction: z.enum(["length", "cross"]).optional(), upperMaterialId: z.string().optional(), splitHeight: z.number().min(0).optional() }),
+    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean(), direction: z.enum(["length", "cross"]).optional(), upperMaterialId: z.string().optional(), splitHeight: z.number().min(0).optional(), battens: z.object({ width: z.number().positive(), spacing: z.number().positive(), materialId: z.string() }).nullable().optional() }),
   ),
   materials: z.array(
     z.object({

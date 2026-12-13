@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createProject } from "../core/project";
 import { withBuiltinMaterials } from "../core/materials";
+import { migrateFloorBattens } from "../core/floorBuild";
 import type { LivingMode, Project, SceneNode } from "../core/model";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
@@ -305,7 +306,7 @@ export const useStore = create<State>((set, get) => ({
   },
   replaceProject: (p, path) => {
     modePlayback.finish?.();
-    set({ project: withBuiltinMaterials(p), past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
+    set({ project: migrateFloorBattens(withBuiltinMaterials(p)), past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
   },
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {
