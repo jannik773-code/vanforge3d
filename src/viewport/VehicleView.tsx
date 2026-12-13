@@ -58,7 +58,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
   // Sitze und Armaturentafel werden als Modell gezeichnet; der Quader bleibt als dezente Freihaltehülle sichtbar.
   const envelope = s.kind === "seat" || s.id === "dashboard";
   const bodyShell = s.kind === "body" && s.zone !== "floor" && !envelope;
-  const opacity = envelope ? 0.035 : s.kind === "opening" ? 0.05 : xray ? 0.12 : s.kind === "layer" ? 0.9 : s.zone === "floor" ? 1 : exterior && bodyShell ? 0.1 : unconfirmed ? 0.22 : 0.28;
+  const opacity = envelope ? 0.035 : s.kind === "opening" ? 0.05 : xray ? 0.12 : s.kind === "layer" ? (s.layerPart || s.support ? 1 : 0.9) : s.zone === "floor" ? 1 : exterior && bodyShell ? 0.1 : unconfirmed ? 0.22 : 0.28;
   const tex = useMemo(() => (s.kind === "layer" && layerLook && layerColor ? texturesFor(layerLook, layerColor) : null), [s.kind, layerLook, layerColor]);
   const map = tex?.map ?? null;
   const surf = layerLook ? surfaceOf(layerLook) : null;
@@ -134,11 +134,12 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   const materials = useStore((s) => s.project.materials);
   const layerMat = (s: VehicleSolid): Material | undefined => {
     const l = layers.find((x) => x.id === s.layerId);
-    const id = s.layerUpper && l?.upperMaterialId ? l.upperMaterialId : l?.materialId;
+    const id = s.layerPart === "batten" && l?.battens ? l.battens.materialId : s.layerUpper && l?.upperMaterialId ? l.upperMaterialId : l?.materialId;
     return materials.find((m: Material) => m.id === id);
   };
   const layerColor = (s: VehicleSolid): string | undefined => layerMat(s)?.color;
   const visible = geometry.solids.filter((s) => {
+    if (s.proxy) return false;
     if (hidden[zoneToggle(s)]) return false;
     // geschlossenes Auto: nur Boden und Ausbauschichten (durch die offene Schiebetür sichtbar)
     if (closedCar && s.zone !== "floor" && s.kind !== "layer") return false;
@@ -166,7 +167,7 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   return (
     <group>
       {visible.map((s) => (
-        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} layerGrain={layers.find((x) => x.id === s.layerId)?.direction === "length" ? 1 : 0} />
+        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} layerGrain={s.grain ?? (layers.find((x) => x.id === s.layerId)?.direction === "length" ? 1 : 0)} />
       ))}
       {realistic && (
         <CargoInterior

@@ -636,3 +636,17 @@ test("P2: Aufklappen der Presets lädt nichts; Preset nur mit Rückfrage, Rückg
   await expect(rows).toHaveCount(before, { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
 });
+
+test("B1: Bodenplatte liegt auf Lattung mit Armaflex (Ausbau-Reiter), Stückliste zeigt Zuschnitt", async ({ page }) => {
+  await page.getByTestId("tab-layers").click();
+  // Bodenplatte allein einschalten: Unterkonstruktion wird automatisch ergänzt
+  await page.getByTestId("layer-floorboard").locator("input[type=checkbox]").check();
+  await expect(page.getByTestId("layer-subfloor").locator("input[type=checkbox]")).toBeChecked();
+  await expect(page.getByTestId("battens-toggle-subfloor")).toBeChecked();
+  await expect(page.getByTestId("usable")).toContainText("32 mm");
+  // Achsabstand ändern
+  await setField(page, "battens-spacing-subfloor", "300");
+  await page.getByRole("button", { name: "Stückliste" }).click();
+  await expect(page.getByTestId("bom-battens")).toContainText("20 × 40 mm");
+  await expect(page.getByTestId("bom-battens")).toContainText("Armaflex");
+});

@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
 import { PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
 import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
-import type { BuildLayer, CabinetParams, SceneNode, VerificationStatus } from "../core/model";
+import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
 import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
 import { PRESETS, presetCosts } from "../examples/presets";
@@ -13,6 +13,8 @@ import { actions } from "./actions";
 import { askConfirm } from "./confirm";
 import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
+import { ensureFloorSupport } from "../core/floorBuild";
+import { DEFAULT_BATTENS } from "../vehicle/geometry";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
@@ -496,6 +498,7 @@ function VehicleTab() {
 
 function LayersTab() {
   const layers = useStore((s) => s.project.layers);
+  const materials = useStore((s) => s.project.materials);
   const settings = useStore((s) => s.project.settings);
   const commit = useStore((s) => s.commit);
   const { geometry } = useVehicle();
@@ -506,19 +509,91 @@ function LayersTab() {
       <h4>Ausbauschichten</h4>
       <p className="hint">Vereinfachte Aufbauannahme: konstante Schichtstärke an ebenen Ersatzflächen (keine echte Folgefläche gekrümmter Wände). Aktive Schichten nehmen an der Kollisionsprüfung teil.</p>
       {layers.map((l, i) => (
-        <div key={l.id} className="layer-row" data-testid={`layer-${l.id}`}>
-          <label className="chk">
-            <input type="checkbox" checked={l.enabled} onChange={() => commit("Schicht", (d) => void (d.layers[i]!.enabled = !d.layers[i]!.enabled))} />
-            <span>
-              {l.label} <small>({zoneLabel[l.zone]})</small>
-            </span>
-          </label>
-          <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[i]!.thickness = v))} />
-          <button className="small" title={l.visible ? "Ausblenden" : "Einblenden"} onClick={() => commit("Schicht Sichtbarkeit", (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
-            {l.visible ? "👁" : "◌"}
-          </button>
+        <div key={l.id} className="layer-block">
+          <div className="layer-row" data-testid={`layer-${l.id}`}>
+            <label className="chk">
+              <input
+                type="checkbox"
+                checked={l.enabled}
+                onChange={() => {
+                  let note: string | null = null;
+                  commit("Schicht", (d) => {
+                    d.layers[i]!.enabled = !d.layers[i]!.enabled;
+                    if (d.layers[i]!.enabled && d.layers[i]!.zone === "floor") note = ensureFloorSupport(d);
+                  });
+                  if (note) useStore.getState().toast("info", note);
+                }}
+              />
+              <span>
+                {l.label} <small>({zoneLabel[l.zone]})</small>
+              </span>
+            </label>
+            <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[i]!.thickness = v))} />
+            <button className="small" title={l.visible ? "Ausblenden" : "Einblenden"} onClick={() => commit("Schicht Sichtbarkeit", (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
+              {l.visible ? "👁" : "◌"}
+            </button>
+          </div>
+          {l.zone === "floor" && (l.battens || materials.find((m) => m.id === l.materialId)?.kind === "foam") && l.materialId !== "alubutyl" && (
+            <div className="layer-battens" data-testid={`battens-${l.id}`}>
+              <label className="chk">
+                <input
+                  type="checkbox"
+                  checked={!!l.battens}
+                  onChange={() =>
+                    commit("Lattung", (d) => {
+                      const L = d.layers[i]!;
+                      L.battens = L.battens ? null : { ...DEFAULT_BATTENS };
+                    })
+                  }
+                  data-testid={`battens-toggle-${l.id}`}
+                />
+                <span>einzelne Latten, Dämmung dazwischen</span>
+              </label>
+              {l.battens && (
+                <>
+                  <NumberField label="Lattenbreite" value={l.battens.width} min={10} max={200} onCommit={(v) => commit("Lattenbreite", (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, width: v }))} testId={`battens-width-${l.id}`} />
+                  <NumberField label="Achsabstand max." value={l.battens.spacing} min={100} max={1200} onCommit={(v) => commit("Lattenabstand", (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, spacing: v }))} testId={`battens-spacing-${l.id}`} />
+                  <div className="mat-current-row mat-dir" role="group" aria-label="Lattenrichtung">
+                    <span className="field-label">Latten</span>
+                    {(
+                      [
+                        ["cross", "↔ quer"],
+                        ["length", "↕ längs"],
+                      ] as const
+                    ).map(([k, t]) => (
+                      <button key={k} className={`small ${(l.direction ?? "cross") === k ? "active" : ""}`} onClick={() => commit("Lattenrichtung", (d) => void (d.layers[i]!.direction = k))}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <small className="hint">Höhe = Schichtstärke ({fmtNum(l.thickness)} mm). Holz: {materials.find((m) => m.id === l.battens!.materialId)?.name ?? l.battens.materialId}</small>
+                </>
+              )}
+            </div>
+          )}
         </div>
       ))}
+      <button
+        className="small"
+        title="Bodenplatte einschalten; darunter Lattung mit Armaflex dazwischen ergänzen"
+        onClick={() => {
+          let note: string | null = null;
+          commit("Bodenaufbau", (d) => {
+            let plate = d.layers.find((x) => x.zone === "floor" && !x.battens && d.materials.find((m) => m.id === x.materialId)?.kind === "wood");
+            if (!plate) {
+              plate = { id: "floorboard", label: "Bodenplatte Pappel 12 mm", zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true };
+              d.layers.push(plate);
+            }
+            plate.enabled = true;
+            plate.visible = true;
+            note = ensureFloorSupport(d);
+          });
+          useStore.getState().toast("info", note ?? "Bodenplatte liegt bereits auf der Lattung.");
+        }}
+        data-testid="floor-buildup"
+      >
+        Bodenaufbau: Platte auf Lattung + Armaflex
+      </button>
       {u && (
         <div className="usable" data-testid="usable">
           <h4>Nutzbarer Innenraum</h4>
@@ -577,8 +652,16 @@ function MaterialTab() {
   const firstPart = ceilingParts[0];
   const partMatId = firstPart && firstPart.type === "part" ? firstPart.materialId : undefined;
   const mat = useParts ? matOf(partMatId ?? "") : layer ? matOf(layer.materialId) : undefined;
-  const pick = (id: string) =>
+  const pick = (id: string) => {
+    let note: string | null = null;
     commit(`${z.label}: Material`, (d) => {
+      pickInto(d, id);
+      if (zone === "floor") note = ensureFloorSupport(d);
+    });
+    if (note) useStore.getState().toast("info", note);
+  };
+  const pickInto = (d: Project, id: string) => {
+    {
       const i = surfaceIdx(d.layers, zone);
       const label = `${z.newLabel} (${d.materials.find((x) => x.id === id)?.name ?? id})`;
       if (useParts) {
@@ -601,7 +684,8 @@ function MaterialTab() {
         const t = Math.min(30, m?.defaultThickness ?? 10);
         d.layers.push({ id: `surface-${zone}`, label, zone, thickness: t, materialId: id, enabled: true, visible: true });
       }
-    });
+    }
+  };
   return (
     <div className="panel-body mat-tab">
       <div className="seg" role="tablist" aria-label="Fläche">

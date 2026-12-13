@@ -12,7 +12,7 @@ import { createProject, nextPartNo } from "../core/project";
  * im Fahrzeugsystem; Bauteile werden direkt mit Fahrzeugkoordinaten angelegt.
  *
  * Gemeinsame Annahmen (aus der Fahrzeugdefinition):
- *  - fertiger Boden Z = 28 (Alubutyl 2 + Armaflex 10 + Pappel 12 + Filz 4)
+ *  - fertiger Boden Z = 28 (Alubutyl 2 + Lattung 10 × 40 mit Armaflex 10 dazwischen + Pappel 12 + Filz 4)
  *  - Wandverkleidung innen X = ±787 (Alubutyl 2 + Armaflex 19 + Pappel 4 + Filz 3); Möbel bleiben 6 mm davor (±781)
  *  - Radkästen mit Verkleidung: |X| ≥ 599,5, Y 350–1.230, Z bis 315 (GESCHÄTZT ±150 mm → Hinweise sind Absicht)
  *  - Decke: Alubutyl + Armaflex bis Z = 1.179, Holzlamellen Z 1.161–1.173
@@ -192,7 +192,7 @@ function drawer(
 function presetLayers(): BuildLayer[] {
   return [
     { id: "butyl-floor", label: "Alubutyl Boden (Teilflächen)", zone: "floor", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
-    { id: "ins-floor", label: "Armaflex AF 10 mm Boden", zone: "floor", thickness: 10, materialId: "armaflex", enabled: true, visible: true },
+    { id: "ins-floor", label: "Unterkonstruktion: Latten 10 × 40 mm + Armaflex AF 10 mm dazwischen", zone: "floor", thickness: 10, materialId: "armaflex", battens: { width: 40, spacing: 400, materialId: "spruce" }, enabled: true, visible: true },
     { id: "floorboard", label: "Bodenplatte Pappel 12 mm", zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true },
     { id: "felt-floor", label: "Bodenfilz hell 4 mm", zone: "floor", thickness: 4, materialId: "felt-light", enabled: true, visible: true },
     { id: "butyl-wall", label: "Alubutyl Wand (Teilflächen)", zone: "wall", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },

@@ -171,6 +171,21 @@ export interface BuildLayer {
   upperMaterialId?: string;
   /** Wände: Trennhöhe in mm über fertigem Boden (nur mit upperMaterialId) */
   splitHeight?: number;
+  /**
+   * Boden: Unterkonstruktion aus einzelnen Latten; materialId ist dann die Dämmung zwischen den Latten
+   * (z. B. Armaflex). Richtung der Latten = direction (Standard quer). null = bewusst ohne Latten.
+   */
+  battens?: BattenSpec | null;
+}
+
+/** Lattung der Bodenunterkonstruktion (Höhe = Schichtstärke). */
+export interface BattenSpec {
+  /** Lattenbreite in mm */
+  width: number;
+  /** größter Achsabstand in mm */
+  spacing: number;
+  /** Holz der Latten */
+  materialId: string;
 }
 
 export interface Material {
