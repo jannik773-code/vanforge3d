@@ -7,8 +7,10 @@ import { useStore, type VehicleZoneToggle } from "../state/store";
 import type { Material } from "../core/model";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import { partPointer, worldToCad } from "./registry";
+import { windowHolePatch } from "./windowModel";
+import { CargoInterior } from "./CargoInterior";
 import { CabInterior, VanExterior, vanDims } from "./VanModel";
-import { lookOf, makeBoxGeometry, textureFor, TILE_MM, type Look } from "./materialLook";
+import { lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 
 /** Ruhige, helle Fahrzeugdarstellung: Karosserie hellgrau, unbestätigte Teile warm getönt. */
 const COLORS = {
@@ -42,7 +44,7 @@ function zoneToggle(s: VehicleSolid): VehicleZoneToggle {
   }
 }
 
-function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined; layerLook?: Look | undefined; exterior: boolean }) {
+function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, ghost = false }: { s: VehicleSolid; xray: boolean; layerColor?: string | undefined; layerLook?: Look | undefined; layerGrain?: 0 | 1; exterior: boolean; ghost?: boolean }) {
   const select = useStore((st) => st.select);
   const unconfirmed = isUnconfirmed(s.status);
   let color = s.status === "BESTAETIGT" || s.status === "GEMESSEN" ? COLORS.confirmed : unconfirmed ? COLORS.estimated : COLORS.derived;
@@ -56,12 +58,17 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSol
   // Sitze und Armaturentafel werden als Modell gezeichnet; der Quader bleibt als dezente Freihaltehülle sichtbar.
   const envelope = s.kind === "seat" || s.id === "dashboard";
   const bodyShell = s.kind === "body" && s.zone !== "floor" && !envelope;
-  const opacity = envelope ? 0.035 : s.kind === "opening" ? 0.05 : xray ? 0.12 : s.kind === "layer" ? 0.9 : s.zone === "floor" ? 1 : exterior && bodyShell ? 0.1 : unconfirmed ? 0.22 : 0.28;
-  const map = useMemo(() => (s.kind === "seat" ? null : s.kind === "layer" && layerLook ? textureFor(layerLook, "#ffffff") : null), [s.kind, layerLook]);
+  const opacity = envelope ? 0.035 : s.kind === "opening" ? 0.05 : xray ? 0.12 : s.kind === "layer" ? (s.layerPart || s.support ? 1 : 0.9) : s.zone === "floor" ? 1 : exterior && bodyShell ? 0.1 : unconfirmed ? 0.22 : 0.28;
+  const tex = useMemo(() => (s.kind === "layer" && layerLook && layerColor ? texturesFor(layerLook, layerColor) : null), [s.kind, layerLook, layerColor]);
+  const map = tex?.map ?? null;
+  const surf = layerLook ? surfaceOf(layerLook) : null;
+  if (map) color = "#ffffff";
   const solidLook: Look | undefined = s.kind === "layer" ? layerLook : undefined;
-  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? TILE_MM[solidLook] : 1000, 0, s.id), [s.size, s.id, solidLook]);
+  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? tileOf(solidLook) : 1000, layerGrain, s.id), [s.size, s.id, solidLook, layerGrain]);
   useEffect(() => () => geo.dispose(), [geo]);
   const matrix = useMemo(() => new Matrix4().copy(s.matrix).multiply(new Matrix4().makeTranslation(s.size.x / 2, s.size.y / 2, s.size.z / 2)), [s]);
+  // Fensterausschnitte auch in Wand, Dämmung und Verkleidung (Durchblick von innen und außen)
+  const holePatch = useMemo(() => windowHolePatch(matrix), [matrix]);
   return (
     <mesh
       matrixAutoUpdate={false}
@@ -87,35 +94,52 @@ function SolidMesh({ s, xray, layerColor, layerLook, exterior }: { s: VehicleSol
       }}
       userData={{ vehicleSolid: s.id, label: s.label }}
     >
-      <meshStandardMaterial key={map ? "tex" : "plain"} color={color} map={map} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : 0.55} metalness={0} envMapIntensity={0.5} />
-      {s.kind !== "opening" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
-      {envelope && <Edges color="#c3b59f" threshold={15} transparent opacity={0.45} />}
-      {s.kind === "opening" && <Edges color="#86cfa6" />}
+      {ghost ? (
+        // Realistischer Laderaum sichtbar: Planungsquader nur noch als unsichtbare Klickfläche (Messen, Auswahl)
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      ) : (
+      <meshStandardMaterial key={map ? "tex" : "plain"} onBeforeCompile={holePatch} customProgramCacheKey={() => "vf-wh"} color={color} map={map} bumpMap={tex?.bump ?? null} bumpScale={surf?.bump ?? 1} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : map && surf ? surf.roughness : 0.55} metalness={map && surf ? surf.metalness : 0} envMapIntensity={0.5} />
+      )}
+      {!ghost && s.kind !== "opening" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
+      {!ghost && envelope && <Edges color="#c3b59f" threshold={15} transparent opacity={0.45} />}
+      {!ghost && s.kind === "opening" && <Edges color="#86cfa6" />}
     </mesh>
   );
 }
 
-export function VehicleView({ geometry, measurements }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement> }) {
-  const hidden = useStore((s) => s.ui.hidden);
+export function VehicleView({ geometry, measurements, night = false }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement>; night?: boolean }) {
+  const hiddenRaw = useStore((s) => s.ui.hidden);
   const xray = useStore((s) => s.ui.xray);
   const view = useStore((s) => s.ui.view);
   const transparency = useStore((s) => s.ui.bodyTransparency);
   // Blech (nahezu) deckend: geschlossenes Auto – Planungshilfen im Innenraum und Maßbeschriftungen ausblenden
-  const closedCar = !hidden.exterior && !xray && view !== "eye" && transparency <= 10;
   const showDims = useStore((s) => s.ui.showDimensions);
+  // Laderaum wie im Original (Sicken, Verkleidungen …), sobald das Blech deckend ist oder man innen steht
+  const realistic = !xray && (view === "eye" || transparency <= 10);
+  // Deckendes Auto: das Außendach ist ohnehin zu sehen – „Dach aus“ darf dann nicht die Decke innen
+  // (Deckenverkleidung, Dachblech mit Spriegeln) verschwinden lassen.
+  const hidden = useMemo(() => (realistic && hiddenRaw.roof ? { ...hiddenRaw, roof: false } : hiddenRaw), [realistic, hiddenRaw]);
+  const closedCar = !hidden.exterior && !xray && view !== "eye" && transparency <= 10;
   // Beschriftungen beim geschlossenen Auto nur per CSS ausblenden (Html-Labels nicht aushängen)
   useEffect(() => {
     document.body.classList.toggle("vf-closed-car", closedCar);
     return () => document.body.classList.remove("vf-closed-car");
   }, [closedCar]);
+  // Maße aus: Beschriftungen ebenfalls nur ausblenden (Aushängen der Html-Labels führt in drei zu DOM-Fehlern)
+  useEffect(() => {
+    document.body.classList.toggle("vf-no-dims", !showDims);
+    return () => document.body.classList.remove("vf-no-dims");
+  }, [showDims]);
   const layers = useStore((s) => s.project.layers);
   const materials = useStore((s) => s.project.materials);
   const layerMat = (s: VehicleSolid): Material | undefined => {
     const l = layers.find((x) => x.id === s.layerId);
-    return materials.find((m: Material) => m.id === l?.materialId);
+    const id = s.layerPart === "batten" && l?.battens ? l.battens.materialId : s.layerUpper && l?.upperMaterialId ? l.upperMaterialId : l?.materialId;
+    return materials.find((m: Material) => m.id === id);
   };
   const layerColor = (s: VehicleSolid): string | undefined => layerMat(s)?.color;
   const visible = geometry.solids.filter((s) => {
+    if (s.proxy) return false;
     if (hidden[zoneToggle(s)]) return false;
     // geschlossenes Auto: nur Boden und Ausbauschichten (durch die offene Schiebetür sichtbar)
     if (closedCar && s.zone !== "floor" && s.kind !== "layer") return false;
@@ -143,9 +167,19 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
   return (
     <group>
       {visible.map((s) => (
-        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} />
+        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} layerGrain={s.grain ?? (layers.find((x) => x.id === s.layerId)?.direction === "length" ? 1 : 0)} />
       ))}
-      {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} />}
+      {realistic && (
+        <CargoInterior
+          geometry={geometry}
+          measurements={measurements}
+          // Deckenverkleidung vorhanden: Dachblech mit Spriegeln liegt dahinter und würde durchragen
+          hidden={layers.some((l) => l.zone === "ceiling" && l.enabled && l.visible !== false) ? { ...hidden, roof: true } : hidden}
+          // Wandverkleidung vorhanden: Säulen und Original-Verkleidung liegen dahinter
+          wallLined={layers.some((l) => l.zone === "wall" && l.enabled && l.visible !== false)}
+        />
+      )}
+      {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}
       {!hidden.cab && <CabInterior geometry={geometry} d={van} />}
       {/* Trennwandebene (entfernt) als gestrichelte Markierung */}
       <Line points={[[-W / 2, L, 0], [W / 2, L, 0], [W / 2, L, H], [-W / 2, L, H], [-W / 2, L, 0]]} color="#2f6fe0" dashed dashSize={40} gapSize={30} lineWidth={1} />
@@ -162,8 +196,8 @@ export function VehicleView({ geometry, measurements }: { geometry: VehicleGeome
           />
         </group>
       )}
-      {showDims && (
-        <group>
+      {(
+        <group visible={showDims && !closedCar}>
           <DimLine a={[-W / 2, -150, 2]} b={[W / 2, -150, 2]} text={`${W} mm max. Breite`} />
           <DimLine a={[-Wa / 2, -60, 2]} b={[Wa / 2, -60, 2]} text={`${Wa} mm zw. Radkästen`} />
           <DimLine a={[-W / 2 - 120, 0, 2]} b={[-W / 2 - 120, L, 2]} text={`${L} mm Bodenlänge bis Trennwandebene`} />

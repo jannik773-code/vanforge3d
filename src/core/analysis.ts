@@ -1,3 +1,4 @@
+import { findProduct } from "./products";
 import type { Matrix4 } from "three";
 import type { VehicleGeometry, VehicleSolid } from "../vehicle/geometry";
 import { isUnconfirmed, STATUS_LABEL } from "../vehicle/types";
@@ -111,6 +112,7 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
     const top = index.get(p.topId);
     const groupLabel = top && top.id !== p.node.id ? top.name : label;
     const isMoving = p.bodyId !== p.topId && index.get(p.bodyId)?.type === "group";
+    const isWindow = p.node.type === "part" && findProduct(p.node.productId)?.kind === "window";
     for (const s of solids) {
       const sol = s.solid!;
       const tol = isUnconfirmed(sol.status) ? sol.tolerance : 0;
@@ -119,8 +121,9 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
       const r = satObb(p.obb, s.obb);
       const unc = isUnconfirmed(sol.status) ? ` Fahrzeuggeometrie ${STATUS_LABEL[sol.status]} (±${fmt(sol.tolerance)} mm).` : "";
       if (sol.kind === "opening") {
-        // Ausgezogene bewegliche Teile (z. B. Heckauszug bei geöffneter Tür) dürfen in Öffnungen ragen
-        if (r.intersects && !isMoving) issues.push({ key: `${p.node.id}|${sol.id}`, kind: "opening", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ ragt um ${fmt(r.depth)} mm in die ${sol.label}.${unc}` });
+        // Ausgezogene bewegliche Teile (z. B. Heckauszug bei geöffneter Tür) dürfen in Öffnungen ragen;
+        // Fenster sitzen in der Tür selbst und fahren beim Öffnen mit
+        if (r.intersects && !isMoving && !isWindow) issues.push({ key: `${p.node.id}|${sol.id}`, kind: "opening", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ ragt um ${fmt(r.depth)} mm in die ${sol.label}.${unc}` });
         continue;
       }
       if (r.intersects) {

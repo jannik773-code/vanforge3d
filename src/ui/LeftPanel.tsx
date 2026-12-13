@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
-import { PANEL_THICKNESS_PRESETS } from "../core/materials";
-import type { CabinetParams, SceneNode, VerificationStatus } from "../core/model";
+import { PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
+import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
+import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
-import { PRODUCTS } from "../core/products";
+import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
 import { PRESETS, presetCosts } from "../examples/presets";
 import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
@@ -12,7 +13,9 @@ import { actions } from "./actions";
 import { askConfirm } from "./confirm";
 import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
-import { findTemplate, useDrawerTemplates } from "../core/drawerTemplates";
+import { ensureFloorSupport } from "../core/floorBuild";
+import { DEFAULT_BATTENS } from "../vehicle/geometry";
+import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
   drawer1: { label: "Schrank mit Schublade", name: "Schubladenschrank", params: defaultCabinetParams() },
@@ -22,11 +25,12 @@ export const CABINET_PRESETS: Record<string, { label: string; name: string; para
   box: { label: "Staubox / Korpus", name: "Staubox", params: { ...defaultCabinetParams(), width: 500, depth: 400, height: 400, drawerCount: 0 } },
 };
 
-type LibItem = { key: string; label: string; hint: string; run: (at?: { x: number; y: number; z: number }) => void };
+type LibItem = { key: string; label: string; hint: string; /** Zwischenüberschrift innerhalb der Kategorie */ sub?: string; run: (at?: { x: number; y: number; z: number }) => void };
 
-function libraryItems(openWizard: (preset: string) => void): { title: string; items: LibItem[] }[] {
+function libraryItems(openWizard: (preset: string) => void): { id: string; title: string; items: LibItem[] }[] {
   return [
     {
+      id: "panels",
       title: "Holzplatten",
       items: [
         ...PANEL_THICKNESS_PRESETS.map((t) => ({ key: `panel-${t}`, label: `Platte ${t} mm (liegend)`, hint: "600 × 400 mm, Birke Multiplex", run: (at?: { x: number; y: number; z: number }) => actions.addPanel(t, "horizontal", at) })),
@@ -34,83 +38,174 @@ function libraryItems(openWizard: (preset: string) => void): { title: string; it
       ],
     },
     {
+      id: "cabinets",
       title: "Möbel & Schubladen",
       items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: `${v.params.width} × ${v.params.depth} × ${v.params.height} mm – Assistent`, run: () => openWizard(k) })),
     },
     {
+      id: "products",
       title: "Kaufteile (Kühlbox, Strom, Küche, Fenster)",
       items: PRODUCTS.map((pr) => ({
         key: `product-${pr.id}`,
         label: `${pr.manufacturer} ${pr.model}`,
+        sub: PRODUCT_KIND_LABEL[pr.kind],
         hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg${pr.priceEur ? ` · ca. ${pr.priceEur} €` : ""} · ${pr.spec}`,
         run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
       })),
     },
     {
+      id: "objects",
       title: "Individuelle Objekte",
       items: [{ key: "solid", label: "Quader (Kühlbox, Wassertank …)", hint: "300 × 300 × 300 mm", run: (at) => actions.addSolid(at) }],
     },
   ];
 }
 
+/** Bibliothek-Kategorien: aufklappbar, standardmäßig zu; offene Kategorien werden lokal gemerkt */
+const LIB_OPEN_KEY = "vanforge.libraryOpen";
+function readLibOpen(): string[] {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(LIB_OPEN_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function useLibOpen() {
+  const [open, setOpen] = useState<string[]>(readLibOpen);
+  const save = (next: string[]) => {
+    setOpen(next);
+    try {
+      globalThis.localStorage?.setItem(LIB_OPEN_KEY, JSON.stringify(next));
+    } catch {
+      /* Speicher nicht verfügbar – gilt nur für diese Sitzung */
+    }
+  };
+  return {
+    isOpen: (id: string) => open.includes(id),
+    toggle: (id: string) => save(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]),
+    closeAll: () => save([]),
+    anyOpen: open.length > 0,
+  };
+}
+
+const norm = (t: string) => t.toLocaleLowerCase("de-DE");
+const matches = (q: string, ...texts: string[]) => {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const hay = norm(texts.join(" "));
+  return words.every((w) => hay.includes(w));
+};
+
+function LibSection({ id, title, count, open, onToggle, children }: { id: string; title: string; count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <div className={`lib-group lib-section${open ? " open" : ""}`} data-testid={`lib-section-${id}`}>
+      <button className="lib-head" onClick={onToggle} aria-expanded={open} data-testid={`lib-head-${id}`}>
+        <span className="lib-chev" aria-hidden>
+          ▸
+        </span>
+        <span className="lib-title">{title}</span>
+        <span className="lib-count">{count}</span>
+      </button>
+      {open && <div className="lib-items">{children}</div>}
+    </div>
+  );
+}
+
+function LibButton({ it }: { it: LibItem }) {
+  return (
+    <button
+      className="lib-item"
+      draggable
+      data-testid={`lib-${it.key}`}
+      onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
+      onClick={() => it.run()}
+      title={it.hint}
+    >
+      <span>{it.label}</span>
+      <small>{it.hint}</small>
+    </button>
+  );
+}
+
 function Library() {
   const setUi = useStore((s) => s.setUi);
   const groups = libraryItems((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
+  const templates = useDrawerTemplates((s) => s.templates);
+  const lib = useLibOpen();
+  const [query, setQuery] = useState("");
+  const q = query.trim();
+  const searching = q.length > 0;
+
+  const presetItems = PRESETS.filter((pr) => !searching || matches(q, pr.label, pr.short));
+  const tplHits = templates.filter((t) => !searching || matches(q, t.name, "Auszug Schublade"));
+  const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, "Eigenen Auszug erstellen Meine Auszüge");
+  const filtered = groups.map((g) => ({ ...g, items: searching ? g.items.filter((it) => matches(q, it.label, it.hint, it.sub ?? "")) : g.items }));
+  const nothing = searching && !myDrawersVisible && presetItems.length === 0 && filtered.every((g) => g.items.length === 0);
+
+  // Bei aktiver Suche sind alle Kategorien mit Treffern aufgeklappt (ohne den gemerkten Zustand zu ändern)
+  const sec = (id: string) => ({ open: searching || lib.isOpen(id), onToggle: () => (searching ? undefined : lib.toggle(id)) });
+
   return (
     <div className="panel-body">
         <button className="primary new-part-btn" onClick={() => useStore.getState().setUi({ dialog: "newPart" })} data-testid="lib-new-part">
           ＋ Neues Bauteil
         </button>
       <p className="hint">Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.</p>
-      <MyDrawers />
-      {groups.map((g) => (
-        <div key={g.title} className="lib-group">
-          <h4>{g.title}</h4>
-          {g.items.map((it) => (
-            <button
-              key={it.key}
-              className="lib-item"
-              draggable
-              data-testid={`lib-${it.key}`}
-              onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
-              onClick={() => it.run()}
-              title={it.hint}
-            >
-              <span>{it.label}</span>
-              <small>{it.hint}</small>
+      <div className="lib-search">
+        <input
+          type="search"
+          placeholder="Bibliothek durchsuchen …"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+          data-testid="lib-search"
+        />
+        {!searching && lib.anyOpen && (
+          <button className="link-btn" onClick={lib.closeAll} data-testid="lib-collapse-all" title="Alle Kategorien zuklappen">
+            alle zu
+          </button>
+        )}
+      </div>
+      {nothing && <p className="hint">Keine Treffer für „{q}“.</p>}
+      {myDrawersVisible && (
+        <LibSection id="mydrawers" title="Meine Auszüge" count={templates.length} {...sec("mydrawers")}>
+          <MyDrawers templates={tplHits} />
+        </LibSection>
+      )}
+      {filtered.map(
+        (g) =>
+          g.items.length > 0 && (
+            <LibSection key={g.id} id={g.id} title={g.title} count={g.items.length} {...sec(g.id)}>
+              {g.items.map((it, i) => (
+                <Fragment key={it.key}>
+                  {it.sub && it.sub !== g.items[i - 1]?.sub && <div className="lib-sub">{it.sub}</div>}
+                  <LibButton it={it} />
+                </Fragment>
+              ))}
+            </LibSection>
+          ),
+      )}
+      {presetItems.length > 0 && (
+        <LibSection id="presets" title="Ausbau-Presets (komplett, Tag/Nacht)" count={presetItems.length} {...sec("presets")}>
+          {presetItems.map((pr) => (
+            <button key={pr.id} className="lib-item" onClick={() => actions.loadPreset(pr.id)} data-testid={`lib-preset-${pr.id}`}>
+              <span>{pr.label}</span>
+              <small>{pr.short} · ca. {presetCosts(pr.id).total.toLocaleString("de-DE")} €</small>
             </button>
           ))}
-        </div>
-      ))}
-      <div className="lib-group">
-        <h4>Ausbau-Presets (komplett, Tag/Nacht)</h4>
-        {PRESETS.map((pr) => (
-          <button key={pr.id} className="lib-item" onClick={() => actions.loadPreset(pr.id)} data-testid={`lib-preset-${pr.id}`}>
-            <span>{pr.label}</span>
-            <small>{pr.short} · ca. {presetCosts(pr.id).total.toLocaleString("de-DE")} €</small>
-          </button>
-        ))}
-      </div>
-      <div className="lib-group">
-        <h4>Beispiel</h4>
-        <button className="lib-item" onClick={actions.loadExample} data-testid="lib-example">
-          <span>Beispielprojekt laden</span>
-          <small>Küchenmodul, Bettunterbau mit Heckauszug, Liegefläche</small>
-        </button>
-      </div>
+        </LibSection>
+      )}
     </div>
   );
 }
 
 /** „Meine Auszüge“: eigene Auszug-Vorlagen aus dem Auszug-Editor (klicken/ziehen = einfügen) */
-function MyDrawers() {
-  const templates = useDrawerTemplates((s) => s.templates);
+function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
   const remove = useDrawerTemplates((s) => s.remove);
   const setUi = useStore((s) => s.setUi);
   const openEditor = (templateId: string | null) => setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: templateId });
   return (
-    <div className="lib-group" data-testid="lib-my-drawers">
-      <h4>Meine Auszüge</h4>
+    <div data-testid="lib-my-drawers">
       <button className="lib-item lib-create" onClick={() => openEditor(null)} data-testid="lib-drawer-editor">
         <span>＋ Eigenen Auszug erstellen</span>
         <small>Einzeln, nebeneinander, übereinander · Führung, Front, Griff</small>
@@ -403,6 +498,7 @@ function VehicleTab() {
 
 function LayersTab() {
   const layers = useStore((s) => s.project.layers);
+  const materials = useStore((s) => s.project.materials);
   const settings = useStore((s) => s.project.settings);
   const commit = useStore((s) => s.commit);
   const { geometry } = useVehicle();
@@ -413,19 +509,91 @@ function LayersTab() {
       <h4>Ausbauschichten</h4>
       <p className="hint">Vereinfachte Aufbauannahme: konstante Schichtstärke an ebenen Ersatzflächen (keine echte Folgefläche gekrümmter Wände). Aktive Schichten nehmen an der Kollisionsprüfung teil.</p>
       {layers.map((l, i) => (
-        <div key={l.id} className="layer-row" data-testid={`layer-${l.id}`}>
-          <label className="chk">
-            <input type="checkbox" checked={l.enabled} onChange={() => commit("Schicht", (d) => void (d.layers[i]!.enabled = !d.layers[i]!.enabled))} />
-            <span>
-              {l.label} <small>({zoneLabel[l.zone]})</small>
-            </span>
-          </label>
-          <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[i]!.thickness = v))} />
-          <button className="small" title={l.visible ? "Ausblenden" : "Einblenden"} onClick={() => commit("Schicht Sichtbarkeit", (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
-            {l.visible ? "👁" : "◌"}
-          </button>
+        <div key={l.id} className="layer-block">
+          <div className="layer-row" data-testid={`layer-${l.id}`}>
+            <label className="chk">
+              <input
+                type="checkbox"
+                checked={l.enabled}
+                onChange={() => {
+                  let note: string | null = null;
+                  commit("Schicht", (d) => {
+                    d.layers[i]!.enabled = !d.layers[i]!.enabled;
+                    if (d.layers[i]!.enabled && d.layers[i]!.zone === "floor") note = ensureFloorSupport(d);
+                  });
+                  if (note) useStore.getState().toast("info", note);
+                }}
+              />
+              <span>
+                {l.label} <small>({zoneLabel[l.zone]})</small>
+              </span>
+            </label>
+            <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[i]!.thickness = v))} />
+            <button className="small" title={l.visible ? "Ausblenden" : "Einblenden"} onClick={() => commit("Schicht Sichtbarkeit", (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
+              {l.visible ? "👁" : "◌"}
+            </button>
+          </div>
+          {l.zone === "floor" && (l.battens || materials.find((m) => m.id === l.materialId)?.kind === "foam") && l.materialId !== "alubutyl" && (
+            <div className="layer-battens" data-testid={`battens-${l.id}`}>
+              <label className="chk">
+                <input
+                  type="checkbox"
+                  checked={!!l.battens}
+                  onChange={() =>
+                    commit("Lattung", (d) => {
+                      const L = d.layers[i]!;
+                      L.battens = L.battens ? null : { ...DEFAULT_BATTENS };
+                    })
+                  }
+                  data-testid={`battens-toggle-${l.id}`}
+                />
+                <span>einzelne Latten, Dämmung dazwischen</span>
+              </label>
+              {l.battens && (
+                <>
+                  <NumberField label="Lattenbreite" value={l.battens.width} min={10} max={200} onCommit={(v) => commit("Lattenbreite", (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, width: v }))} testId={`battens-width-${l.id}`} />
+                  <NumberField label="Achsabstand max." value={l.battens.spacing} min={100} max={1200} onCommit={(v) => commit("Lattenabstand", (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, spacing: v }))} testId={`battens-spacing-${l.id}`} />
+                  <div className="mat-current-row mat-dir" role="group" aria-label="Lattenrichtung">
+                    <span className="field-label">Latten</span>
+                    {(
+                      [
+                        ["cross", "↔ quer"],
+                        ["length", "↕ längs"],
+                      ] as const
+                    ).map(([k, t]) => (
+                      <button key={k} className={`small ${(l.direction ?? "cross") === k ? "active" : ""}`} onClick={() => commit("Lattenrichtung", (d) => void (d.layers[i]!.direction = k))}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <small className="hint">Höhe = Schichtstärke ({fmtNum(l.thickness)} mm). Holz: {materials.find((m) => m.id === l.battens!.materialId)?.name ?? l.battens.materialId}</small>
+                </>
+              )}
+            </div>
+          )}
         </div>
       ))}
+      <button
+        className="small"
+        title="Bodenplatte einschalten; darunter Lattung mit Armaflex dazwischen ergänzen"
+        onClick={() => {
+          let note: string | null = null;
+          commit("Bodenaufbau", (d) => {
+            let plate = d.layers.find((x) => x.zone === "floor" && !x.battens && d.materials.find((m) => m.id === x.materialId)?.kind === "wood");
+            if (!plate) {
+              plate = { id: "floorboard", label: "Bodenplatte Pappel 12 mm", zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true };
+              d.layers.push(plate);
+            }
+            plate.enabled = true;
+            plate.visible = true;
+            note = ensureFloorSupport(d);
+          });
+          useStore.getState().toast("info", note ?? "Bodenplatte liegt bereits auf der Lattung.");
+        }}
+        data-testid="floor-buildup"
+      >
+        Bodenaufbau: Platte auf Lattung + Armaflex
+      </button>
       {u && (
         <div className="usable" data-testid="usable">
           <h4>Nutzbarer Innenraum</h4>
@@ -451,15 +619,190 @@ function LayersTab() {
   );
 }
 
+type Zone = BuildLayer["zone"];
+const ZONES: { zone: Zone; label: string; newLabel: string; hint: string }[] = [
+  { zone: "wall", label: "Wände", newLabel: "Wandverkleidung", hint: "Sichtbare Wandfläche (Filz, Profilholz, Akustik …)" },
+  { zone: "ceiling", label: "Decke", newLabel: "Deckenverkleidung", hint: "Sichtbare Deckenfläche (Akustik-Lamellen, Filz, Holz …)" },
+  { zone: "floor", label: "Boden", newLabel: "Bodenbelag", hint: "Oberster Bodenbelag (Vinyl, Kork, Teppich …)" },
+  { zone: "wheelarch", label: "Radkästen", newLabel: "Radkastenverkleidung", hint: "Verkleidung der Radkästen" },
+];
+
+/** Material-Reiter: sichtbare Oberflächen von Wänden, Decke, Boden und Radkästen wählen. */
+function MaterialTab() {
+  const layers = useStore((s) => s.project.layers);
+  const materials = useStore((s) => s.project.materials);
+  const commit = useStore((s) => s.commit);
+  const [zone, setZone] = useState<Zone>("wall");
+  // Wände mit zwei Materialien: welcher Bereich gerade gewählt wird
+  const [part, setPart] = useState<"lower" | "upper">("lower");
+  const z = ZONES.find((x) => x.zone === zone)!;
+  const matOf = (id: string) => materials.find((m) => m.id === id);
+  // Sichtbare Oberfläche = letzte Schicht der Zone, die keine Dämmung ist
+  const surfaceIdx = (ls: BuildLayer[], zn: Zone) => {
+    for (let i = ls.length - 1; i >= 0; i--) if (ls[i]!.zone === zn && matOf(ls[i]!.materialId)?.category !== "Dämmung") return i;
+    return -1;
+  };
+  const nodes = useStore((s) => s.project.nodes);
+  // Decke als Bauteile gebaut (z. B. Preset-Deckenlamellen): dann dort das Material setzen statt eine Schicht anzulegen
+  const isCeilingPart = (n: SceneNode) => n.type === "part" && /^Deckenlamelle|^Deckenverkleidung|^Deckenpaneel/i.test(n.name);
+  const ceilingParts = zone === "ceiling" ? nodes.filter(isCeilingPart) : [];
+  const idx = surfaceIdx(layers, zone);
+  const useParts = idx < 0 && ceilingParts.length > 0;
+  const layer = idx >= 0 ? layers[idx] : undefined;
+  const firstPart = ceilingParts[0];
+  const partMatId = firstPart && firstPart.type === "part" ? firstPart.materialId : undefined;
+  const mat = useParts ? matOf(partMatId ?? "") : layer ? matOf(layer.materialId) : undefined;
+  const pick = (id: string) => {
+    let note: string | null = null;
+    commit(`${z.label}: Material`, (d) => {
+      pickInto(d, id);
+      if (zone === "floor") note = ensureFloorSupport(d);
+    });
+    if (note) useStore.getState().toast("info", note);
+  };
+  const pickInto = (d: Project, id: string) => {
+    {
+      const i = surfaceIdx(d.layers, zone);
+      const label = `${z.newLabel} (${d.materials.find((x) => x.id === id)?.name ?? id})`;
+      if (useParts) {
+        for (const n of d.nodes) if (isCeilingPart(n) && n.type === "part") n.materialId = id;
+        return;
+      }
+      if (i >= 0 && zone === "wall" && d.layers[i]!.upperMaterialId && part === "upper") {
+        d.layers[i]!.upperMaterialId = id;
+        d.layers[i]!.enabled = true;
+        d.layers[i]!.visible = true;
+        return;
+      }
+      if (i >= 0) {
+        if (d.layers[i]!.id.startsWith("surface-") || d.layers[i]!.label.startsWith(z.newLabel)) d.layers[i]!.label = label;
+        d.layers[i]!.materialId = id;
+        d.layers[i]!.enabled = true;
+        d.layers[i]!.visible = true;
+      } else {
+        const m = d.materials.find((x) => x.id === id);
+        const t = Math.min(30, m?.defaultThickness ?? 10);
+        d.layers.push({ id: `surface-${zone}`, label, zone, thickness: t, materialId: id, enabled: true, visible: true });
+      }
+    }
+  };
+  return (
+    <div className="panel-body mat-tab">
+      <div className="seg" role="tablist" aria-label="Fläche">
+        {ZONES.map((x) => {
+          const li = surfaceIdx(layers, x.zone);
+          const cp = x.zone === "ceiling" && li < 0 ? nodes.find(isCeilingPart) : undefined;
+          const m = li >= 0 && layers[li]!.enabled ? matOf(layers[li]!.materialId) : cp && cp.type === "part" ? matOf(cp.materialId) : undefined;
+          return (
+            <button key={x.zone} className={`seg-btn ${zone === x.zone ? "active" : ""}`} onClick={() => setZone(x.zone)} data-testid={`mat-zone-${x.zone}`} title={m ? m.name : "noch keine Oberfläche"}>
+              <MaterialSwatch mat={m} size={26} />
+              <span>{x.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mat-current">
+        <MaterialSwatch mat={useParts || layer?.enabled ? mat : undefined} size={44} />
+        <div>
+          <b>{z.label}</b>
+          <div className="hint">
+            {useParts ? `${mat?.name ?? "—"} · ${ceilingParts.length} Deckenlamellen (Bauteile)` : layer?.enabled && mat ? mat.name : layer ? `${mat?.name ?? "—"} (Schicht ausgeschaltet)` : "noch keine Oberfläche – Material wählen legt sie an"}
+          </div>
+          {layer && !useParts && (
+            <div className="mat-current-row">
+              <label className="chk">
+                <input type="checkbox" checked={layer.enabled} onChange={() => commit("Schicht", (d) => void (d.layers[idx]!.enabled = !d.layers[idx]!.enabled))} data-testid="mat-surface-enabled" />
+                <span>anzeigen</span>
+              </label>
+              <NumberField label="Stärke" value={layer.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[idx]!.thickness = v))} />
+            </div>
+          )}
+          {layer && zone === "wall" && (
+            <div className="mat-split">
+              <label className="chk">
+                <input
+                  type="checkbox"
+                  checked={!!layer.upperMaterialId}
+                  onChange={() =>
+                    commit("Wand: zwei Materialien", (d) => {
+                      const L = d.layers[idx]!;
+                      if (L.upperMaterialId) {
+                        delete L.upperMaterialId;
+                        delete L.splitHeight;
+                        setPart("lower");
+                      } else {
+                        L.upperMaterialId = d.materials.some((m) => m.id === "felt-grey-melange") ? "felt-grey-melange" : L.materialId;
+                        L.splitHeight = L.splitHeight ?? 750;
+                        setPart("upper");
+                      }
+                    })
+                  }
+                  data-testid="mat-wall-two"
+                />
+                <span>Zwei Materialien (unten / oben)</span>
+              </label>
+              {layer.upperMaterialId && (
+                <>
+                  <NumberField label="Trennhöhe über Boden" value={layer.splitHeight ?? 750} min={50} max={2000} onCommit={(v) => commit("Trennhöhe", (d) => void (d.layers[idx]!.splitHeight = v))} testId="mat-wall-split" />
+                  <div className="mat-parts" role="group" aria-label="Bereich wählen">
+                    {(
+                      [
+                        ["upper", "Oben", layer.upperMaterialId],
+                        ["lower", "Unten", layer.materialId],
+                      ] as const
+                    ).map(([k, l, id]) => (
+                      <button key={k} className={`mat-part ${part === k ? "active" : ""}`} onClick={() => setPart(k)} data-testid={`mat-part-${k}`} title={`${l}: Material in der Liste unten wählen`}>
+                        <MaterialSwatch mat={matOf(id)} size={28} />
+                        <span>
+                          <b>{l}</b>
+                          <small>{matOf(id)?.name ?? "—"}</small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {layer && !useParts && (zone === "floor" || zone === "ceiling") && (
+            <div className="mat-current-row mat-dir" role="group" aria-label="Verlegerichtung">
+              <span className="field-label">Verlegung</span>
+              {(
+                [
+                  ["length", "↕ längs"],
+                  ["cross", "↔ quer"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  className={`small ${(layer.direction ?? "cross") === k ? "active" : ""}`}
+                  title={k === "length" ? "Dielen/Lamellen in Fahrtrichtung verlegen" : "Dielen/Lamellen quer zur Fahrtrichtung verlegen"}
+                  onClick={() => commit("Verlegerichtung", (d) => void (d.layers[idx]!.direction = k))}
+                  data-testid={`mat-dir-${k}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="hint">{z.hint}. Dämmung und weitere Schichten stellst du im Reiter „Ausbau“ ein.</p>
+      <MaterialGallery key={zone} materials={materials} value={useParts ? partMatId : layer?.enabled ? (zone === "wall" && layer.upperMaterialId && part === "upper" ? layer.upperMaterialId : layer.materialId) : undefined} onPick={pick} categories={ZONE_CATEGORIES[zone]} testIdPrefix={`mat-${zone}`} />
+    </div>
+  );
+}
+
 export function LeftPanel() {
   const tab = useStore((s) => s.ui.leftTab);
   const setUi = useStore((s) => s.setUi);
   const tabs = [
     ["library", "Bibliothek"],
-    ["tree", "Projekt"],
-    ["vehicle", "Fahrzeug"],
+    ["material", "Material"],
     ["layers", "Ausbau"],
   ] as const;
+  // Projekt und Fahrzeug sitzen in der Werkzeugleiste; sie öffnen sich hier mit eigener Kopfzeile
+  const extra = tab === "tree" ? "Projekt" : tab === "vehicle" ? "Fahrzeug" : null;
   return (
     <aside className="side left">
       <div className="tabs">
@@ -469,7 +812,16 @@ export function LeftPanel() {
           </button>
         ))}
       </div>
+      {extra && (
+        <div className="side-head">
+          <b>{extra}</b>
+          <button className="small" title="Schließen (zurück zur Bibliothek)" onClick={() => setUi({ leftTab: "library" })} data-testid="side-close">
+            ✕
+          </button>
+        </div>
+      )}
       {tab === "library" && <Library />}
+      {tab === "material" && <MaterialTab />}
       {tab === "tree" && <Tree />}
       {tab === "vehicle" && <VehicleTab />}
       {tab === "layers" && <LayersTab />}

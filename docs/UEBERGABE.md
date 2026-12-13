@@ -33,7 +33,7 @@ CSV-Export (Excel), JSON- und GLB-Export.
 - Helles, ruhiges Standard-Design; realistische Materialoberflächen (prozedural, offline): Holzmaserung entlang Faserrichtung, gebürstetes Metall, Stoff, Filz, Schaum.
 - Fahrzeug-Außenmodell (`src/viewport/VanModel.tsx`): gerundete Karosserie aus Seitenprofil, Räder mit schwarzen Stahlfelgen, Scheiben, Leuchten, Stoßfänger, Schutzleisten, Spiegel, Dachträger. Schnittansicht (zugewandte Wand transparent). **Reine Darstellung** – Lage aus bestätigten Außenmaßen, Konturen nach Fotos GESCHÄTZT; Kollisionsprüfung nutzt weiterhin nur `vehicle/geometry.ts`. Schalter „Karosserie“.
 - Fahrerhaus-Modell: Fahrersitz, Doppel-Beifahrerbank (2 Kopfstützen), Armaturenbrett unter der Scheibe, Lenkrad, Mittelkonsole, Bildschirm. Die Kollisions-Freihaltehüllen der Sitze bleiben als dezente Hüllen sichtbar.
-- Verschieben: Möbel direkt mit der Maus auf der Bodenebene ziehen (Fangraster), Umschalt = Höhe; Pfeiltasten = Rasterschritt (Umschalt ×10), Bild↑/↓ = Höhe, R = 90° drehen. Gizmo vergrößert.
+- Verschieben: Möbel direkt mit der Maus auf der Bodenebene ziehen (Fangraster), Strg oder Umschalt = Höhe (auch während des Ziehens umschaltbar); Pfeiltasten = Rasterschritt (Umschalt ×10), Bild↑/↓ = Höhe, R = 90° drehen. Gizmo vergrößert.
 - „＋ Neues Bauteil“ (Toolbar, Bibliothek, Taste N): Typ (Kühlbox, Powerstation, Batterie, Wassertank, Toilette, Kocher, Staubox, Matratze, Holzplatte, Schrank → Assistent, frei), Maße, Material, Platzierung.
 - E2E-Tests N1 (neues Bauteil) und N2 (Ziehen + Pfeiltasten) ergänzt.
 - Radausschnitt der Außenhaut nur im Radhaus (270 mm je Seite), keine durchgehende „Rolle“ mehr.
@@ -79,10 +79,42 @@ CSV-Export (Excel), JSON- und GLB-Export.
 
 ### Ergänzungen 10.12.2026, Teil 2 (Browser-Version, Verschieben mit rechter Maustaste)
 - Enthält PR 1 (Kollision/Auszug-Editor/Raster) und PR 2 (Presets/Tag-Nacht) zusammengeführt.
-- **Verschieben nur mit der rechten Maustaste** (Nutzerwunsch): rechte Taste auf Möbel = Baugruppe auf dem Boden ziehen (Umschalt = Höhe), auf Schublade = Auszug ziehen. Linke Taste: Auswahl, Griff-Klick, Kamera drehen. Rechte Taste auf leerer Fläche: Kamera verschieben. Kein Verschiebe-Gizmo mehr (Dreh-Gizmo mit T bleibt). Kontextmenü auf der 3D-Fläche unterdrückt (`src/viewport/NodesView.tsx`, `Viewport.tsx`).
+- **Verschieben nur mit der rechten Maustaste** (Nutzerwunsch): rechte Taste auf Möbel = Baugruppe auf dem Boden ziehen (Strg/Umschalt = Höhe, auch auf einer Schublade: dann ganze Baugruppe), auf Schublade = Auszug ziehen. Linke Taste: Auswahl, Griff-Klick, Kamera drehen. Rechte Taste auf leerer Fläche: Kamera verschieben. Kein Verschiebe-Gizmo mehr (Dreh-Gizmo mit T bleibt). Kontextmenü auf der 3D-Fläche unterdrückt (`src/viewport/NodesView.tsx`, `Viewport.tsx`).
 - **Browser-Version**: `npm run build:web` → `dist-web/VanForge3D.html` (eine Datei, alles eingebettet, offline per Doppelklick; CI lädt sie als Artefakt „VanForge3D-Browser“ hoch).
   Speichern/Öffnen im Browser: in Chromium-Browsern (Chrome, Edge, Opera GX) echter Datei-Dialog über die File System Access API, Strg+S schreibt danach in dieselbe Datei; sonst Download bzw. Dateiauswahl. Autosave und eigene Vorlagen im `localStorage` des Browsers.
   Eingebettet in einem iframe (Claude-Artifact): eigener Rückfrage-Dialog statt `window.confirm` (`src/ui/confirm.ts`), Downloads über die `downloads`-Funktion des Artifacts.
+
+### Ergänzungen 10.12.2026, Teil 3 (Planung: Gewicht, Strom, Zuschnitt, Zulassung, Bauanleitung, Teilen)
+- Neuer Dialog **Planung** (Toolbar „Planung“/„Teilen“, `src/ui/Planning.tsx`), Rechenkerne in `src/core/` mit Tests in `tests/planning.test.ts`, E2E `e2e/planning.spec.ts`.
+- **Gewicht & Achslast live** (`core/weight.ts`): Ausbau (je Baugruppe, Schwerpunkt Y), Dämmschichten (aus Fahrzeuggeometrie), Beladung (editierbar). Hebelgesetz: Hinterachse = `arch.centerY` (GESCHÄTZT), Vorderachse = + Radstand. Statusleiste zeigt Reserve, VA %, HA % mit Ampel (grün ≤ 90 %, gelb ≤ 100 %).
+  Zulässige Achslasten laut Fahrzeugschein des Nutzers: 8.1 = 1.200 kg vorne, 8.2 = 1.400 kg hinten (Standardwerte). Leer-Achslastverteilung (60 % vorne) ist GESCHÄTZT, bis gewogen.
+- **Stromplaner** (`core/power.ts`): Verbraucher, Tagesbedarf, Autarkie mit/ohne Solar, Überlastwarnungen; Querschnitt nach 3 % Spannungsfall (κ = 56) + Belastbarkeit, Sicherung ≥ 1,25 × I und ≤ Belastbarkeit. Akku/Wechselrichter aus der eingebauten Powerstation.
+- **Zuschnitt** (`core/cutlist.ts`): MaxRects-Packung je Material/Stärke, Schnittfuge/Besäumung/Maserung einstellbar, CSV und PDF-Schnittplan.
+- **Zulassungs-Check** (`core/registration.ts`): Sitzgruppe+Tisch (Tagmodus), Liegefläche (Nachtmodus), Kochgelegenheit, Stauraum, Mindestzuladung 10·(n+L), Vorderachse ≥ 30 % (FZMO 740), manuelle Punkte.
+- **Bauanleitung** (`core/instructions.ts`, PDF in `io/pdf.ts` mit jsPDF): Vorbereitung → Fenster → Leitungen → Entdröhnen → Dämmen → Boden → Verkleidung → Möbel (von hinten nach vorne) → Elektrik → Abnahme; Kleinteile geschätzt. PDF mit Überblick, Zulassung, Leitungsliste, Zuschnittplänen.
+- **Teilen** (`core/share.ts`): Projekt komprimiert (deflate-raw) im Fragment `#vf-…` (nur Buchstaben/Ziffern/Bindestrich, damit Hosts wie Claude-Artifacts es durchreichen). „Ansichtsdatei“ = Browser-Version mit eingebettetem Ausbau (`io/selfHtml.ts`, nur in der Browser-Version). Projektdatei: neues optionales Feld `planning` (Schema bleibt 1).
+
+### Ergänzungen 11.12.2026 (Fotorealistisches Fahrzeug, Natur-Szenerie, Nacht = dunkle Oberfläche)
+- **Fahrzeugmodell neu** (`src/viewport/vanShape.ts` Form/Projektion, `src/viewport/vanParts.tsx` Bauteile/Materialien, `VanModel.tsx` Zusammenbau):
+  Seitenprofil nach den Fotos (stark geneigte Frontscheibe, kurze Haube, abgerundete Frontecken in der Draufsicht, Dacheinzug),
+  geglättete Normalen, Klarlack-Weiß, getöntes Glas mit Blick ins Fahrerhaus (Fensterausschnitte per Shader), Siebdruckrand,
+  Scheinwerfer (Gehäuse, Reflektoren, Projektoren, Tagfahrlicht, Blinker, Klarglas), schwarzer Grill mit Chromspange und neutralem
+  Emblem (kein Herstellerlogo), Stoßfänger mit Lamellengrill, Nebelscheinwerfern und Kennzeichen, Rückleuchten (rot/klar/rot),
+  dritte Bremsleuchte, Heckstoßfänger mit Trittfläche, Spaltmaße, Türgriffe, Schutzleisten, Spiegel mit Spiegelglas, Tankklappe links,
+  Schiebetürschiene rechts, geprägte Felder (Laderaum, Schiebetür, Hecktüren), Kennzeichen + Leuchten auf der linken Hecktür,
+  Reifen 205/60 R16 mit Profil, schwarze Stahlfelge mit Langlöchern, Radmuttern, Bremsscheibe, Radhausschalen, Unterboden,
+  Dachträger mit Aero-Profil, Stabantenne, Scheibenwischer, Kontaktschatten. Weiterhin **reine Darstellung** – Kollision nutzt nur `vehicle/geometry.ts`.
+  Kanten/Silhouetten-Linien nur noch bei durchsichtigem Blech.
+- **Natur-Szenerie** (`src/viewport/scenery/`): Himmel mit Wolken (Tag) bzw. Sternen, Milchstraße und Mond (Nacht), Licht aus
+  CC0-HDR-Panoramen (`@pmndrs/assets`, offline eingebettet), Sonne mit 4096er Schatten, Nebel/Luftperspektive, Wiese mit
+  ~180.000 windbewegten Halmen und Blumen, Stellplatz + Fahrspur aus Erde/Kies, Wald aus Zweig-/Blattkarten, See, verschneite Bergkette,
+  Findlinge, Feuerstelle (nachts mit Feuer und Flackerlicht), nachts warmes Innenlicht und leuchtende Fahrzeugleuchten.
+  Schalter „Natur“ (Toolbar und unten links, Taste **L**, lokal gemerkt). Nur in Perspektive/Außen/Augenhöhe; in den
+  orthografischen Ansichten und bei aktivem Schnitt automatisch aus. Bei Software-Rendering (keine Grafikkarte) standardmäßig aus.
+  Alle Teile sind für Mausklicks unsichtbar (kein Raycast) – Auswahl, Verschieben, Zeichnen, Messen unverändert.
+- Neue Ansicht **„Außen (Stehhöhe)“** und Knopf **„Fotoansicht“** (Blech 0 %, Kamera außen).
+- **Nachtmodus (Taste U) schaltet die dunkle Oberfläche ein**, Tagmodus die helle.
+- Bildschärfe passt sich automatisch an, wenn die Grafikkarte nicht hinterherkommt (PerformanceMonitor).
 
 ## 2. Offene Aufgaben (nicht implementiert – bewusst ohne Attrappen-Buttons)
 
@@ -95,9 +127,9 @@ CSV-Export (Excel), JSON- und GLB-Export.
 | Geometrie | Zylinder, Rohre, Profile, polygonale Platten, 2D-Konturen, Bohrungen, Aussparungen, Schrägschnitte, CSG |
 | Mechanik | Oberfläche zum Anlegen eigener Gelenke (Scharniere/Klappen); Ziehen mit der Maus nur für Linearführungen; Überauszug wird nur gewarnt |
 | Baugruppen | Baugruppen-Bibliothek speichern/in anderen Projekten wiederverwenden; Spiegeln erzeugt keine Links/Rechts-Teile |
-| Montage | Montagemodus, Montageschritte, Animationen, Explosionsansicht, Montageanleitung (PDF) – **komplett offen** |
+| Montage | Montagemodus, Montage-Animationen, Explosionsansicht (Bauanleitung als PDF ist seit 10.12. da) |
 | Material | Editor für eigene Materialien und Preise in der Oberfläche (Datenmodell vorhanden) |
-| Export | SVG, DXF, STL, OBJ, bemaßte Ansichten, Zuschnittoptimierung; STEP erst mit echtem CAD-Kern |
+| Export | SVG, DXF, STL, OBJ, bemaßte Ansichten; STEP erst mit echtem CAD-Kern |
 | Projekt | Projektvorlagen, Datei-Doppelklick öffnet Projekt (Dateizuordnung ist im Installer registriert, Startargument wird noch nicht ausgewertet) |
 
 ## 3. Bekannte Fehler und Einschränkungen

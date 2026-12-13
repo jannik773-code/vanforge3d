@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { ModeAnimDialog } from "./ui/ModeAnimDialog";
 import { Toolbar } from "./ui/Toolbar";
 import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
 import { RightPanel } from "./ui/RightPanel";
@@ -10,7 +11,10 @@ import { useAnalysis, useVehicle } from "./state/derived";
 import { actions } from "./ui/actions";
 import { readAutosave, writeAutosave, isTauri } from "./io/files";
 import { useCollisionHighlight } from "./viewport/NodesView";
-import { fmtNum } from "./ui/NumberField";
+import { PlanningDialog, WeightPill } from "./ui/Planning";
+import { decodeShare, fragmentToCode } from "./core/share";
+import { sharedCodeFromWindow } from "./io/selfHtml";
+import { GeminiChat } from "./ui/GeminiChat";
 
 function StatusBar() {
   const { issues, enabled: collisionOn } = useAnalysis();
@@ -47,6 +51,7 @@ function StatusBar() {
       <span className="st-warn" title="Für die Fahrzeuggeometrie verwendete Maße mit Status GESCHÄTZT/UNBEKANNT">
         {unconfirmed} unbestätigte Fahrzeugmaße
       </span>
+      <WeightPill />
       {measure && <span className="st-info">Messen: zwei Punkte anklicken (Esc beendet)</span>}
       <span className="grow" />
       <span>{isTauri() ? "Desktop" : "Browser"} · offline</span>
@@ -115,6 +120,8 @@ function useKeyboard() {
         st.setUi({ collisionEnabled: on });
         st.toast("info", on ? "Kollisionsprüfung eingeschaltet." : "Kollisionsprüfung ausgeschaltet – Konflikte werden nicht mehr gemeldet (K schaltet wieder ein).");
       }
+      else if (k === "j") st.setUi({ chatOpen: !st.ui.chatOpen });
+      else if (k === "l") st.setUi({ scenery: !st.ui.scenery });
       else if (k === "u") st.setLivingMode((st.project.mode ?? "day") === "day" ? "night" : "day");
     };
     window.addEventListener("keydown", onKey);
@@ -124,40 +131,83 @@ function useKeyboard() {
 
 function useAutosave() {
   const project = useStore((s) => s.project);
-  const dirty = useStore((s) => s.dirty);
   useEffect(() => {
-    if (!dirty) return;
+    // Jeder Projektstand wird gesichert (auch frisch geladene Presets), damit ein Neuladen der Seite nichts verliert
     const t = setTimeout(() => {
       writeAutosave(project).catch((e) => useStore.getState().toast("error", `Automatische Sicherung fehlgeschlagen: ${(e as Error).message}`));
-    }, 2000);
+    }, 800);
     return () => clearTimeout(t);
-  }, [project, dirty]);
+  }, [project]);
   useEffect(() => {
+    const flush = () => void writeAutosave(useStore.getState().project).catch(() => {});
     const onBefore = (e: BeforeUnloadEvent) => {
+      flush();
       if (useStore.getState().dirty) e.preventDefault();
     };
+    const onHide = () => document.visibilityState === "hidden" && flush();
     window.addEventListener("beforeunload", onBefore);
-    return () => window.removeEventListener("beforeunload", onBefore);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("beforeunload", onBefore);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+    };
   }, []);
 }
 
-function RestoreBanner() {
-  const [auto] = useState(() => readAutosave());
-  const [open, setOpen] = useState(!!auto && auto.project.nodes.length > 0);
-  if (!open || !auto) return null;
+/** Beim Start den letzten Stand automatisch zurückholen (z. B. nach Neuladen der Online-Version). */
+function RestoreOnStart() {
+  useRestoreOnStart();
+  return null;
+}
+
+function useRestoreOnStart() {
+  useEffect(() => {
+    const auto = readAutosave();
+    if (!auto || auto.project.nodes.length === 0) return;
+    const st = useStore.getState();
+    if (st.project.nodes.length > 0) return;
+    st.replaceProject(auto.project, null);
+    useStore.setState({ dirty: true });
+    st.toast("info", `Letzter Stand wiederhergestellt (${auto.project.meta.name}, ${new Date(auto.savedAt).toLocaleString("de-DE")}).`);
+  }, []);
+}
+
+/** Geteilter Ausbau aus Link (#vf-…) oder Ansichtsdatei: beim Start und bei Änderung des Fragments laden. */
+function useSharedLink() {
+  useEffect(() => {
+    const load = async (code: string | null) => {
+      if (!code) return;
+      try {
+        const p = await decodeShare(code);
+        const st = useStore.getState();
+        st.replaceProject(p, null);
+        st.setUi({ sharedView: true, leftTab: "tree" });
+        st.toast("success", `Geteilter Ausbau geöffnet: ${p.meta.name}`);
+      } catch (e) {
+        useStore.getState().toast("error", `Geteilter Link ist beschädigt: ${(e as Error).message}`);
+      }
+    };
+    void load(sharedCodeFromWindow() ?? fragmentToCode(location.hash));
+    const onHash = () => void load(fragmentToCode(location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+}
+
+const sharedOnStart = typeof window !== "undefined" && (!!sharedCodeFromWindow() || !!fragmentToCode(window.location.hash));
+
+function SharedBanner() {
+  const shared = useStore((s) => s.ui.sharedView);
+  const name = useStore((s) => s.project.meta.name);
+  const setUi = useStore((s) => s.setUi);
+  if (!shared) return null;
   return (
-    <div className="banner">
-      Automatische Sicherung vom {new Date(auto.savedAt).toLocaleString("de-DE")} gefunden ({auto.project.meta.name}, {fmtNum(auto.project.nodes.length, 0)} Elemente).
-      <button
-        onClick={() => {
-          useStore.getState().replaceProject(auto.project, null);
-          useStore.setState({ dirty: true });
-          setOpen(false);
-        }}
-      >
-        Wiederherstellen
-      </button>
-      <button onClick={() => setOpen(false)}>Verwerfen</button>
+    <div className="banner shared-banner" data-testid="shared-banner">
+      Geteilter Ausbau „{name}“ – du kannst alles ansehen und ausprobieren. Speichern legt eine eigene Kopie an.
+      <button onClick={() => setUi({ dialog: "planning", planningTab: "weight" })}>Planung ansehen</button>
+      <button onClick={() => setUi({ sharedView: false })}>Ausblenden</button>
     </div>
   );
 }
@@ -165,18 +215,22 @@ function RestoreBanner() {
 export function App() {
   const dialog = useStore((s) => s.ui.dialog);
   const theme = useStore((s) => s.ui.theme);
+  const chatOpen = useStore((s) => s.ui.chatOpen);
   useKeyboard();
   useAutosave();
+  useSharedLink();
   return (
     <div className={`app theme-${theme}`}>
       <Toolbar />
-      <RestoreBanner />
-      <div className="main">
+      <SharedBanner />
+      {!sharedOnStart && <RestoreOnStart />}
+      <div className={`main ${chatOpen ? "with-chat" : ""}`}>
         <LeftPanel />
         <div className="center" onDragOver={(e) => e.preventDefault()} onDrop={handleLibraryDrop}>
           <Viewport />
         </div>
         <RightPanel />
+        {chatOpen && <GeminiChat />}
       </div>
       <StatusBar />
       <Toasts />
@@ -185,6 +239,8 @@ export function App() {
       {dialog === "about" && <AboutDialog />}
       {dialog === "newPart" && <NewPartDialog />}
       {dialog === "drawer" && <DrawerEditor />}
+      {dialog === "planning" && <PlanningDialog />}
+      {dialog === "modeAnim" && <ModeAnimDialog />}
     </div>
   );
 }

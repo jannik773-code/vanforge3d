@@ -1,19 +1,59 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useVanShape } from "./windowModel";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from "@react-three/drei";
-import { Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
+import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerformanceMonitor, PerspectiveCamera, TransformControls } from "@react-three/drei";
+import { BackSide, Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } from "../core/units";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { VehicleView } from "./VehicleView";
 import { NodesView } from "./NodesView";
+import { ModeAnimator } from "./ModeAnimator";
 import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
 import { findNode } from "../core/project";
 import { formatMm } from "../core/units";
 import { SketchLayer } from "./SketchLayer";
 import { MmGrid } from "./MmGrid";
 import { SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
+import { Scenery } from "./scenery/Scenery";
+import { projectMode } from "../core/modes";
+import { vanDims } from "./VanModel";
+
+/**
+ * Studio ohne Natur-Szenerie: heller Himmelsverlauf und Boden mit sichtbarem Horizont,
+ * damit man bei offenen Türen von innen nach draußen schauen kann (statt in eine graue Fläche).
+ */
+function StudioSky({ dark, groundY }: { dark: boolean; groundY: number }) {
+  const uniforms = useMemo(
+    () => ({
+      uTop: { value: new Vector3() },
+      uHorizon: { value: new Vector3() },
+    }),
+    [],
+  );
+  const hex = (c: string) => new Vector3(parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255);
+  uniforms.uTop.value.copy(hex(dark ? "#0e1117" : "#a9c4e2"));
+  uniforms.uHorizon.value.copy(hex(dark ? "#262b33" : "#eef2f5"));
+  return (
+    <group>
+      <mesh renderOrder={-10} raycast={() => {}}>
+        <sphereGeometry args={[150, 32, 16]} />
+        <shaderMaterial
+          side={BackSide}
+          depthWrite={false}
+          uniforms={uniforms}
+          vertexShader={"varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }"}
+          fragmentShader={"uniform vec3 uTop; uniform vec3 uHorizon; varying vec3 vDir; void main() { float h = clamp(vDir.y, 0.0, 1.0); gl_FragColor = vec4(mix(uHorizon, uTop, pow(h, 0.6)), 1.0); }"}
+        />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY - 0.002, 0]} receiveShadow raycast={() => {}}>
+        <circleGeometry args={[140, 64]} />
+        <meshStandardMaterial color={dark ? "#2a2f36" : "#cfd3d1"} roughness={0.95} />
+      </mesh>
+    </group>
+  );
+}
 
 /** Prozedurale Studio-Umgebung (offline) für realistische Spiegelungen auf Metall und Holz. */
 function StudioEnvironment() {
@@ -36,7 +76,7 @@ function viewTarget(L: number, H: number) {
   return cadToThree({ x: 0, y: L / 2 + 300, z: H / 2 });
 }
 
-function CameraRig({ L, H }: { L: number; H: number }) {
+function CameraRig({ L, H, sill }: { L: number; H: number; sill: number }) {
   const view = useStore((s) => s.ui.view);
   const nonce = useStore((s) => s.ui.viewNonce);
   const focusNonce = useStore((s) => s.ui.focusNonce);
@@ -53,9 +93,12 @@ function CameraRig({ L, H }: { L: number; H: number }) {
       front: new Vector3(t.x, t.y, t.z - d),
       rear: new Vector3(t.x, t.y, t.z + d),
       eye: cadToThree({ x: 0, y: -350, z: 1050 }),
+      // Außen in Stehhöhe (ca. 1,65 m über Boden), schräg von hinten rechts – wie ein Foto vom Stellplatz
+      outside: cadToThree({ x: 4300, y: -2600, z: 1650 - sill }),
     };
     let target = t;
     if (view === "eye") target = cadToThree({ x: 0, y: L, z: 800 });
+    if (view === "outside") target = cadToThree({ x: 0, y: L * 0.55, z: 520 - sill * 0.3 });
     camera.position.copy(pos[view]!);
     camera.up.set(0, 1, 0);
     if ("zoom" in camera && (camera as { isOrthographicCamera?: boolean }).isOrthographicCamera) {
@@ -67,7 +110,7 @@ function CameraRig({ L, H }: { L: number; H: number }) {
       ctrl.target.copy(target);
       ctrl.update();
     }
-  }, [view, nonce, camera, controls, L, H]);
+  }, [view, nonce, camera, controls, L, H, sill]);
   // Fokus auf Auswahl
   useEffect(() => {
     if (!focusNonce) return;
@@ -96,7 +139,47 @@ function isTypingTarget(t: EventTarget | null) {
   if (!el || !el.tagName) return false;
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
 }
-export function FlyControls() {
+export /**
+ * Mausrad-Zoom in der Perspektive: zum Mauszeiger hin, mit Mindestschritt statt asymptotischer Annäherung.
+ * Nah am Drehpunkt wandert der Drehpunkt mit (man "fliegt" weiter hinein); rauszoomen ist aus der Nähe genauso zügig.
+ */
+function WheelZoom() {
+  const { camera, gl, controls } = useThree();
+  useEffect(() => {
+    const el = gl.domElement;
+    const ray = new Raycaster();
+    const ndc = new Vector2();
+    const onWheel = (e: WheelEvent) => {
+      const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
+      if (!ctrl) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const dir = ray.ray.direction;
+      const d = camera.position.distanceTo(ctrl.target);
+      // Trackpads liefern viele kleine Schritte, Mausräder wenige große
+      const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      const notches = Math.max(-3, Math.min(3, px / 100));
+      if (notches === 0) return;
+      const zoomIn = notches < 0;
+      const k = Math.abs(notches);
+      // Schrittweite in Szeneneinheiten (Meter): Anteil der Entfernung + Mindestschritt 1,5 cm rein, 5 cm raus
+      const step = (zoomIn ? d * 0.15 + 0.015 : d * 0.25 + 0.05) * k;
+      const move = dir.clone().multiplyScalar(zoomIn ? step : -step);
+      camera.position.add(move);
+      // Drehpunkt: beim Hineinzoomen leicht zum Zeiger mitziehen, ganz nah komplett mitnehmen (Durchfliegen)
+      const follow = Math.min(1, step / Math.max(d, 1e-6));
+      ctrl.target.add(move.multiplyScalar(zoomIn ? follow * 0.6 + (follow >= 1 ? 0.4 : 0) : follow >= 1 ? 1 : 0.15));
+      ctrl.update();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [camera, gl, controls]);
+  return null;
+}
+
+function FlyControls() {
   const { camera, controls } = useThree();
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -153,6 +236,36 @@ export function FlyControls() {
       ctrl.update();
     }
   });
+  return null;
+}
+
+/** Nur Entwicklungsserver: Kamera für automatisierte Bildschirmfotos erreichbar machen. */
+function DevHook() {
+  const { camera, controls, gl, scene } = useThree();
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __vfInfo?: () => unknown }).__vfInfo = () => {
+      let tris = 0;
+      let meshes = 0;
+      let shadowTris = 0;
+      scene.traverseVisible((o) => {
+        const g = (o as unknown as { geometry?: { index: { count: number } | null; attributes: { position?: { count: number } } } }).geometry;
+        if (!g || !(o as unknown as { isMesh?: boolean }).isMesh) return;
+        const inst = (o as unknown as { count?: number }).count ?? 1;
+        const t = ((g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3) * inst;
+        tris += t;
+        meshes++;
+        if (o.castShadow) shadowTris += t;
+      });
+      return { tris: Math.round(tris), meshes, shadowTris: Math.round(shadowTris), ...gl.info.render, geometries: gl.info.memory.geometries };
+    };
+    (window as unknown as { __vfCam?: (p: number[], t: number[]) => void }).__vfCam = (p, t) => {
+      const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
+      camera.position.set(p[0]!, p[1]!, p[2]!);
+      ctrl?.target.set(t[0]!, t[1]!, t[2]!);
+      ctrl?.update();
+    };
+  }, [camera, controls, gl, scene]);
   return null;
 }
 
@@ -309,36 +422,72 @@ export function Viewport() {
   const bg = theme === "dark" ? "#1b1e23" : "#e4e7eb";
   const floorZ = geometry?.usable.finishedFloorZ ?? 0;
   const groundY = useMemo(() => -sill * SCENE_SCALE, [sill]);
+  const sceneryPref = useStore((s) => s.ui.scenery);
+  const sectionOn = useStore((s) => s.ui.section.enabled);
+  const night = useStore((s) => projectMode(s.project) === "night");
+  // Szenerie nur in Perspektive/Augenhöhe; die globale Schnittebene würde sonst auch Himmel und Gelände schneiden
+  const scenery = sceneryPref && !ortho && !sectionOn;
+  const van = useMemo(() => vanDims(measurements), [measurements]);
+  useEffect(() => useVanShape.getState().set(van), [van]);
+  const sceneCenter = useMemo(() => cadToThree({ x: 0, y: van ? (van.y0 + van.y1) / 2 : L / 2, z: -sill }), [van, L, sill]);
+  const interiorLight = useMemo(() => cadToThree({ x: 0, y: L * 0.45, z: H - 120 }), [L, H]);
+  // Bildschärfe automatisch anpassen, falls die Grafikkarte nicht hinterherkommt (Planung bleibt flüssig)
+  const [maxDpr, setMaxDpr] = useState(1.75);
+  // Software-Rendering (keine Grafikkarte): reduzierte Auflösung, damit Bedienung und Planung flüssig bleiben
+  const [software, setSoftware] = useState(false);
   return (
     <div className="viewport" data-testid="viewport" onContextMenu={(e) => e.preventDefault()}>
       {geometryError && <div className="viewport-error">Fahrzeuggeometrie konnte nicht erzeugt werden: {geometryError}</div>}
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={software ? 0.6 : [1, maxDpr]}
         gl={{ localClippingEnabled: true, antialias: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping }}
+        onCreated={({ gl }) => {
+          // Software-Rendering (keine Grafikkarte): Szenerie standardmäßig aus, damit die Planung flüssig bleibt
+          try {
+            const ctx = gl.getContext();
+            const ext = ctx.getExtension("WEBGL_debug_renderer_info");
+            const name = ext ? String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
+            // ?hq (nur Entwicklungsserver): volle Qualität für Bildschirmfotos
+            const hq = import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).has("hq");
+            if (!hq && /swiftshader|llvmpipe|software|basic render/i.test(name)) {
+              setSoftware(true);
+              if (globalThis.localStorage?.getItem("vanforge.scenery") === null) useStore.setState((s) => ({ ui: { ...s.ui, scenery: false } }));
+            }
+          } catch {
+            /* ohne Erweiterung: Standard beibehalten */
+          }
+        }}
         onPointerMissed={(e) => {
           if (e.button === 0 && !useStore.getState().ui.measureMode) useStore.getState().select([]);
         }}
       >
         <color attach="background" args={[bg]} />
-        {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={200} />}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.12} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
-        <CameraRig L={L} H={H} />
+        {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={scenery ? 5000 : 200} />}
+        <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={ortho} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
+        <CameraRig L={L} H={H} sill={sill} />
         <FlyControls />
+        {!ortho && <WheelZoom />}
         <Animator />
+        <ModeAnimator />
+        <DevHook />
+        {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
         <SectionPlane />
         <DropBridge floorZ={floorZ} />
-        <StudioEnvironment />
-        <hemisphereLight args={["#ffffff", "#b9b2a6", 0.3]} />
-        <directionalLight position={[3, 6, 2]} intensity={1.15} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
-        <directionalLight position={[-4, 3, -3]} intensity={0.35} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY - 0.001, 0]} receiveShadow>
-          <planeGeometry args={[60, 60]} />
-          <shadowMaterial transparent opacity={theme === "dark" ? 0.35 : 0.18} />
-        </mesh>
-        <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#d3d7dc"} sectionColor={theme === "dark" ? "#3d4552" : "#b4bac2"} fadeDistance={18} infiniteGrid />
+        {scenery ? (
+          <Scenery center={sceneCenter} night={night} interior={interiorLight} />
+        ) : (
+          <>
+            <StudioEnvironment />
+            <hemisphereLight args={["#ffffff", "#b9b2a6", 0.3]} />
+            <directionalLight position={[3, 6, 2]} intensity={1.15} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
+            <directionalLight position={[-4, 3, -3]} intensity={0.35} />
+            <StudioSky dark={theme === "dark"} groundY={groundY} />
+            <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#d3d7dc"} sectionColor={theme === "dark" ? "#3d4552" : "#b4bac2"} fadeDistance={18} infiniteGrid />
+          </>
+        )}
         <group ref={rootRef} rotation={SCENE_ROOT_ROTATION} scale={SCENE_SCALE}>
-          {geometry && <VehicleView geometry={geometry} measurements={measurements} />}
+          {geometry && <VehicleView geometry={geometry} measurements={measurements} night={night && scenery} />}
           <MmGrid />
           <NodesView />
           <MeasureOverlay />

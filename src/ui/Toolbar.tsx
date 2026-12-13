@@ -17,12 +17,16 @@ const VIEWS: { v: ViewPreset; label: string }[] = [
   { v: "front", label: "Front" },
   { v: "rear", label: "Heck" },
   { v: "eye", label: "Innenraum (Augenhöhe)" },
+  { v: "outside", label: "Außen (Stehhöhe)" },
 ];
 
 /** Tag/Nacht-Umschalter: immer sichtbar, für Presets und eigene Ausbauten (Taste U). */
 function ModeToggle() {
   const mode = useStore((s) => s.project.mode ?? "day");
   const setLivingMode = useStore((s) => s.setLivingMode);
+  const split = useStore((s) => s.ui.modeSplit);
+  const hasAnim = useStore((s) => !!s.project.modeAnimation);
+  const setUi = useStore((s) => s.setUi);
   return (
     <div className="tb-group mode-toggle" role="group" aria-label="Wohnmodus">
       <button className={`tb ${mode === "day" ? "active" : ""}`} title="Tagmodus: Sofa/Sitzplatz (Taste U wechselt)" onClick={() => setLivingMode("day")} data-testid="tb-mode-day">
@@ -30,6 +34,17 @@ function ModeToggle() {
       </button>
       <button className={`tb ${mode === "night" ? "active" : ""}`} title="Nachtmodus: Bett (Taste U wechselt)" onClick={() => setLivingMode("night")} data-testid="tb-mode-night">
         ☾ Nacht
+      </button>
+      <button
+        className={`tb ${split ? "active split-on" : ""}`}
+        title="Tag und Nacht getrennt bearbeiten: Verschieben, Einfügen und Löschen gelten nur für den aktuellen Modus"
+        onClick={() => setUi({ modeSplit: !split })}
+        data-testid="tb-mode-split"
+      >
+        ✎ Getrennt
+      </button>
+      <button className="tb" title={hasAnim ? "Umbau-Animation ansehen, anpassen oder neu erzeugen" : "Umbau-Animation Tag ↔ Nacht mit einem Klick erzeugen"} onClick={() => setUi({ dialog: "modeAnim" })} data-testid="tb-mode-anim">
+        {hasAnim ? "▶ Umbau" : "✨ Umbau"}
       </button>
     </div>
   );
@@ -126,6 +141,8 @@ export function Toolbar() {
         <Btn label="Alle schließen" title="Simulation: alle Schubladen/Gelenke schließen" onClick={() => actions.setAllJoints(false)} />
       </div>
       <div className="tb-group">
+        <Btn label="Planung" title="Gewicht & Achslast, Strom, Zuschnitt, Zulassungs-Check, Bauanleitung (PDF), Teilen per Link" onClick={() => setUi({ dialog: "planning" })} testId="tb-planning" />
+        <Btn label="Teilen" title="Ausbau per Link teilen" onClick={() => setUi({ dialog: "planning", planningTab: "share" })} testId="tb-share" />
         <Btn label="Stückliste" title="Stückliste, Materialbedarf und Gewicht" onClick={() => setUi({ dialog: "bom" })} testId="tb-bom" />
         <select
           className="tb-select"
@@ -136,6 +153,8 @@ export function Toolbar() {
             if (v === "csv") void actions.exportBomCsv();
             if (v === "json") void actions.exportJson();
             if (v === "glb") void actions.exportGlb();
+            if (v === "cut") setUi({ dialog: "planning", planningTab: "cut" });
+            if (v === "instr") setUi({ dialog: "planning", planningTab: "instructions" });
           }}
         >
           <option value="" disabled>
@@ -144,10 +163,19 @@ export function Toolbar() {
           <option value="csv">Stückliste als CSV (Excel)</option>
           <option value="json">Projekt als JSON</option>
           <option value="glb">3D-Szene als GLB</option>
+          <option value="cut">Zuschnittplan (PDF/CSV) …</option>
+          <option value="instr">Bauanleitung als PDF …</option>
         </select>
+      </div>
+      <div className="tb-group">
+        <Btn label="☰ Projekt" title="Projektstruktur: Bauteile, Baugruppen, Skizzen (öffnet links)" active={ui.leftTab === "tree"} onClick={() => setUi({ leftTab: "tree" })} testId="tab-tree" />
+        <Btn label="🚐 Fahrzeug" title="Fahrzeugdaten, Maße, Messassistent (öffnet links)" active={ui.leftTab === "vehicle"} onClick={() => setUi({ leftTab: "vehicle" })} testId="tab-vehicle" />
+        <Btn label="◧ Material" title="Material für Wände, Decke, Boden und Radkästen wählen (öffnet links)" active={ui.leftTab === "material"} onClick={() => setUi({ leftTab: "material" })} testId="tb-material" />
       </div>
       <div className="tb-group right">
         <Btn label={ui.expert ? "Expertenmodus" : "Einfacher Modus"} title="Zwischen einfachem Modus und Expertenmodus wechseln" active={ui.expert} onClick={() => setUi({ expert: !ui.expert })} testId="tb-mode" />
+        <Btn label="✦ KI-Chat" title="Gemini-Chat als Seitenleiste ein/aus (Taste J) – kennt deinen aktuellen Ausbau" active={ui.chatOpen} onClick={() => setUi({ chatOpen: !ui.chatOpen })} testId="tb-chat" />
+        <Btn label="Natur" title="Natur-Szenerie um das Fahrzeug ein/aus (Taste L) – Wiese, Wald, Berge, Himmel; nur Darstellung" active={ui.scenery} onClick={() => setUi({ scenery: !ui.scenery })} testId="tb-scenery" />
         <Btn label={ui.theme === "dark" ? "Hell" : "Dunkel"} title="Farbschema wechseln" onClick={() => setUi({ theme: ui.theme === "dark" ? "light" : "dark" })} />
         <Btn label="Info" title="Über VanForge 3D, Koordinatensystem, Hinweise" onClick={() => setUi({ dialog: "about" })} />
       </div>

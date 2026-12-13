@@ -19,6 +19,9 @@ test.beforeEach(async ({ page }) => {
   // Datei-Dialoge des Browsers (File System Access API) lassen sich headless nicht bedienen:
   // Standardtests prüfen den Download-/Dateiauswahl-Weg; W1 prüft den Dialog-Weg mit nachgebauter API.
   await page.addInitScript(() => {
+    // Bibliothek-Kategorien sind standardmäßig zugeklappt – in den Tests alle offen
+    if (!localStorage.getItem("vanforge.libraryOpen"))
+      localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["mydrawers", "panels", "cabinets", "products", "objects", "presets"]));
     const w = window as unknown as Record<string, unknown>;
     if (!w.__keepFsApi) {
       delete w.showSaveFilePicker;
@@ -32,12 +35,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async ({ page }, info) => {
+  test.setTimeout(120_000); // zwei Starts mit Software-Rendering
   await page.getByTestId("lib-panel-18").click();
   await setField(page, "size-x", "812,5");
   await setField(page, "size-y", "433");
   await setField(page, "pos-x", "-400,25");
   await setField(page, "pos-y", "120");
-  await page.getByTestId("material").selectOption("poplar");
+  await page.getByTestId("material").click();
+  await page.getByTestId("mat-opt-poplar").click();
   await expect(page.getByTestId("size-x")).toHaveValue("812,5");
   const partNo = await page.getByTestId("part-no").textContent();
 
@@ -61,7 +66,7 @@ test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async (
   await expect(page.getByTestId("size-y")).toHaveValue("433");
   await expect(page.getByTestId("size-z")).toHaveValue("18");
   await expect(page.getByTestId("pos-x")).toHaveValue("-400,25");
-  await expect(page.getByTestId("material")).toHaveValue("poplar");
+  await expect(page.getByTestId("material")).toHaveAttribute("data-value", "poplar");
   await expect(page.getByTestId("part-no")).toHaveText(partNo!);
 });
 
@@ -86,7 +91,7 @@ test("C: Schrank mit Schublade – Auszug begrenzt, Bewegungsprüfung, schließe
 });
 
 test("C2: Hindernis im Auszugsweg wird erkannt", async ({ page }) => {
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   // Quader vor das Küchenmodul links setzen (Front zeigt nach +X bei x=-355)
   await page.getByTestId("lib-solid").click();
   await setField(page, "pos-x", "-200");
@@ -134,7 +139,7 @@ test("G: Offline – Bedienung, Speichern, Öffnen ohne Netzwerk", async ({ page
     if (!r.url().startsWith("http://localhost:4173") && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) external.push(r.url());
   });
   await context.setOffline(true);
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.getByTestId("tb-open-all").click();
   const dl = page.waitForEvent("download");
   await page.getByTestId("tb-save").click();
@@ -154,7 +159,7 @@ test("G: Offline – Bedienung, Speichern, Öffnen ohne Netzwerk", async ({ page
 });
 
 test("Screenshot Beispielprojekt", async ({ page }) => {
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.getByTestId("tab-tree").click();
   await page.getByTestId("tree-Küchenmodul links").click();
   await page.waitForTimeout(800);
@@ -165,7 +170,7 @@ test("Screenshot Beispielprojekt", async ({ page }) => {
 });
 
 test("C3: Schublade mit der Maus herausziehen (Grenze wird eingehalten)", async ({ page }) => {
-  await page.getByTestId("lib-example").click();
+  await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.waitForFunction(() => "__vanforgeNodes" in window);
   await page.waitForTimeout(500);
   const pos = await page.evaluate(() => {
@@ -195,13 +200,14 @@ test("N1: „+ Neues Bauteil“ – Kühlbox mit eigenen Maßen und Material ein
   await setField(page, "np-x", "640");
   await setField(page, "np-y", "380");
   await setField(page, "np-z", "470");
-  await page.getByTestId("np-material").selectOption("alu");
+  await page.getByTestId("np-material").click();
+  await page.getByTestId("mat-opt-alu").click();
   await page.getByTestId("np-create").click();
   await expect(page.getByTestId("prop-name")).toHaveValue("Kühlbox");
   await expect(page.getByTestId("size-x")).toHaveValue("640");
   await expect(page.getByTestId("size-y")).toHaveValue("380");
   await expect(page.getByTestId("size-z")).toHaveValue("470");
-  await expect(page.getByTestId("material")).toHaveValue("alu");
+  await expect(page.getByTestId("material")).toHaveAttribute("data-value", "alu");
 });
 
 test("N2: Möbel mit der rechten Maustaste auf dem Boden verschieben (Raster) und mit Pfeiltasten", async ({ page }) => {
@@ -368,6 +374,7 @@ test("K1: Kollisionsprüfung mit K bzw. Toolbar ein-/ausschalten (bleibt gemerkt
 });
 
 test("Z1: Auszug-Editor – Doppelauszug erstellen, als Vorlage speichern, aus „Meine Auszüge“ einfügen", async ({ page }) => {
+  test.setTimeout(150_000); // zwei Starts, Heckansicht mit Software-Rendering
   await page.getByTestId("tb-drawer").click();
   await page.getByTestId("dz-start-double").click();
   await setField(page, "dz-width", "1000");
@@ -411,9 +418,9 @@ test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
 });
 
 test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({ page }) => {
-  test.setTimeout(240_000); // drei Presets mit Software-Rendering
+  test.setTimeout(480_000); // sechs Presets mit Software-Rendering
   page.on("dialog", (d) => d.accept());
-  for (const id of ["klappsofa", "laengssofa", "rocknroll"]) {
+  for (const id of ["klappsofa", "laengssofa", "rocknroll", "festbett", "boxen", "baenke"]) {
     await page.getByTestId("tab-library").click();
     await page.getByTestId(`lib-preset-${id}`).click();
     await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
@@ -426,6 +433,20 @@ test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({
     await page.waitForTimeout(1200);
     await expect(page.locator("body")).toContainText("0 Konflikte");
   }
+});
+
+test("F1: Aufstellfenster im Preset aufstellen und schließen", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await expect(page.getByTestId("windows-toggle")).toHaveCount(0);
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
+  await page.getByTestId("windows-toggle").click();
+  await expect(page.getByTestId("windows-toggle")).toHaveText("Fenster schließen");
+  await page.waitForTimeout(1500);
+  await page.getByTestId("windows-toggle").click();
+  await expect(page.getByTestId("windows-toggle")).toHaveText("Fenster aufstellen");
+  await expect(page.locator("body")).toContainText("0 Konflikte");
 });
 
 test("W1: Browser – Speichern über Datei-Dialog, erneutes Speichern schreibt ohne Dialog in dieselbe Datei, Öffnen", async ({ page }) => {
@@ -464,4 +485,168 @@ test("W1: Browser – Speichern über Datei-Dialog, erneutes Speichern schreibt 
   await page.getByTestId("tab-tree").click();
   await page.getByTestId("tree-Holzplatte 18 mm").click();
   await expect(page.getByTestId("size-x")).toHaveValue("777");
+});
+
+test("N4: Strg + rechte Maustaste verschiebt ein Möbel in der Höhe (Raster), Umschalten während des Ziehens", async ({ page }) => {
+  await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-type-box").click();
+  await page.getByTestId("np-create").click();
+  await page.getByTestId("tb-view").selectOption("left");
+  await page.waitForFunction(() => "__vanforgeNodes" in window);
+  await page.waitForTimeout(600);
+  const num = async (id: string) => Number((await page.getByTestId(id).inputValue()).replace(",", "."));
+  const screenOfBox = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __vanforgeScreenOf: (id: string) => { x: number; y: number } | null; __vanforgeNodes: () => { id: string; name: string }[] };
+      const n = w.__vanforgeNodes().find((k) => k.name === "Staubox / Kiste")!;
+      return w.__vanforgeScreenOf(n.id);
+    });
+  const [x0, y0, z0] = [await num("pos-x"), await num("pos-y"), await num("pos-z")];
+  const pos = await screenOfBox();
+  expect(pos).toBeTruthy();
+  await page.keyboard.down("Control");
+  await page.mouse.move(pos!.x, pos!.y);
+  await page.mouse.down({ button: "right" });
+  for (let i = 1; i <= 15; i++) await page.mouse.move(pos!.x + i * 4, pos!.y - i * 6);
+  await page.mouse.up({ button: "right" });
+  await page.keyboard.up("Control");
+  const [x1, y1, z1] = [await num("pos-x"), await num("pos-y"), await num("pos-z")];
+  // nur die Höhe ändert sich, im 10-mm-Raster
+  expect(z1 - z0).toBeGreaterThan(20);
+  expect(x1).toBe(x0);
+  expect(y1).toBe(y0);
+  expect(Math.abs(z1 % 10)).toBeLessThan(1e-6);
+  // Strg erst während des Ziehens drücken: erst waagerecht, dann senkrecht
+  await page.waitForTimeout(300);
+  const p2 = await screenOfBox();
+  await page.mouse.move(p2!.x, p2!.y);
+  await page.mouse.down({ button: "right" });
+  for (let i = 1; i <= 10; i++) await page.mouse.move(p2!.x + i * 6, p2!.y);
+  await page.keyboard.down("Control");
+  for (let i = 1; i <= 10; i++) await page.mouse.move(p2!.x + 60, p2!.y - i * 6);
+  await page.mouse.up({ button: "right" });
+  await page.keyboard.up("Control");
+  expect(Math.abs((await num("pos-x")) - x1)).toBeGreaterThan(20);
+  expect((await num("pos-z")) - z1).toBeGreaterThan(20);
+});
+
+test("Bibliothek: Kategorien auf-/zuklappen, Zustand gemerkt, Suche", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("vanforge.libraryOpen", "[]"));
+  await page.reload();
+  await expect(page.getByTestId("lib-head-panels")).toBeVisible();
+  await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
+  await page.getByTestId("lib-head-panels").click();
+  await expect(page.getByTestId("lib-panel-18")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("lib-panel-18")).toBeVisible();
+  await expect(page.getByTestId("lib-drawer1")).toHaveCount(0);
+  await page.getByTestId("lib-search").fill("küche");
+  await expect(page.getByTestId("lib-kitchen")).toBeVisible();
+  await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
+  await page.getByTestId("lib-search").fill("");
+  await expect(page.getByTestId("lib-kitchen")).toHaveCount(0);
+  await page.getByTestId("lib-collapse-all").click();
+  await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
+});
+
+test("KI-Chat: Gemini-Seitenleiste mit Schlüssel, Modellliste, Ausbau-Kontext und Streaming (API nachgebildet)", async ({ page }) => {
+  let sentBody = "";
+  let sentKey = "";
+  await page.route("https://generativelanguage.googleapis.com/v1beta/models?**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ models: [
+        { name: "models/gemini-flash-latest", supportedGenerationMethods: ["generateContent"] },
+        { name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent", "countTokens"] },
+        { name: "models/gemini-embedding-001", supportedGenerationMethods: ["embedContent"] },
+      ] }),
+    }),
+  );
+  await page.route("https://generativelanguage.googleapis.com/v1beta/models/*:streamGenerateContent**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+    sentBody = route.request().postData() ?? "";
+    sentKey = (await route.request().allHeaders())["x-goog-api-key"] ?? "";
+    const chunk = (t: string) => `data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: t }] } }] })}\r\n\r\n`;
+    await route.fulfill({ contentType: "text/event-stream", headers: { "access-control-allow-origin": "*" }, body: chunk("Dein Ausbau sieht **gut** aus.\n\n") + chunk("- Punkt eins\n- Punkt zwei") });
+  });
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await page.getByTestId("tb-chat").click();
+  await expect(page.getByTestId("chat-panel")).toBeVisible();
+  await expect(page.getByTestId("chat-settings-box")).toBeVisible();
+  await page.getByTestId("chat-key").fill("AIza-test-key");
+  await page.getByTestId("chat-key-save").click();
+  await expect(page.getByTestId("chat-settings-box")).toHaveCount(0);
+  await expect(page.locator("[data-testid=chat-model] option")).toHaveCount(0); // Einstellungen zu
+  await page.getByTestId("chat-settings").click();
+  await expect(page.locator("[data-testid=chat-model] option")).toHaveText(["gemini-flash-latest", "gemini-3.8-flash"]);
+  await page.getByTestId("chat-settings").click();
+  // Tasten im Chatfeld lösen keine App-Kürzel aus (J würde den Chat schließen)
+  await page.getByTestId("chat-input").fill("");
+  await page.getByTestId("chat-input").pressSequentially("Hallo j");
+  await expect(page.getByTestId("chat-panel")).toBeVisible();
+  await page.getByTestId("chat-input").press("Enter");
+  await expect(page.getByTestId("chat-msg-model")).toContainText("Punkt zwei");
+  await expect(page.getByTestId("chat-msg-model").locator("b")).toHaveText("gut");
+  await expect(page.getByTestId("chat-msg-model").locator("li")).toHaveCount(2);
+  expect(sentKey).toBe("AIza-test-key");
+  const body = JSON.parse(sentBody) as { systemInstruction: { parts: { text: string }[] }; contents: { role: string; parts: { text: string }[] }[] };
+  expect(body.systemInstruction.parts[0]!.text).toContain("Proace City");
+  expect(body.contents.at(-1)!.parts[0]!.text).toBe("Hallo j");
+  // Verlauf bleibt nach Neuladen erhalten, Chat-Leiste bleibt offen
+  await page.reload();
+  await expect(page.getByTestId("chat-msg-model")).toContainText("Punkt zwei");
+  await page.keyboard.press("j");
+  await expect(page.getByTestId("chat-panel")).toHaveCount(0);
+});
+
+test("P2: Aufklappen der Presets lädt nichts; Preset nur mit Rückfrage, Rückgängig; Neuladen behält Stand und Ansicht", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.getByTestId("lib-panel-v").click();
+  await page.getByRole("button", { name: "Maße", exact: true }).click();
+  await page.getByTestId("tab-tree").click();
+  const rows = page.locator("[data-testid^='tree-']");
+  const before = await rows.count();
+  expect(before).toBeGreaterThan(0);
+  // nur die Rubrik auf- und zuklappen: Projekt und Ansicht bleiben
+  await page.getByTestId("tab-library").click();
+  for (let i = 0; i < 4; i++) await page.getByTestId("lib-head-presets").click();
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before);
+  await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
+  // Preset laden: Rückfrage ablehnen → nichts passiert
+  await page.getByTestId("tab-library").click();
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before);
+  // annehmen → Preset geladen, Maße bleiben aus, Strg+Z holt den alten Stand zurück
+  await page.getByTestId("tab-library").click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("lib-preset-klappsofa").click();
+  await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
+  await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
+  await page.keyboard.press("Control+z");
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before);
+  // Neuladen der Seite: letzter Stand und Ansicht kommen zurück
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByTestId("tab-tree").click();
+  await expect(rows).toHaveCount(before, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
+});
+
+test("B1: Bodenplatte liegt auf Lattung mit Armaflex (Ausbau-Reiter), Stückliste zeigt Zuschnitt", async ({ page }) => {
+  await page.getByTestId("tab-layers").click();
+  // Bodenplatte allein einschalten: Unterkonstruktion wird automatisch ergänzt
+  await page.getByTestId("layer-floorboard").locator("input[type=checkbox]").check();
+  await expect(page.getByTestId("layer-subfloor").locator("input[type=checkbox]")).toBeChecked();
+  await expect(page.getByTestId("battens-toggle-subfloor")).toBeChecked();
+  await expect(page.getByTestId("usable")).toContainText("32 mm");
+  // Achsabstand ändern
+  await setField(page, "battens-spacing-subfloor", "300");
+  await page.getByRole("button", { name: "Stückliste" }).click();
+  await expect(page.getByTestId("bom-battens")).toContainText("20 × 40 mm");
+  await expect(page.getByTestId("bom-battens")).toContainText("Armaflex");
 });

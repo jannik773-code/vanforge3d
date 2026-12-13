@@ -22,8 +22,16 @@ export interface VehicleSolid {
   /** nimmt an der Kollisionsprüfung teil (Öffnungen: Freihaltezonen) */
   collides: boolean;
   layerId?: string;
+  /** Wandschicht oberhalb der Trennhöhe: Material = upperMaterialId der Schicht */
+  layerUpper?: boolean;
   /** Auflagefläche (Boden, Bodenschichten): Möbel dürfen darauf stehen, nur Überschneidungen zählen */
   support?: boolean;
+  /** Nur Hüllquader für Kollision/Auflage (nicht zeichnen, nicht wiegen): z. B. Lattung, die einzeln gezeichnet wird */
+  proxy?: boolean;
+  /** Bodenlattung: Latte (Holz der Lattung) oder Füllung dazwischen (Material der Schicht) */
+  layerPart?: "batten" | "infill";
+  /** Maserrichtung (0 = X, 1 = Y), sonst aus der Verlegerichtung der Schicht */
+  grain?: 0 | 1;
 }
 
 export interface UsableSpace {
@@ -87,6 +95,55 @@ function basisBox(
 ): VehicleSolid {
   const m = new Matrix4().makeBasis(ax, ay, az).setPosition(origin.x, origin.y, origin.z);
   return { id, label, kind: "body", zone, matrix: m, size, status, tolerance, collides: true };
+}
+
+const fmtMm = (v: number) => String(Math.round(v));
+
+export interface FloorRect {
+  key: string;
+  label: string;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/**
+ * Zuschnitt der Bodenschichten: Hauptfläche vor den Radkästen, Mittelstück zwischen den Radkästen,
+ * Fläche dahinter und der Streifen zwischen den Heckpfosten bis zur Ladekante. Größtes Stück zuerst.
+ */
+export function floorOutline(o: { hw: number; L: number; rDepth: number; rearHalf: number; archHalf: number; ay0: number; ay1: number }): FloorRect[] {
+  const out: FloorRect[] = [];
+  const add = (key: string, label: string, x0: number, x1: number, y0: number, y1: number) => {
+    if (x1 - x0 > 1 && y1 - y0 > 1) out.push({ key, label, x0, x1, y0, y1 });
+  };
+  const yA = Math.min(o.L, Math.max(o.rDepth, o.ay0));
+  const yB = Math.min(o.L, Math.max(yA, o.ay1));
+  add("vorne", "vor den Radkästen", -o.hw, o.hw, yB, o.L);
+  add("mitte", "zwischen den Radkästen", -Math.min(o.hw, o.archHalf), Math.min(o.hw, o.archHalf), yA, yB);
+  add("hinten", "hinter den Radkästen", -o.hw, o.hw, o.rDepth, yA);
+  add("heck", "zwischen den Heckpfosten", -Math.min(o.hw, o.rearHalf), Math.min(o.hw, o.rearHalf), 0, o.rDepth);
+  return out;
+}
+
+/**
+ * Latten quer zur Verlegeachse zwischen a0 und a1: je eine Randlatte an beiden Enden,
+ * dazwischen gleichmäßig verteilt mit höchstens `spacing` Achsabstand. Lücken = Dämmung.
+ */
+export function battenLayout(a0: number, a1: number, width: number, spacing: number): { battens: [number, number][]; gaps: [number, number][] } {
+  const len = a1 - a0;
+  const w = Math.max(1, width);
+  if (len <= w * 2 + 10) return { battens: [[a0, a1]], gaps: [] };
+  const n = Math.max(1, Math.ceil((len - w) / Math.max(w + 10, spacing)));
+  const step = (len - w) / n;
+  const battens: [number, number][] = [];
+  const gaps: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const p = a0 + i * step;
+    battens.push([p, p + w]);
+    if (i < n) gaps.push([p + w, p + step]);
+  }
+  return { battens, gaps };
 }
 
 export function layerThickness(layers: BuildLayer[], zone: BuildLayer["zone"]): number {
@@ -197,17 +254,61 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const wallT = layerThickness(layers, "wall");
   const ceilT = layerThickness(layers, "ceiling");
   const archT = layerThickness(layers, "wheelarch");
+  // Bodenfläche wie zugeschnitten: Radkästen ausgespart, zwischen den Heckpfosten bis zur Ladekante
+  const floorRects = floorOutline({ hw, L: L.v, rDepth: rDepth.v, rearHalf: rWb.v / 2, archHalf: Wa.v / 2, ay0, ay1 });
   let z = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "floor")) {
-    s.push({ ...box(`layer-${l.id}`, `Schicht: ${l.label}`, "layer", "layers", { x: -hw, y: rDepth.v, z }, { x: hw, y: L.v, z: z + l.thickness }, "ABGELEITET", 0), layerId: l.id, support: true });
+    const bt = l.battens && l.thickness > 0 ? l.battens : null;
+    floorRects.forEach((r, i) => {
+      const id = i === 0 ? `layer-${l.id}` : `layer-${l.id}-${r.key}`;
+      const label = `Schicht: ${l.label}${i === 0 ? "" : ` (${r.label})`}`;
+      // Mit Lattung: ein unsichtbarer Hüllquader für Kollision/Auflage, gezeichnet werden Latten + Dämmung
+      s.push({ ...box(id, label, "layer", "layers", { x: r.x0, y: r.y0, z }, { x: r.x1, y: r.y1, z: z + l.thickness }, "ABGELEITET", 0), layerId: l.id, support: true, ...(bt ? { proxy: true } : {}) });
+      if (!bt) return;
+      const along: "x" | "y" = (l.direction ?? "cross") === "cross" ? "x" : "y";
+      const lay = battenLayout(along === "x" ? r.y0 : r.x0, along === "x" ? r.y1 : r.x1, bt.width, bt.spacing);
+      const rect = (a0: number, a1: number) => (along === "x" ? { x0: r.x0, x1: r.x1, y0: a0, y1: a1 } : { x0: a0, x1: a1, y0: r.y0, y1: r.y1 });
+      lay.battens.forEach(([a0, a1], k) => {
+        const q = rect(a0, a1);
+        s.push({ ...box(`${id}-latte-${k}`, `Latte ${fmtMm(q.x1 - q.x0)} × ${fmtMm(q.y1 - q.y0)} mm: ${l.label}`, "layer", "layers", { x: q.x0, y: q.y0, z }, { x: q.x1, y: q.y1, z: z + l.thickness }, "ABGELEITET", 0, false), layerId: l.id, layerPart: "batten", grain: along === "x" ? 0 : 1 });
+      });
+      lay.gaps.forEach(([a0, a1], k) => {
+        const q = rect(a0, a1);
+        s.push({ ...box(`${id}-fuell-${k}`, `Dämmung zwischen Latten: ${l.label}`, "layer", "layers", { x: q.x0, y: q.y0, z }, { x: q.x1, y: q.y1, z: z + l.thickness }, "ABGELEITET", 0, false), layerId: l.id, layerPart: "infill" });
+      });
+    });
     z += l.thickness;
   }
   let w = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "wall")) {
-    s.push({ ...box(`layer-${l.id}-L`, `Schicht links: ${l.label}`, "layer", "layers", { x: -hw + w, y: rDepth.v, z: floorT }, { x: -hw + w + l.thickness, y: L.v - 20, z: zTaper }, "ABGELEITET", 0), layerId: l.id });
-    // rechts nur an geschlossenen Wandflächen (hinter der Schiebetür)
-    if (d0 > rDepth.v) s.push({ ...box(`layer-${l.id}-R`, `Schicht rechts: ${l.label}`, "layer", "layers", { x: hw - w - l.thickness, y: rDepth.v, z: floorT }, { x: hw - w, y: d0, z: zTaper }, "ABGELEITET", 0), layerId: l.id });
-    w += l.thickness;
+    const t = l.thickness;
+    // Zwei Materialien: unterhalb/oberhalb der Trennhöhe getrennte Platten
+    const split = l.upperMaterialId ? Math.max(floorT, Math.min(zTaper, floorT + (l.splitHeight ?? 750))) : null;
+    const wallPanel = (key: string, label: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+      if (y1 - y0 < 1 || z1 - z0 < 1) return;
+      if (split !== null && split > z0 + 1 && split < z1 - 1) {
+        s.push({ ...box(`layer-${l.id}-${key}`, `${label} unten: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: split }, "ABGELEITET", 0), layerId: l.id });
+        s.push({ ...box(`layer-${l.id}-up-${key}`, `${label} oben: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: split }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, layerUpper: true });
+      } else s.push({ ...box(`layer-${l.id}-${key}`, `${label}: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, ...(split !== null && z0 >= split - 1 ? { layerUpper: true } : {}) });
+    };
+    wallPanel("L", "Schicht links", -hw + w, -hw + w + t, rDepth.v, L.v - 20, floorT, zTaper);
+    // rechts: hinter der Schiebetür, über der Türöffnung und davor
+    wallPanel("R", "Schicht rechts", hw - w - t, hw - w, rDepth.v, Math.max(rDepth.v, d0), floorT, zTaper);
+    if (dH.v < zTaper) wallPanel("top-R", "Schicht rechts über Schiebetür", hw - w - t, hw - w, Math.max(rDepth.v, d0), d1, dH.v, zTaper);
+    if (d1 < L.v - 20) wallPanel("front-R", "Schicht rechts vor Schiebetür", hw - w - t, hw - w, d1, L.v - 20, floorT, zTaper);
+    // Dacheinzug (Schräge zwischen Wand und Decke) ebenfalls verkleiden
+    if (slope > 1) {
+      const upper = split !== null ? { layerUpper: true } : {};
+      const nR = new Vector3(rise, 0, inset).divideScalar(slope);
+      const dR = new Vector3(-inset, 0, rise).divideScalar(slope);
+      const oR = new Vector3(hw, rDepth.v, zTaper).addScaledVector(nR, -(w + t));
+      s.push({ ...basisBox(`layer-${l.id}-taper-R`, `Schicht rechts Dacheinzug: ${l.label}`, "layers", { x: oR.x, y: oR.y, z: oR.z }, nR, new Vector3(0, 1, 0), dR, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
+      const nL = new Vector3(-rise, 0, inset).divideScalar(slope);
+      const dL = new Vector3(inset, 0, rise).divideScalar(slope);
+      const oL = new Vector3(-hw, L.v - 20, zTaper).addScaledVector(nL, -(w + t));
+      s.push({ ...basisBox(`layer-${l.id}-taper-L`, `Schicht links Dacheinzug: ${l.label}`, "layers", { x: oL.x, y: oL.y, z: oL.z }, nL, new Vector3(0, -1, 0), dL, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
+    }
+    w += t;
   }
   let c = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "ceiling")) {
@@ -215,8 +316,11 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     c += l.thickness;
   }
   if (archT > 0) {
-    s.push({ ...box("layer-arch-L", "Radkastenverkleidung links", "layer", "layers", { x: -Wa.v / 2, y: ay0 - archT, z: floorT }, { x: -Wa.v / 2 + archT, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol) });
-    s.push({ ...box("layer-arch-R", "Radkastenverkleidung rechts", "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol) });
+    // Oberfläche = zuletzt aufgebrachte Radkastenschicht (bestimmt Material/Optik)
+    const archLayer = layers.filter((x) => x.enabled && x.zone === "wheelarch").at(-1);
+    const lid = archLayer ? { layerId: archLayer.id } : {};
+    s.push({ ...box("layer-arch-L", "Radkastenverkleidung links", "layer", "layers", { x: -Wa.v / 2, y: ay0 - archT, z: floorT }, { x: -Wa.v / 2 + archT, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
+    s.push({ ...box("layer-arch-R", "Radkastenverkleidung rechts", "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
   }
 
   const usable: UsableSpace = {
@@ -233,11 +337,14 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v } };
 }
 
+/** Standard-Lattung der Bodenunterkonstruktion: Fichte 40 mm breit, Achsabstand höchstens 400 mm. */
+export const DEFAULT_BATTENS = { width: 40, spacing: 400, materialId: "spruce" } as const;
+
 export function defaultLayers(): BuildLayer[] {
   return [
     { id: "ins-wall", label: "Dämmung Wand", zone: "wall", thickness: 19, materialId: "felt", enabled: false, visible: true },
     { id: "lining-wall", label: "Wandverkleidung", zone: "wall", thickness: 4, materialId: "poplar", enabled: false, visible: true },
-    { id: "subfloor", label: "Bodenunterkonstruktion", zone: "floor", thickness: 20, materialId: "foam", enabled: false, visible: true },
+    { id: "subfloor", label: "Unterkonstruktion: Latten 20 × 40 mm + Armaflex dazwischen", zone: "floor", thickness: 20, materialId: "armaflex", battens: { ...DEFAULT_BATTENS }, enabled: false, visible: true },
     { id: "floorboard", label: "Bodenplatte", zone: "floor", thickness: 12, materialId: "poplar", enabled: false, visible: true },
     { id: "vinyl", label: "Vinylboden", zone: "floor", thickness: 3, materialId: "vinyl", enabled: false, visible: true },
     { id: "ceiling", label: "Deckenverkleidung inkl. Dämmung", zone: "ceiling", thickness: 25, materialId: "poplar", enabled: false, visible: true },

@@ -79,6 +79,51 @@ const sketch = z.object({
   visible: z.boolean(),
 });
 
+const loadItem = z.object({ id: z.string(), label: z.string(), kg: z.number().finite(), y: z.number().finite(), enabled: z.boolean() });
+const consumer = z.object({
+  id: z.string(),
+  label: z.string(),
+  watts: z.number().min(0),
+  hoursPerDay: z.number().min(0).max(24),
+  duty: z.number().min(0).max(1),
+  voltage: z.union([z.literal(12), z.literal(230)]),
+  cableM: z.number().min(0),
+  enabled: z.boolean(),
+});
+const planningSchema = z.object({
+  weight: z
+    .object({
+      axleFrontMaxKg: z.number().positive().optional(),
+      axleRearMaxKg: z.number().positive().optional(),
+      emptyFrontKg: z.number().positive().optional(),
+      seats: z.number().int().min(1).max(9).optional(),
+      loads: z.array(loadItem).optional(),
+    })
+    .optional(),
+  power: z
+    .object({
+      batteryWh: z.number().min(0).optional(),
+      inverterW: z.number().min(0).optional(),
+      usablePct: z.number().min(0).max(100).optional(),
+      solarW: z.number().min(0).optional(),
+      sunHours: z.number().min(0).max(24).optional(),
+      driveWhPerDay: z.number().min(0).optional(),
+      dc12MaxA: z.number().min(0).optional(),
+      consumers: z.array(consumer).optional(),
+    })
+    .optional(),
+  cut: z.object({ kerf: z.number().min(0).optional(), trim: z.number().min(0).optional(), respectGrain: z.boolean().optional() }).optional(),
+  registration: z.record(z.string(), z.boolean()).optional(),
+});
+
+const modeStep = z.object({
+  nodeId: z.string(),
+  kind: z.enum(["out", "in", "move", "joint"]),
+  start: z.number().finite().min(0),
+  duration: z.number().finite().positive(),
+  lift: z.number().finite().min(0).optional(),
+});
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta: z.object({ name: z.string(), createdAt: z.string(), modifiedAt: z.string(), appVersion: z.string(), notes: z.string() }),
@@ -89,7 +134,7 @@ export const projectSchema = z.object({
     overrides: z.record(z.string(), z.object({ value: z.number().finite(), status, note: z.string().optional(), verifiedAt: z.string(), tolerance: z.number().min(0) })),
   }),
   layers: z.array(
-    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean() }),
+    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean(), direction: z.enum(["length", "cross"]).optional(), upperMaterialId: z.string().optional(), splitHeight: z.number().min(0).optional(), battens: z.object({ width: z.number().positive(), spacing: z.number().positive(), materialId: z.string() }).nullable().optional() }),
   ),
   materials: z.array(
     z.object({
@@ -102,6 +147,8 @@ export const projectSchema = z.object({
       defaultThickness: z.number().optional(),
       sheetFormat: z.object({ length: z.number(), width: z.number() }).nullable().optional(),
       builtin: z.boolean(),
+      finish: z.string().optional(),
+      category: z.string().optional(),
     }),
   ),
   settings: z.object({
@@ -116,6 +163,14 @@ export const projectSchema = z.object({
   nodes: z.array(z.discriminatedUnion("type", [part, group])),
   sketches: z.array(sketch).optional(),
   mode: z.enum(["day", "night"]).optional(),
+  modeAnimation: z
+    .object({
+      dayToNight: z.array(modeStep),
+      nightToDay: z.array(modeStep),
+      generatedAt: z.string().optional(),
+    })
+    .optional(),
+  planning: planningSchema.optional(),
   counters: z.object({ part: z.number().int().min(0) }),
 });
 

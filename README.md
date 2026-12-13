@@ -110,6 +110,19 @@ npx tauri build --target x86_64-pc-windows-gnu --bundles nsis \
   --config '{"bundle":{"windows":{"webviewInstallMode":{"type":"downloadBootstrapper"}}}}'
 ```
 
+## Mac-Build
+
+Der GitHub-Workflow baut zusätzlich eine **Universal-.dmg** (Apple Silicon und Intel, ab macOS 11). Fertige Installer für
+Windows und Mac liegen nach jedem Push auf `main` in der GitHub-Release **„aktuell“** (Releases zählen nicht zum
+Artifact-Speicherkontingent).
+
+Die App ist nicht von Apple notarisiert. Beim ersten Öffnen: `.dmg` öffnen, „VanForge 3D“ in „Programme“ ziehen, App
+starten – macOS blockiert sie. Dann **Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“** und bestätigen.
+Meldet macOS „ist beschädigt“, einmal im Terminal ausführen: `xattr -cr "/Applications/VanForge 3D.app"`.
+
+Lokal auf einem Mac: `rustup target add aarch64-apple-darwin x86_64-apple-darwin` und
+`npx tauri build --target universal-apple-darwin --bundles dmg`.
+
 ## Hinweis
 
 VanForge 3D ersetzt keine statische Berechnung, keine technische Abnahme und keine fachgerechte Elektro- oder Gasinstallation.

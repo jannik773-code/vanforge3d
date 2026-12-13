@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { battenCuts } from "../core/floorBuild";
 import { computeBom } from "../core/bom";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
@@ -9,6 +10,7 @@ import { useVehicle } from "../state/derived";
 import { actions } from "./actions";
 import { CABINET_PRESETS } from "./LeftPanel";
 import { NumberField, fmtNum } from "./NumberField";
+import { MaterialPicker } from "./MaterialPicker";
 
 export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
@@ -73,13 +75,7 @@ export function CabinetWizard() {
           <NumberField label="Plattenstärke" value={p.thickness} min={3} max={50} onCommit={(v) => up({ thickness: v })} testId="wiz-thickness" />
           <label className="field">
             <span className="field-label">Material</span>
-            <select value={p.materialId} onChange={(e) => up({ materialId: e.target.value, drawerMaterialId: e.target.value })}>
-              {materials.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <MaterialPicker materials={materials} value={p.materialId} onChange={(id) => up({ materialId: id, drawerMaterialId: id })} />
           </label>
           <label className="field">
             <span className="field-label">Platzierung</span>
@@ -132,6 +128,66 @@ export function CabinetWizard() {
 
 function addCabinetSync(d: Project, p: CabinetParams, name: string, pos: Vec3, rot: number): string {
   return addCabinet(d, p, { name, position: pos, rotationZ: rot }).id;
+}
+
+/** Bodenaufbau: Lattung (Zuschnitt) und Dämmung dazwischen, aus der Fahrzeuggeometrie. */
+function FloorBuildTable({ project }: { project: Project }) {
+  const { geometry } = useVehicle();
+  if (!geometry) return null;
+  const cuts = battenCuts(project, geometry.solids);
+  if (!cuts.length) return null;
+  const mats = new Map(project.materials.map((m) => [m.id, m]));
+  const rows = project.layers
+    .filter((l) => l.enabled && l.zone === "floor" && l.battens)
+    .map((l) => {
+      const mine = geometry.solids.filter((x) => x.layerId === l.id && !x.proxy);
+      const vol = (part: string) => mine.filter((x) => x.layerPart === part).reduce((a, x) => a + (x.size.x * x.size.y * x.size.z) / 1e9, 0);
+      const area = mine.filter((x) => x.layerPart === "infill").reduce((a, x) => a + (x.size.x * x.size.y) / 1e6, 0);
+      const cut = cuts.find((c) => c.layerLabel === l.label);
+      return { l, cut, area, kgB: vol("batten") * (mats.get(l.battens!.materialId)?.density ?? 0), kgI: vol("infill") * (mats.get(l.materialId)?.density ?? 0) };
+    });
+  const lenText = (ls: number[]) => {
+    const m = new Map<number, number>();
+    for (const v of ls) m.set(v, (m.get(v) ?? 0) + 1);
+    return [...m.entries()].map(([v, n]) => `${n} × ${fmtNum(v)}`).join(", ");
+  };
+  return (
+    <>
+      <h4>Bodenaufbau (Unterkonstruktion)</h4>
+      <table className="bom" data-testid="bom-battens">
+        <thead>
+          <tr>
+            <th>Teil</th>
+            <th>Querschnitt</th>
+            <th>Zuschnitt (Stück × Länge mm)</th>
+            <th>Menge</th>
+            <th>Gewicht*</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ l, cut, area, kgB, kgI }) => (
+            <Fragment key={l.id}>
+              <tr>
+                <td>Latten {cut?.materialName}</td>
+                <td>{fmtNum(l.thickness)} × {fmtNum(l.battens!.width)} mm</td>
+                <td>{cut ? lenText(cut.lengths) : "–"}</td>
+                <td>{cut ? `${fmtNum(cut.totalM, 1)} m (+10 % Verschnitt: ${fmtNum(cut.totalM * 1.1, 1)} m)` : "–"}</td>
+                <td>{fmtNum(kgB, 1)} kg</td>
+              </tr>
+              <tr>
+                <td>{mats.get(l.materialId)?.name ?? l.materialId} zwischen den Latten</td>
+                <td>{fmtNum(l.thickness)} mm</td>
+                <td>Felder passgenau zwischen den Latten</td>
+                <td>{fmtNum(area, 2)} m²</td>
+                <td>{fmtNum(kgI, 1)} kg</td>
+              </tr>
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+      <p className="hint">Die Bodenschichten zählen im Dialog „Planung → Gewicht“ als Ausbauschichten mit (nicht im Gesamtgewicht Einbauten unten).</p>
+    </>
+  );
 }
 
 export function BomDialog() {
@@ -199,6 +255,7 @@ export function BomDialog() {
           ))}
         </tbody>
       </table>
+      <FloorBuildTable project={project} />
       <p>
         <b>Gesamtgewicht Einbauten: {fmtNum(bom.totalWeightKgEstimated, 1)} kg (GESCHÄTZT)</b> – aus Volumen × Richtdichte, ohne Schrauben, Leim, Kantenmaterial und Beladung.
       </p>
@@ -246,7 +303,7 @@ export function AboutDialog() {
       <h4>Bedienung</h4>
       <ul>
         <li>Linke Maustaste ziehen: Kamera drehen · Rechte Maustaste auf leerer Fläche: Kamera verschieben · Mausrad: Zoom</li>
-        <li>Möbel mit gedrückter <b>rechter</b> Maustaste ziehen = verschieben (mit Umschalt: Höhe)</li>
+        <li>Möbel mit gedrückter <b>rechter</b> Maustaste ziehen = verschieben (mit <b>Strg</b> oder Umschalt: Höhe)</li>
         <li>Klick auf Möbel: Baugruppe · zweiter Klick: Einzelteil · Strg+Klick: Mehrfachauswahl</li>
         <li>Schublade mit der rechten Maustaste ziehen oder auf den Griff klicken</li>
         <li>Tastatur: Strg+Z/Y, Strg+S, Strg+D, Strg+G, Entf, F (Fokus), V/T (Verschieben/Drehen), B (Zeichnen), M (Messen), K (Kollisionsprüfung an/aus), N (Neues Bauteil), W/A/S/D/Q/E (Kamera), Esc</li>
@@ -373,13 +430,7 @@ export function NewPartDialog() {
             <NumberField label="Höhe (Z)" value={size.z} min={1} onCommit={(v) => setSize((s) => ({ ...s, z: v }))} testId="np-z" />
             <label className="field">
               <span className="field-label">Material</span>
-              <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} data-testid="np-material">
-                {materials.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+              <MaterialPicker materials={materials} value={materialId} onChange={setMaterialId} testId="np-material" />
             </label>
             <label className="field">
               <span className="field-label">Platzierung</span>

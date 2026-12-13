@@ -1,11 +1,17 @@
 import { create } from "zustand";
 import { createProject } from "../core/project";
+import { withBuiltinMaterials } from "../core/materials";
+import { migrateFloorBattens } from "../core/floorBuild";
 import type { LivingMode, Project, SceneNode } from "../core/model";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
-import { applyMode, projectMode } from "../core/modes";
+import { applyMode, projectMode, splitModeEdit, isActiveInMode } from "../core/modes";
+import { stepsFor, animationLength } from "../core/modeAnimation";
+import { indexNodes } from "../core/transforms";
+import { modePlayback, type PlaybackItem } from "./modePlayback";
 
-export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye";
+export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
+export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
 export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
 
 export interface Animation {
@@ -28,8 +34,11 @@ export interface UiState {
   measurePoints: { x: number; y: number; z: number }[];
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
-  leftTab: "library" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer";
+  leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim";
+  planningTab: PlanningTab;
+  /** Projekt wurde über einen geteilten Link geöffnet */
+  sharedView: boolean;
   cabinetPreset: string | null;
   /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
   sketchTool: SketchTool | null;
@@ -46,6 +55,14 @@ export interface UiState {
   /** Auszug-Editor: vorhandenes Möbel bearbeiten (Knoten-ID) bzw. mit gespeicherter Vorlage starten */
   drawerEditorTarget: string | null;
   drawerEditorTemplate: string | null;
+  /** Natur-Szenerie (Himmel, Wiese, Wald, Berge) um das Fahrzeug – nur Darstellung, lokal gemerkt */
+  scenery: boolean;
+  /** Aufstellfenster: Zielzustand aufgestellt/zu – nur Darstellung */
+  windowsOpen: boolean;
+  /** Tag und Nacht getrennt bearbeiten: Änderungen gelten nur für den aktuellen Wohnmodus */
+  modeSplit: boolean;
+  /** KI-Chat (Gemini) als Seitenleiste rechts – lokal gemerkt */
+  chatOpen: boolean;
 }
 
 export interface Toast {
@@ -70,7 +87,7 @@ interface State {
   redo: () => void;
   /** Gelenkwert ohne Undo-Eintrag (Bedienung/Simulation, kein Konstruktionsschritt) */
   setJointValue: (id: string, value: number) => void;
-  animateJoint: (id: string, to: number, durationMs?: number) => void;
+  animateJoint: (id: string, to: number, durationMs?: number, delayMs?: number) => void;
   stepAnimations: (now: number) => void;
   select: (ids: string[], additive?: boolean) => void;
   setUi: (patch: Partial<UiState>) => void;
@@ -101,6 +118,26 @@ function writePref(key: string, value: boolean) {
 }
 let toastId = 0;
 
+/** Ansichts-Einstellungen, die einen Neustart/Neuladen der Seite überleben (nicht Teil des Projekts). */
+const VIEW_PREFS_KEY = "vanforge.viewPrefs";
+const VIEW_PREF_FIELDS = ["showDimensions", "hidden", "xray", "expert", "bodyTransparency"] as const;
+type ViewPrefs = Partial<Pick<UiState, (typeof VIEW_PREF_FIELDS)[number]>>;
+function readViewPrefs(): ViewPrefs {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(VIEW_PREFS_KEY) ?? "{}") as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    if (typeof v.showDimensions === "boolean") out.showDimensions = v.showDimensions;
+    if (typeof v.xray === "boolean") out.xray = v.xray;
+    if (typeof v.expert === "boolean") out.expert = v.expert;
+    if (typeof v.bodyTransparency === "number") out.bodyTransparency = v.bodyTransparency;
+    if (v.hidden && typeof v.hidden === "object") out.hidden = v.hidden;
+    return out as ViewPrefs;
+  } catch {
+    return {};
+  }
+}
+const viewPrefs = readViewPrefs();
+
 export const useStore = create<State>((set, get) => ({
   project: createProject(),
   past: [],
@@ -116,7 +153,6 @@ export const useStore = create<State>((set, get) => ({
     focusNonce: 0,
     transformMode: "translate",
     xray: false,
-    hidden: { roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false, exterior: false },
     expert: false,
     theme: "light",
     measureMode: false,
@@ -133,8 +169,19 @@ export const useStore = create<State>((set, get) => ({
     slideDoorOpen: false,
     rearDoorOpen: false,
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
+    scenery: readPref("vanforge.scenery", true),
+    windowsOpen: false,
+    modeSplit: readPref("vanforge.modeSplit", false),
+    chatOpen: readPref("vanforge.chatOpen", false),
     drawerEditorTarget: null,
     drawerEditorTemplate: null,
+    planningTab: "weight",
+    sharedView: false,
+    ...viewPrefs,
+    hidden: {
+      ...{ roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false, exterior: false },
+      ...(viewPrefs.hidden ?? {}),
+    },
   },
   commit: (_label, fn) => {
     const cur = get().project;
@@ -145,8 +192,11 @@ export const useStore = create<State>((set, get) => ({
       get().toast("error", (e as Error).message);
       return;
     }
+    if (get().ui.modeSplit) splitModeEdit(cur, draft);
     draft.meta.modifiedAt = new Date().toISOString();
-    const ids = new Set(draft.nodes.map((n) => n.id));
+    const dIndex = indexNodes(draft.nodes);
+    const dMode = projectMode(draft);
+    const ids = new Set(draft.nodes.filter((n) => isActiveInMode(n, dIndex, dMode)).map((n) => n.id));
     set((s) => ({
       project: draft,
       past: [...s.past, cur].slice(-HISTORY_LIMIT),
@@ -156,6 +206,7 @@ export const useStore = create<State>((set, get) => ({
     }));
   },
   undo: () => {
+    modePlayback.finish?.();
     const { past, project, future } = get();
     const prev = past[past.length - 1];
     if (!prev) return;
@@ -163,6 +214,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ project: prev, past: past.slice(0, -1), future: [project, ...future], dirty: true, selection: s.selection.filter((i) => ids.has(i)), animations: {} }));
   },
   redo: () => {
+    modePlayback.finish?.();
     const { past, project, future } = get();
     const next = future[0];
     if (!next) return;
@@ -181,11 +233,11 @@ export const useStore = create<State>((set, get) => ({
     nodes[idx] = updated;
     set({ project: { ...p, nodes }, dirty: true });
   },
-  animateJoint: (id, to, durationMs = 450) => {
+  animateJoint: (id, to, durationMs = 450, delayMs = 0) => {
     const n = get().project.nodes.find((x) => x.id === id);
     if (!n || n.type !== "group" || !n.joint) return;
     const target = clampJointValue(n.joint, to);
-    set((s) => ({ animations: { ...s.animations, [id]: { from: n.joint!.value, to: target, start: performance.now(), duration: durationMs } } }));
+    set((s) => ({ animations: { ...s.animations, [id]: { from: n.joint!.value, to: target, start: performance.now() + delayMs, duration: durationMs } } }));
   },
   stepAnimations: (now) => {
     const anims = get().animations;
@@ -194,6 +246,10 @@ export const useStore = create<State>((set, get) => ({
     const rest: Record<string, Animation> = {};
     for (const k of keys) {
       const a = anims[k]!;
+      if (now < a.start) {
+        rest[k] = a;
+        continue;
+      }
       const t = Math.min(1, (now - a.start) / a.duration);
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       get().setJointValue(k, a.from + (a.to - a.from) * e);
@@ -213,20 +269,45 @@ export const useStore = create<State>((set, get) => ({
     }),
   setUi: (patch) => {
     if (patch.collisionEnabled !== undefined) writePref("vanforge.collisionEnabled", patch.collisionEnabled);
+    if (patch.scenery !== undefined) writePref("vanforge.scenery", patch.scenery);
+    if (patch.chatOpen !== undefined) writePref("vanforge.chatOpen", patch.chatOpen);
+    if (patch.modeSplit !== undefined) writePref("vanforge.modeSplit", patch.modeSplit);
     set((s) => ({ ui: { ...s.ui, ...patch } }));
   },
   setLivingMode: (mode) => {
+    // laufende Umbau-Animation sofort beenden (Projekt ist dort schon im Zielzustand)
+    modePlayback.finish?.();
     const p = structuredClone(get().project);
     if (projectMode(p) === mode) return;
+    const from = projectMode(p);
+    const before = new Map(p.nodes.map((n) => [n.id, structuredClone(n.transform)]));
     // laufende Animationen zählen mit ihrem Ziel (sonst würde eine Zwischenstellung gemerkt)
     const anims = get().animations;
     for (const n of p.nodes) if (n.type === "group" && n.joint && anims[n.id]) n.joint.value = anims[n.id]!.to;
     // aktuellen Stand merken, Lagen des Zielmodus übernehmen; Gelenke fahren animiert
     applyMode(p, mode, false);
-    set({ project: p, dirty: true, animations: {} });
-    for (const n of p.nodes) if (n.type === "group" && n.joint?.modes) get().animateJoint(n.id, n.joint.modes[mode], 900);
+    // Nachtmodus schaltet auch die dunkle Oberfläche ein, Tagmodus die helle
+    set((s) => ({ project: p, dirty: true, animations: {}, ui: { ...s.ui, theme: mode === "night" ? "dark" : "light" } }));
+    const plan = p.modeAnimation ? stepsFor(p.modeAnimation, from) : [];
+    const jointSteps = new Map(plan.filter((s) => s.kind === "joint").map((s) => [s.nodeId, s]));
+    for (const n of p.nodes)
+      if (n.type === "group" && n.joint?.modes) {
+        const st = jointSteps.get(n.id);
+        get().animateJoint(n.id, n.joint.modes[mode], st?.duration ?? 900, st?.start ?? 0);
+      }
+    const byId = new Map(p.nodes.map((n) => [n.id, n]));
+    const items: PlaybackItem[] = [];
+    for (const s of plan) {
+      const n = byId.get(s.nodeId);
+      if (!n || s.kind === "joint") continue;
+      items.push({ ...s, from: before.get(n.id) ?? n.transform, to: structuredClone(n.transform) });
+    }
+    if (items.length) modePlayback.current = { start: performance.now(), total: animationLength(items), items };
   },
-  replaceProject: (p, path) => set({ project: p, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} }),
+  replaceProject: (p, path) => {
+    modePlayback.finish?.();
+    set({ project: migrateFloorBattens(withBuiltinMaterials(p)), past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
+  },
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {
     const id = ++toastId;
@@ -235,3 +316,18 @@ export const useStore = create<State>((set, get) => ({
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));
+
+// Ansichts-Einstellungen bei jeder Änderung merken
+let lastPrefs = "";
+useStore.subscribe((s) => {
+  const v: Record<string, unknown> = {};
+  for (const k of VIEW_PREF_FIELDS) v[k] = s.ui[k];
+  const json = JSON.stringify(v);
+  if (json === lastPrefs) return;
+  lastPrefs = json;
+  try {
+    globalThis.localStorage?.setItem(VIEW_PREFS_KEY, json);
+  } catch {
+    /* Speicher nicht verfügbar – gilt nur für diese Sitzung */
+  }
+});

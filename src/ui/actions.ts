@@ -10,7 +10,6 @@ import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
-import { buildExampleProject } from "../examples/example";
 import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
 
 const st = () => useStore.getState();
@@ -38,16 +37,20 @@ export const actions = {
     st().replaceProject(createProject(), null);
     clearAutosave();
   },
-  async loadExample() {
-    if (!(await confirmDiscard())) return;
-    st().replaceProject(buildExampleProject(), null);
-    st().toast("info", "Beispielprojekt geladen.");
-  },
+  /** Preset laden: nur nach Rückfrage, wenn schon etwas gebaut ist; der vorige Stand bleibt per Rückgängig (Strg+Z) erreichbar. */
   async loadPreset(id: PresetId) {
-    if (!(await confirmDiscard())) return;
+    const label = PRESETS.find((x) => x.id === id)!.label;
+    const prev = st().project;
+    if (prev.nodes.length > 0 && !(await askConfirm(`„${label}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.`))) return;
+    const ui = st().ui;
     st().replaceProject(buildPresetProject(id, "day"), null);
-    st().setUi({ leftTab: "tree" });
-    st().toast("info", `${PRESETS.find((x) => x.id === id)!.label} geladen – unten links zwischen ☀ Tag und ☾ Nacht umschalten.`);
+    useStore.setState((s) => ({
+      past: prev.nodes.length > 0 ? [prev] : [],
+      dirty: prev.nodes.length > 0 || s.dirty,
+      // Ansichts-Einstellungen (Maße, ausgeblendete Bereiche, Röntgen …) bleiben, wie sie waren
+      ui: { ...ui, leftTab: "tree", dialog: null },
+    }));
+    st().toast("info", `${label} geladen – unten links zwischen ☀ Tag und ☾ Nacht umschalten.${prev.nodes.length > 0 ? " Strg+Z holt den vorherigen Ausbau zurück." : ""}`);
   },
   async open() {
     if (!(await confirmDiscard())) return;

@@ -1,4 +1,5 @@
 import { useStore } from "../state/store";
+import { findProduct } from "../core/products";
 import { useSketchDraft } from "../viewport/SketchLayer";
 import type { SketchPlaneKind, SketchTool } from "../core/sketch";
 
@@ -86,6 +87,9 @@ export function VehicleControls() {
   const transparency = useStore((s) => s.ui.bodyTransparency);
   const open = useStore((s) => s.ui.slideDoorOpen);
   const rearOpen = useStore((s) => s.ui.rearDoorOpen);
+  const scenery = useStore((s) => s.ui.scenery);
+  const windowsOpen = useStore((s) => s.ui.windowsOpen);
+  const hasWindows = useStore((s) => s.project.nodes.some((n) => n.type === "part" && findProduct(n.productId)?.kind === "window"));
   const setUi = useStore((s) => s.setUi);
   if (exteriorHidden) return null;
   return (
@@ -95,6 +99,17 @@ export function VehicleControls() {
       </button>
       <button className={`tb ${rearOpen ? "active" : ""}`} onClick={() => setUi({ rearDoorOpen: !rearOpen })} data-testid="rear-door-toggle" title="Hecktüren (60/40) öffnen/schließen (Darstellung)">
         {rearOpen ? "Hecktüren schließen" : "Hecktüren öffnen"}
+      </button>
+      {hasWindows && (
+        <button className={`tb ${windowsOpen ? "active" : ""}`} onClick={() => setUi({ windowsOpen: !windowsOpen })} data-testid="windows-toggle" title="Aufstellfenster aufstellen/schließen (Darstellung)">
+          {windowsOpen ? "Fenster schließen" : "Fenster aufstellen"}
+        </button>
+      )}
+      <button className={`tb ${scenery ? "active" : ""}`} onClick={() => setUi({ scenery: !scenery })} data-testid="scenery-toggle" title="Natur-Szenerie ein/aus (Taste L)">
+        Natur
+      </button>
+      <button className="tb" onClick={() => setUi({ bodyTransparency: 0, view: "outside", viewNonce: useStore.getState().ui.viewNonce + 1 })} data-testid="photo-view" title="Geschlossenes Auto von außen in Stehhöhe ansehen">
+        Fotoansicht
       </button>
       <label className="vc-slider" title="Wie durchsichtig das Außenblech ist. 0 % = geschlossenes Auto">
         Blech-Transparenz
