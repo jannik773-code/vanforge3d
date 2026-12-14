@@ -5,7 +5,7 @@ import { computeBom } from "../core/bom";
 import { FINISH_LABEL } from "../core/fasteners";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
-import { addCabinet, addPanel, addSolid } from "../core/project";
+import { APP_VERSION, addCabinet, addPanel, addSolid } from "../core/project";
 import { PRODUCTS, PRODUCT_KIND_LABEL, findProduct } from "../core/products";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
@@ -369,7 +369,7 @@ export function AboutDialog() {
   return (
     <Modal title="Über VanForge 3D" onClose={() => setUi({ dialog: null })}>
       <p>
-        <b>VanForge 3D 0.1.0</b> – maßhaltige Camper-Ausbauplanung. Läuft vollständig offline; alle Fahrzeugdaten sind lokal gespeichert.
+        <b>VanForge 3D {APP_VERSION}</b> – maßhaltige Camper-Ausbauplanung. Läuft vollständig offline; alle Fahrzeugdaten sind lokal gespeichert.
       </p>
       <h4>Koordinatensystem (mm)</h4>
       <ul>

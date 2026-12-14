@@ -1,19 +1,16 @@
 #!/usr/bin/env bash
-# Lädt Installer in die GitHub-Release "aktuell" hoch und ersetzt dabei die alten Dateien derselben Plattform.
-# Aufruf: release-upload.sh <windows|mac> <dateien...>
+# Uploads build outputs to a GitHub release, replacing older files of the same platform.
+# Usage: release-upload.sh <tag> <windows|mac|browser> <files...>
 set -euo pipefail
-platform="$1"; shift
-tag=aktuell
-if ! gh release view "$tag" >/dev/null 2>&1; then
-  gh release create "$tag" --prerelease --title "Aktueller Build" \
-    --notes "Immer der neueste Build von main. Windows: *_Update.exe (klein) oder *_Vollversion.exe (offline). Mac: *.dmg (Apple Silicon + Intel)." \
-    || gh release view "$tag" >/dev/null   # anderer Job war schneller
-fi
+tag="$1"; platform="$2"; shift 2
 case "$platform" in
   windows) pattern='\.(exe|msi)$' ;;
   mac)     pattern='\.dmg$' ;;
-  *) echo "unbekannte Plattform $platform"; exit 1 ;;
+  browser) pattern='\.html$' ;;
+  *) echo "unknown platform: $platform" >&2; exit 1 ;;
 esac
+# The test job creates the release; wait briefly in case this job got here first
+for _ in 1 2 3 4 5 6; do gh release view "$tag" >/dev/null 2>&1 && break; sleep 10; done
 gh release view "$tag" --json assets -q '.assets[].name' | { grep -E "$pattern" || true; } | while read -r old; do
   gh release delete-asset "$tag" "$old" -y
 done

@@ -1,0 +1,161 @@
+name: Build
+
+# Pull request: test + build, small artifacts only.
+# Push to main / manual run: all installers replace the assets of the "nightly" pre-release.
+# Tag v*: versioned release with all installers (tag must match package.json).
+# Releases are used instead of artifacts because release assets don't count against the artifact storage quota.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Release that receives the installers (empty for pull requests)
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (github.event_name != 'pull_request' && 'nightly' || '') }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            node scripts/check-version.mjs "$GITHUB_REF_NAME"
+            v="${GITHUB_REF_NAME#v}"
+          else
+            node scripts/check-version.mjs
+            # Numeric pre-release so every build installs over the previous one (MSI accepts only numbers here)
+            v="$(node -p "require('./package.json').version")-${{ github.run_number }}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Build version: $v"
+      - run: npm run typecheck
+      - run: npm test
+      - name: Browser build (single HTML file)
+        run: npm run build:web
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        continue-on-error: true # a full storage quota must not fail the build
+        with:
+          retention-days: 2
+          name: VanForge3D-Browser
+          path: dist-web/VanForge3D.html
+      - name: Prepare release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-prepare.sh "$RELEASE_TAG" "${{ steps.version.outputs.version }}"
+      - name: Upload browser build to release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-upload.sh "$RELEASE_TAG" browser dist-web/VanForge3D.html
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    env:
+      VF_VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - name: Rust tests (file storage)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build config
+        shell: bash
+        run: |
+          echo "{\"version\":\"$VF_VERSION\"}" > full.conf.json
+          echo "{\"version\":\"$VF_VERSION\",\"bundle\":{\"windows\":{\"webviewInstallMode\":{\"type\":\"downloadBootstrapper\",\"silent\":true}}}}" > update.conf.json
+      # 1) Full installer: WebView2 offline package embedded (works without internet, large)
+      - name: Tauri build, full (NSIS + MSI, WebView2 offline)
+        run: npx tauri build --config full.conf.json
+      - name: Collect full installers
+        shell: bash
+        run: |
+          mkdir -p out/full out/msi
+          for f in src-tauri/target/release/bundle/nsis/*.exe; do cp "$f" "out/full/$(basename "${f%.exe}")_Vollversion.exe"; done
+          cp src-tauri/target/release/bundle/msi/*.msi out/msi/
+      # 2) Update installer: without WebView2 package (downloads it only if missing)
+      - name: Tauri build, update (NSIS, small)
+        run: npx tauri build --bundles nsis --config update.conf.json
+      - name: Collect update installer
+        shell: bash
+        run: |
+          mkdir -p out/update
+          for f in src-tauri/target/release/bundle/nsis/*.exe; do cp "$f" "out/update/$(basename "${f%.exe}")_Update.exe"; done
+          ls -la out/*
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          retention-days: 2
+          name: VanForge3D-${{ env.VF_VERSION }}-Windows-Update
+          path: out/update/*.exe
+          compression-level: 0
+      - name: Upload to release
+        if: env.RELEASE_TAG != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-upload.sh "$RELEASE_TAG" windows out/update/*.exe out/full/*.exe out/msi/*.msi
+
+  mac:
+    needs: test
+    runs-on: macos-latest
+    env:
+      VF_VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - name: Rust tests (file storage)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      # Unsigned (ad-hoc signature "-"): runs on Apple Silicon and Intel, Gatekeeper asks on first start
+      - name: Build config
+        run: echo "{\"version\":\"$VF_VERSION\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"-\",\"minimumSystemVersion\":\"11.0\"}}}" > mac.conf.json
+      - name: Tauri build, macOS universal (.dmg)
+        run: npx tauri build --target universal-apple-darwin --bundles dmg --config mac.conf.json
+      - name: Collect dmg
+        run: |
+          mkdir -p out/mac
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/mac/
+          ls -la out/mac
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          retention-days: 2
+          name: VanForge3D-${{ env.VF_VERSION }}-Mac
+          path: out/mac/*.dmg
+          compression-level: 0
+      - name: Upload to release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-upload.sh "$RELEASE_TAG" mac out/mac/*.dmg
