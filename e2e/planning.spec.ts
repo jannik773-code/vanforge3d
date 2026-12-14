@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
 });
 
-test("PL1: Gewicht live, Strom, Zuschnitt, Zulassung, Bauanleitung", async ({ page }) => {
+test("PL1: live weight, power, cut list, registration, build instructions", async ({ page }) => {
   test.setTimeout(180_000);
   const pill = page.getByTestId("weight-pill");
   await expect(pill).toContainText("kg frei");
@@ -41,7 +41,7 @@ test("PL1: Gewicht live, Strom, Zuschnitt, Zulassung, Bauanleitung", async ({ pa
   await expect(page.getByTestId("weight-remaining")).toContainText("kg");
   await expect(page.locator(".meter").first()).toContainText("/ 1200 kg");
   await expect(page.locator(".meter").nth(1)).toContainText("/ 1400 kg");
-  await page.screenshot({ path: "docs/screenshot-planung-gewicht.png" });
+  await page.screenshot({ path: "docs/images/planning-weight.png" });
   await page.getByTestId("w-axle-front").fill("1250");
   await page.getByTestId("w-axle-front").press("Enter");
   await expect(page.locator(".meter").first()).toContainText("1250 kg");
@@ -49,11 +49,11 @@ test("PL1: Gewicht live, Strom, Zuschnitt, Zulassung, Bauanleitung", async ({ pa
   await page.getByTestId("plan-tab-power").click();
   await expect(page.getByTestId("power-autonomy")).toContainText("Tage");
   await expect(page.getByTestId("cable-table")).toContainText("mm²");
-  await page.screenshot({ path: "docs/screenshot-planung-strom.png" });
+  await page.screenshot({ path: "docs/images/planning-power.png" });
 
   await page.getByTestId("plan-tab-cut").click();
   await expect(page.getByTestId("cut-sheets")).toContainText("Pappelsperrholz");
-  await page.screenshot({ path: "docs/screenshot-planung-zuschnitt.png" });
+  await page.screenshot({ path: "docs/images/planning-cutlist.png" });
   const dlCut = page.waitForEvent("download");
   await page.getByTestId("cut-pdf").click();
   const cutPdf = await (await dlCut).path();
@@ -64,11 +64,11 @@ test("PL1: Gewicht live, Strom, Zuschnitt, Zulassung, Bauanleitung", async ({ pa
   await expect(page.getByTestId("reg-cooking")).toHaveClass(/reg-ok/);
   await page.getByTestId("reg-fixed").getByRole("checkbox").check();
   await expect(page.getByTestId("reg-fixed")).toHaveClass(/reg-ok/);
-  await page.screenshot({ path: "docs/screenshot-planung-zulassung.png" });
+  await page.screenshot({ path: "docs/images/planning-registration.png" });
 
   await page.getByTestId("plan-tab-instructions").click();
   await page.getByTestId("steps").locator(".step-head").nth(5).click();
-  await page.screenshot({ path: "docs/screenshot-planung-bauanleitung.png" });
+  await page.screenshot({ path: "docs/images/planning-instructions.png" });
   const dl = page.waitForEvent("download");
   await page.getByTestId("instr-pdf").click();
   const pdf = await (await dl).path();
@@ -77,12 +77,12 @@ test("PL1: Gewicht live, Strom, Zuschnitt, Zulassung, Bauanleitung", async ({ pa
   expect(bytes.length).toBeGreaterThan(20_000);
 });
 
-test("PL2: Teilen per Link öffnet denselben Ausbau", async ({ page, context }) => {
+test("PL2: share link opens the same build", async ({ page, context }) => {
   test.setTimeout(120_000);
   await page.getByTestId("tb-share").click();
   const url = page.getByTestId("share-url");
   await expect(url).toHaveValue(/#vf-/);
-  await page.screenshot({ path: "docs/screenshot-planung-teilen.png" });
+  await page.screenshot({ path: "docs/images/planning-share.png" });
   const link = await url.inputValue();
   const frag = link.slice(link.indexOf("#"));
   const nodes = await page.evaluate(() => document.querySelectorAll("[data-testid^=tree-]").length);
@@ -91,5 +91,5 @@ test("PL2: Teilen per Link öffnet denselben Ausbau", async ({ page, context }) 
   await expect(other.getByTestId("shared-banner")).toContainText("Ausbau");
   await expect(other.getByTestId("weight-pill")).toContainText("kg frei");
   expect(await other.evaluate(() => document.querySelectorAll("[data-testid^=tree-]").length)).toBe(nodes);
-  await other.screenshot({ path: "docs/screenshot-planung-geteilt.png" });
+  await other.screenshot({ path: "docs/images/planning-shared.png" });
 });

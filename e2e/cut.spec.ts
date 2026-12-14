@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByTestId("tab-library").click();
 });
 
-test("ZS1: Blechfelder verkleiden, Zuschnitt bearbeiten, Armaflex-Verbrauch", async ({ page }) => {
+test("ZS1: clad wall fields, edit panel cut, Armaflex consumption", async ({ page }) => {
   test.setTimeout(180_000);
   await page.getByTestId("lib-clad-fields").click();
   // eine Feldplatte auswählen und den Editor öffnen

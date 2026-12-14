@@ -16,8 +16,8 @@ import { cutPlanPdf, instructionsPdf, pdfSafe } from "../src/io/pdf";
 const ms = (p: Project) => resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides);
 const geom = (p: Project) => buildVehicleGeometry(ms(p), p.layers);
 
-describe("Gewicht und Achslast", () => {
-  it("leeres Projekt: Achslasten = Leergewicht + Beladung, Hebelgesetz", () => {
+describe("Weight and axle load", () => {
+  it("empty project: axle loads = kerb weight + load, lever rule", () => {
     const p = createProject();
     p.planning = { weight: { loads: [{ id: "a", label: "Last an der Hinterachse", kg: 100, y: 790, enabled: true }], emptyFrontKg: 1000 } };
     const w = computeWeight(p, ms(p), null);
@@ -27,7 +27,7 @@ describe("Gewicht und Achslast", () => {
     expect(w.remainingKg).toBeCloseTo(2400 - 1692 - 100, 5);
     expect(w.minPayloadKg).toBeCloseTo(10 * (3 + 4.753), 5);
   });
-  it("Last an der Vorderachse geht ganz nach vorne", () => {
+  it("load at the front axle goes fully to the front", () => {
     const p = createProject();
     p.planning = { weight: { loads: [{ id: "a", label: "x", kg: 50, y: 790 + 2975, enabled: true }], emptyFrontKg: 1000 } };
     const w = computeWeight(p, ms(p), null);
@@ -50,12 +50,12 @@ describe("Gewicht und Achslast", () => {
   });
 });
 
-describe("Stromplaner", () => {
-  it("liest Powerstation-Daten", () => {
+describe("Power planner", () => {
+  it("reads power station data", () => {
     expect(parseStation("1.024 Wh LiFePO₄, 1.200 W")).toEqual({ wh: 1024, w: 1200 });
     expect(parseStation("1.024 Wh LiFePO₄, 1.800 W (Spitze 2.700 W)")).toEqual({ wh: 1024, w: 1800 });
   });
-  it("Querschnitt und Sicherung", () => {
+  it("cable cross-section and fuse", () => {
     // 10 A, 5 m: A = 2·5·10/(56·0,36) = 4,96 → 6 mm², Sicherung 15 A
     const c = sizeCable("x", "x", 10, 5);
     expect(c.minAreaMm2).toBeCloseTo(4.96, 2);
@@ -67,7 +67,7 @@ describe("Stromplaner", () => {
     expect(d.fuseA).toBe(50);
     expect(d.areaMm2).toBe(10);
   });
-  it("Autarkie mit Preset", () => {
+  it("autonomy with a preset", () => {
     const p = buildPresetProject("klappsofa");
     const r = computePower(p);
     expect(r.settings.batteryWh).toBe(1024);
@@ -78,16 +78,16 @@ describe("Stromplaner", () => {
     expect(r.issues.some((i) => /Stunden leer/.test(i.text))).toBe(r.autonomyDaysNoCharge < 1);
     expect(r.issues.some((i) => /Wechselrichter liefert/.test(i.text))).toBe(false);
   });
-  it("warnt bei Überlast", () => {
+  it("warns on overload", () => {
     const p = createProject();
     p.planning = { power: { consumers: [{ id: "i", label: "Induktion 2300", watts: 2300, hoursPerDay: 0.5, duty: 1, voltage: 230, cableM: 0, enabled: true }] } };
     expect(computePower(p).issues.some((i) => i.level === "err" && /2300/.test(i.text))).toBe(true);
   });
 });
 
-describe("Zuschnitt", () => {
+describe("Cut list", () => {
   const piece = (l: number, w: number, rot = true): CutPiece => ({ partNo: "P", name: "T", assembly: "A", length: l, width: w, thickness: 15, canRotate: rot, edges: "–", shape: "Rechteck" });
-  it("packt ohne Überlappung und innerhalb der Platte", () => {
+  it("packs without overlap and inside the sheet", () => {
     const pieces = Array.from({ length: 30 }, (_, i) => piece(200 + (i % 7) * 90, 150 + (i % 5) * 60));
     const { sheets, tooLarge } = packPieces(pieces, 2500, 1250, 4, 10);
     expect(tooLarge).toHaveLength(0);
@@ -108,11 +108,11 @@ describe("Zuschnitt", () => {
     }
     expect(count).toBe(30);
   });
-  it("Maserung: nicht drehbare Teile liegen längs", () => {
+  it("grain: non-rotatable parts stay lengthwise", () => {
     const { sheets } = packPieces([piece(1000, 300, false), piece(1200, 400, false)], 2500, 1250, 4, 10);
     for (const pl of sheets.flatMap((s) => s.placements)) expect(pl.rotated).toBe(false);
   });
-  it("zu große Teile werden gemeldet", () => {
+  it("oversized parts are reported", () => {
     expect(packPieces([piece(2600, 300)], 2500, 1250, 4, 10).tooLarge).toHaveLength(1);
   });
   it.each(PRESETS.map((x) => x.id))("Preset %s: alle Platten verplant", (id) => {
@@ -125,7 +125,7 @@ describe("Zuschnitt", () => {
   });
 });
 
-describe("Zulassungs-Check", () => {
+describe("Registration check", () => {
   it.each(PRESETS.map((x) => x.id))("Preset %s: Pflichtausstattung erkannt", (id) => {
     const p = buildPresetProject(id);
     const checks = computeRegistration(p, ms(p), geom(p));
@@ -137,7 +137,7 @@ describe("Zulassungs-Check", () => {
     expect(st.payload).toBe("ok");
     expect(st.fixed).toBe("check");
   });
-  it("leeres Projekt: Pflichtpunkte fehlen", () => {
+  it("empty project: mandatory items are missing", () => {
     const p = createProject();
     const st = Object.fromEntries(computeRegistration(p, ms(p), geom(p)).map((c) => [c.id, c.status]));
     expect(st.bed).toBe("fail");
@@ -146,8 +146,8 @@ describe("Zulassungs-Check", () => {
   });
 });
 
-describe("Bauanleitung und PDF", () => {
-  it("Reihenfolge: Vorbereitung → Dämmung → Verkleidung → Möbel → Abschluss", () => {
+describe("Build instructions and PDF", () => {
+  it("order: preparation → insulation → lining → furniture → finish", () => {
     const p = buildPresetProject("klappsofa");
     const steps = buildInstructions(p);
     const phases = steps.map((s) => s.phase);
@@ -159,7 +159,7 @@ describe("Bauanleitung und PDF", () => {
     expect(furniture.length).toBeGreaterThanOrEqual(2);
     expect(furniture.every((s) => s.parts.length > 0)).toBe(true);
   });
-  it("PDF wird erzeugt", async () => {
+  it("PDF is generated", async () => {
     const p = buildPresetProject("rocknroll");
     const blob = instructionsPdf({ projectName: p.meta.name, vehicle: "Toyota Proace City L2", steps: buildInstructions(p), weight: computeWeight(p, ms(p), geom(p)), power: computePower(p), registration: computeRegistration(p, ms(p), geom(p)), cut: computeCutPlan(p) });
     const head = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()).slice(0, 5));
@@ -167,13 +167,13 @@ describe("Bauanleitung und PDF", () => {
     expect(blob.size).toBeGreaterThan(5000);
     expect((await cutPlanPdf(computeCutPlan(p), "x").arrayBuffer()).byteLength).toBeGreaterThan(2000);
   });
-  it("PDF-Zeichensatz", () => {
+  it("PDF character set", () => {
     expect(pdfSafe("≥ 30 % → LiFePO₄ äöüß €")).toBe(">= 30 % -> LiFePO4 äöüß €");
   });
 });
 
-describe("Teilen per Link", () => {
-  it("Rundreise inkl. Planungsdaten", async () => {
+describe("Share via link", () => {
+  it("round trip including planning data", async () => {
     const p = buildPresetProject("laengssofa");
     p.planning = { weight: { axleFrontMaxKg: 1250 }, registration: { fixed: true } };
     const code = await encodeShare(p);
@@ -185,12 +185,12 @@ describe("Teilen per Link", () => {
     expect(back.planning?.registration?.fixed).toBe(true);
     expect(code.length).toBeLessThan(60000);
   });
-  it("Fragment-Kodierung", () => {
+  it("fragment encoding", () => {
     const c = "ab-_cd__-x";
     expect(fragmentToCode(codeToFragment(c))).toBe(c);
     expect(extractShareCode("nichts")).toBeNull();
   });
-  it("Projektdatei behält Planungsdaten", () => {
+  it("project file keeps planning data", () => {
     const p = createProject();
     p.planning = { power: { solarW: 100, consumers: [] }, cut: { kerf: 3 } };
     const back = parseProjectFile(serializeProject(p));

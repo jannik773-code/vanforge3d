@@ -23,8 +23,8 @@ function worldAnchor(p: Project, id: string) {
   return v;
 }
 
-describe("Befestiger", () => {
-  it("Katalog: eindeutige IDs, plausible Normmaße und Gewichte", () => {
+describe("Fasteners", () => {
+  it("catalogue: unique ids, plausible standard sizes and weights", () => {
     expect(new Set(FASTENERS.map((f) => f.id)).size).toBe(FASTENERS.length);
     for (const f of FASTENERS) {
       expect(f.headD).toBeGreaterThan(f.d);
@@ -39,7 +39,7 @@ describe("Befestiger", () => {
     expect(fastenerGrams(findFastener("spax-4x35")!)).toBeLessThan(4);
   });
 
-  it("sitzt mit dem Kopf auf der getroffenen Fläche, Achse entlang der Normale", () => {
+  it("sits with its head on the hit surface, axis along the normal", () => {
     const p = createProject();
     const f = addFastener(p, "iso7380-m6x20", { parentId: null, at: { x: -700, y: 900, z: 600 }, normal: { x: 1, y: 0, z: 0 } })!;
     const a = worldAnchor(p, f.id);
@@ -50,7 +50,7 @@ describe("Befestiger", () => {
     expect(f.category).toBe("hardware");
   });
 
-  it("auf einem Bauteil: bewegt sich mit dem Bauteil", () => {
+  it("on a part: moves with the part", () => {
     const p = createProject();
     const panel = addPanel(p, { position: { x: 0, y: 500, z: 100 } });
     const f = addFastener(p, "spax-4x30", { parentId: panel.id, at: { x: 100, y: 600, z: 115 }, normal: { x: 0, y: 0, z: 1 } })!;
@@ -61,7 +61,7 @@ describe("Befestiger", () => {
     expect(worldAnchor(p, f.id).x).toBeCloseTo(100, 6);
   });
 
-  it("bleibt bei Neuberechnung des Möbels erhalten", () => {
+  it("survives regeneration of the furniture", () => {
     const p = createProject();
     const c = addCabinet(p, defaultCabinetParams(), { position: { x: -200, y: 800, z: 0 } });
     const side = p.nodes.find((n) => n.parentId === c.id && n.type === "part") as PartNode;
@@ -74,7 +74,7 @@ describe("Befestiger", () => {
     expect(worldAnchor(p, f.id).distanceTo(before)).toBeLessThan(1e-6);
   });
 
-  it("Typ tauschen behält den Sitz, Reihe setzt Kopien im Abstand", () => {
+  it("changing the type keeps the seat, a row places copies at a spacing", () => {
     const p = createProject();
     const f = addFastener(p, "rivnut-m6", { parentId: null, at: { x: 0, y: 1000, z: 0 }, normal: { x: 0, y: 0, z: 1 } })!;
     changeFastener(p, f.id, "rivnut-m8");
@@ -85,7 +85,7 @@ describe("Befestiger", () => {
     expect(worldAnchor(p, ids[3]!).y).toBeCloseTo(1400, 6);
   });
 
-  it("Stückliste zählt je Typ, Packungsempfehlung, CSV, Gewicht", () => {
+  it("BOM counts per type, pack recommendation, CSV, weight", () => {
     const p = createProject();
     for (let i = 0; i < 12; i++) addFastener(p, "spax-4x30", { parentId: null, at: { x: i * 10, y: 500, z: 0 }, normal: { x: 0, y: 0, z: 1 } });
     addFastener(p, "rivnut-m6", { parentId: null, at: { x: 0, y: 900, z: 0 }, normal: { x: 0, y: 0, z: 1 } });
@@ -101,7 +101,7 @@ describe("Befestiger", () => {
     expect(bomToCsv(bom, "T")).toContain("Spanplattenschraube 4 × 30");
   });
 
-  it("Datei speichern/laden behält Befestiger", () => {
+  it("save/load keeps fasteners", () => {
     const p = createProject();
     const panel = addPanel(p);
     addFastener(p, "rivet-4.8x12-alu", { parentId: panel.id, at: { x: 10, y: 510, z: 15 }, normal: { x: 0, y: 0, z: 1 } });
@@ -111,7 +111,7 @@ describe("Befestiger", () => {
     expect(f.parentId).toBe(panel.id);
   });
 
-  it("keine Kollisionsmeldung für Befestiger im Blech; Bauanleitung listet sie", () => {
+  it("no collision warning for fasteners in sheet metal; build instructions list them", () => {
     const p = createProject();
     addFastener(p, "rivnut-m6", { parentId: null, at: { x: 0, y: 1000, z: 0 }, normal: { x: 0, y: 0, z: 1 } });
     const def = getDefinition(p.vehicle.definitionId)!;

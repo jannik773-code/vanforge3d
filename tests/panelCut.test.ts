@@ -15,20 +15,20 @@ import { cutPlanPdf } from "../src/io/pdf";
 const ms = (p: Project) => resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides);
 const geom = (p: Project) => buildVehicleGeometry(ms(p), p.layers);
 
-describe("Freier Zuschnitt", () => {
-  it("abgerundetes Rechteck: Fläche = w·h − (4 − π)·r²", () => {
+describe("Free panel cut", () => {
+  it("rounded rectangle: area = w·h − (4 − π)·r²", () => {
     const c = { outline: rectOutline(600, 400, 50) };
     expect(cutAreaMm2(c)).toBeCloseTo(600 * 400 - (4 - Math.PI) * 2500, -2);
     expect(flattenOutline(c.outline).length).toBeGreaterThan(40);
   });
-  it("Ausschnitte verringern die Fläche, liegen sie außerhalb, gibt es einen Hinweis", () => {
+  it("cut-outs reduce the area; cut-outs outside give a warning", () => {
     const c = { outline: rectOutline(600, 400), holes: [{ id: "h", kind: "circle" as const, u: 300, v: 200, w: 68, h: 68 }] };
     expect(cutAreaMm2(c)).toBeCloseTo(240000 - Math.PI * 34 * 34, -2);
     expect(validateCut(c)).toEqual([]);
     expect(validateCut({ ...c, holes: [{ ...c.holes[0]!, u: 590 }] })).toHaveLength(1);
     expect(validateCut({ outline: [{ u: 0, v: 0 }, { u: 100, v: 100 }, { u: 100, v: 0 }, { u: 0, v: 100 }] })[0]).toMatch(/überkreuzt/);
   });
-  it("setPanelCut normiert die Kontur, passt Maße an und hält die Lage im Raum", () => {
+  it("setPanelCut normalises the outline, adjusts size and keeps the world position", () => {
     const p = createProject();
     const n = addPanel(p, { size: { x: 15, y: 800, z: 600 }, thicknessAxis: "x", position: { x: -700, y: 500, z: 100 } });
     setPanelCut(n, { outline: [{ u: 100, v: 50 }, { u: 500, v: 50 }, { u: 500, v: 450 }, { u: 100, v: 450, r: 40 }] });
@@ -39,7 +39,7 @@ describe("Freier Zuschnitt", () => {
     setPanelCut(n, { outline: rectOutline(400, 400) });
     expect(n.cut).toBeUndefined();
   });
-  it("Maßänderung skaliert die Kontur mit, Spiegeln spiegelt sie", () => {
+  it("resizing scales the outline, mirroring mirrors it", () => {
     const p = createProject();
     const n = addPanel(p, { size: { x: 600, y: 400, z: 15 }, cut: templateCut("notch", 600, 400, { a: 200, b: 100 }) });
     resizePart(n, "x", 1200);
@@ -48,7 +48,7 @@ describe("Freier Zuschnitt", () => {
     mirrorAcrossCenter(p, n.id);
     expect(n.cut!.outline.some((q) => q.u === 400)).toBe(true);
   });
-  it("wird gespeichert und geladen (ältere Dateien ohne Zuschnitt bleiben gültig)", () => {
+  it("is saved and loaded (older files without cut stay valid)", () => {
     const p = createProject();
     addPanel(p, { size: { x: 600, y: 400, z: 15 }, cut: { outline: rectOutline(600, 400, 30), holes: [{ id: "h1", kind: "rect", u: 300, v: 200, w: 100, h: 60, r: 5 }] }, mount: "body" });
     const back = parseProjectFile(serializeProject(p));
@@ -56,7 +56,7 @@ describe("Freier Zuschnitt", () => {
     expect(n.type === "part" && n.cut?.holes?.[0]?.w).toBe(100);
     expect(n.type === "part" && n.mount).toBe("body");
   });
-  it("Stückliste, Gewicht und Zuschnittplan kennen die Kontur", () => {
+  it("BOM, weight and cut list know the outline", () => {
     const p = createProject();
     const n = addPanel(p, { name: "Feld", size: { x: 15, y: 1000, z: 500 }, thicknessAxis: "x", cut: templateCut("rounded", 1000, 500, { r: 80 }) });
     const plain = addPanel(p, { name: "Rechteck", size: { x: 15, y: 1000, z: 500 }, thicknessAxis: "x" });
@@ -76,7 +76,7 @@ describe("Freier Zuschnitt", () => {
     expect(cutPlanPdf(plan, "Test").size).toBeGreaterThan(1000);
     expect(describeCut(undefined)).toBe("Rechteck");
   });
-  it("Kollision nutzt die Kontur: Ausklinkung über dem Radkasten ist frei", () => {
+  it("collision uses the outline: notch above the wheel arch is clear", () => {
     const p = createProject();
     const g = geom(p);
     const panels = buildWallCladding(g, ms(p), "full", 4);
@@ -89,7 +89,7 @@ describe("Freier Zuschnitt", () => {
     expect(analyzeStatic(p, g).some((i) => i.nodeId === n.id && i.otherSolidId === "arch-left")).toBe(true);
     expect(cutBoxes({ size: { x: 4, y: notched!.w, z: notched!.h }, thicknessAxis: "x", cut: notched!.cut! }).length).toBeGreaterThan(1);
   });
-  it("Blechfelder: Platten mit runden Ecken, rechts nur hinter der Schiebetür", () => {
+  it("wall fields: panels with rounded corners, right side only behind the sliding door", () => {
     const p = createProject();
     const g = geom(p);
     const f = wallFields(g, ms(p));
@@ -100,7 +100,7 @@ describe("Freier Zuschnitt", () => {
     const side = g.solids.find((s) => s.id === "opening-side")!;
     expect(panels.filter((x) => x.side === "right").every((x) => x.y + x.w <= side.matrix.elements[13]!)).toBe(true);
   });
-  it("Armaflex ankleben: liegt flächig am Blech, keine Abstandswarnung", () => {
+  it("gluing Armaflex: lies flat on the sheet metal, no clearance warning", () => {
     const p = createProject();
     const g = geom(p);
     const n = addPanel(p, { size: { x: 300, y: 500, z: 19 }, materialId: "armaflex-sk", position: { x: 0, y: 800, z: 1000 } });
@@ -115,8 +115,8 @@ describe("Freier Zuschnitt", () => {
   });
 });
 
-describe("Armaflex-Verbrauch", () => {
-  it("nach Stärke aufgeteilt, Zuschnitte netto", async () => {
+describe("Armaflex consumption", () => {
+  it("split by thickness, net cut pieces", async () => {
     const { armaflexUsage } = await import("../src/core/insulation");
     const p = createProject();
     const g = geom(p);

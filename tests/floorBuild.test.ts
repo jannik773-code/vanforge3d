@@ -10,8 +10,8 @@ import { buildPresetProject } from "../src/examples/presets";
 
 const geom = (p: Project) => buildVehicleGeometry(resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides), p.layers);
 
-describe("Bodenaufbau: Platte auf Lattung mit Armaflex", () => {
-  it("verteilt Latten mit Randlatten und höchstens dem Achsabstand", () => {
+describe("Floor build-up: board on battens with Armaflex", () => {
+  it("spreads battens with edge battens and at most the given spacing", () => {
     const { battens, gaps } = battenLayout(0, 2000, 40, 400);
     expect(battens[0]![0]).toBe(0);
     expect(battens.at(-1)![1]).toBeCloseTo(2000, 6);
@@ -22,7 +22,7 @@ describe("Bodenaufbau: Platte auf Lattung mit Armaflex", () => {
     expect(sum).toBeCloseTo(2000, 6);
   });
 
-  it("spart die Radkästen aus und reicht zwischen den Heckpfosten bis zur Ladekante", () => {
+  it("notches the wheel arches and reaches the load sill between the rear pillars", () => {
     const r = floorOutline({ hw: 815, L: 2167, rDepth: 60, rearHalf: 600, archHalf: 614.5, ay0: 400, ay1: 1200 });
     const mid = r.find((x) => x.key === "mitte")!;
     expect(mid.x1).toBeCloseTo(614.5);
@@ -30,7 +30,7 @@ describe("Bodenaufbau: Platte auf Lattung mit Armaflex", () => {
     expect(r[0]!.key).toBe("vorne");
   });
 
-  it("Bodenplatte einschalten ergänzt die Lattung und hebt den fertigen Boden", () => {
+  it("enabling a floor board adds battens and raises the finished floor", () => {
     const p = createProject();
     p.layers.find((l) => l.id === "floorboard")!.enabled = true;
     const note = ensureFloorSupport(p);
@@ -62,7 +62,7 @@ describe("Bodenaufbau: Platte auf Lattung mit Armaflex", () => {
     expect(ensureFloorSupport(p)).toBeNull();
   });
 
-  it("Gewicht, Zuschnitt und Bauanleitung kennen die Latten", () => {
+  it("weight, cut list and build instructions know the battens", () => {
     const p = buildPresetProject("klappsofa", "day");
     const g = geom(p);
     const cuts = battenCuts(p, g.solids);
@@ -75,7 +75,7 @@ describe("Bodenaufbau: Platte auf Lattung mit Armaflex", () => {
     expect(steps.some((s) => /Latten/.test(s.title) && s.text.some((t) => /Zuschnitt/.test(t)))).toBe(true);
   });
 
-  it("ältere Projekte: Armaflex unter der Holzplatte wird zur Lattung, abgeschaltete bleibt aus", () => {
+  it("older projects: Armaflex under the board becomes battens, disabled battens stay off", () => {
     const p = buildPresetProject("klappsofa", "day");
     const ins = p.layers.find((l) => l.id === "ins-floor")!;
     delete ins.battens;
