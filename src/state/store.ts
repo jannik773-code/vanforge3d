@@ -42,6 +42,8 @@ export interface UiState {
   cabinetPreset: string | null;
   /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
   sketchTool: SketchTool | null;
+  /** Befestiger setzen: gewählter Typ (core/fasteners.ts), null = aus */
+  fastenerTool: string | null;
   sketchPlane: SketchPlane;
   sketchColor: string;
   /** Durchsichtigkeit des Außenblechs in % (0 = geschlossenes Auto, nicht durchsichtig) */
@@ -163,6 +165,7 @@ export const useStore = create<State>((set, get) => ({
     dialog: null,
     cabinetPreset: null,
     sketchTool: null,
+    fastenerTool: null,
     sketchPlane: { kind: "floor", offset: 0 },
     sketchColor: "#e0532f",
     bodyTransparency: 80,

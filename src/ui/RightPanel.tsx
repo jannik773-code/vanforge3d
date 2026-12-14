@@ -1,13 +1,16 @@
 import { generateCabinet } from "../core/generators";
 import { PANEL_THICKNESS_PRESETS } from "../core/materials";
 import type { Axis, CabinetParams, GroupNode, PartNode, Project, SceneNode, Transform } from "../core/model";
-import { findNode, regenerate } from "../core/project";
+import { fastenerAnchor, findNode, regenerate } from "../core/project";
+import { FASTENERS, FASTENER_KIND_LABEL, FINISH_LABEL, fastenerGrams, findFastener, type FastenerKind } from "../core/fasteners";
+import { Matrix4, Vector3 } from "three";
+import { useState } from "react";
 import { useAnalysis } from "../state/derived";
 import { useStore } from "../state/store";
 import { NumberField, fmtNum } from "./NumberField";
-import { isGenerated } from "./actions";
+import { actions, isGenerated } from "./actions";
 import type { CollisionIssue, MotionResult } from "../core/analysis";
-import { descendantIds } from "../core/transforms";
+import { descendantIds, indexNodes, transformToMatrix, worldMatrix } from "../core/transforms";
 import { findProduct } from "../core/products";
 import { useDrawerTemplates } from "../core/drawerTemplates";
 import { MaterialPicker } from "./MaterialPicker";
@@ -36,6 +39,117 @@ function ProductInfo({ id, size }: { id: string; size: { x: number; y: number; z
         <span>Lüftungsabstände laut Bedienungsanleitung zusätzlich einplanen.</span>
       </div>
     </div>
+  );
+}
+
+/** Gesetzte Schraube/Niete: Typ tauschen, Lage auf der Fläche, Reihe erzeugen */
+function FastenerEditor({ node, project }: { node: PartNode; project: Project }) {
+  const f = findFastener(node.fastenerId)!;
+  const [count, setCount] = useState(4);
+  const [spacing, setSpacing] = useState(100);
+  const kinds = [...new Set(FASTENERS.map((x) => x.kind))] as FastenerKind[];
+  const anchor = fastenerAnchor(node);
+  const parent = node.parentId ? findNode(project, node.parentId) : undefined;
+  // Welche Fahrzeugachse entspricht ungefähr den beiden Richtungen in der Fläche?
+  const dirLabel = (dir: "u" | "v") => {
+    const index = indexNodes(project.nodes);
+    const m = worldMatrix(node.id, index);
+    const v = new Vector3(dir === "u" ? 1 : 0, dir === "v" ? 1 : 0, 0).transformDirection(m);
+    const a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)];
+    const i = a.indexOf(Math.max(...a));
+    const sign = [v.x, v.y, v.z][i]! >= 0;
+    return ["X (" + (sign ? "nach rechts" : "nach links") + ")", "Y (" + (sign ? "nach vorne" : "nach hinten") + ")", "Z (" + (sign ? "nach oben" : "nach unten") + ")"][i]!;
+  };
+  const move = (dx: number, dy: number) =>
+    useStore.getState().commit("Befestiger verschieben", (d) => {
+      const n = findNode(d, node.id);
+      if (!n || n.type !== "part") return;
+      const m = transformToMatrix(n.transform);
+      const v = new Vector3(dx, dy, 0).transformDirection(m).multiplyScalar(Math.hypot(dx, dy));
+      n.transform.position = { x: n.transform.position.x + v.x, y: n.transform.position.y + v.y, z: n.transform.position.z + v.z };
+    });
+  const index = indexNodes(project.nodes);
+  const world = anchor ? new Vector3(anchor.at.x, anchor.at.y, anchor.at.z).applyMatrix4(node.parentId ? worldMatrix(node.parentId, index) : new Matrix4()) : null;
+  return (
+    <section data-testid="fastener-editor">
+      <div className="kv">
+        <span>Bauteilnummer</span>
+        <b data-testid="part-no">{node.partNo}</b>
+      </div>
+      <label className="field">
+        <span className="field-label">Befestiger</span>
+        <select value={f.id} disabled={node.locked} onChange={(e) => actions.changeFastenerType(node.id, e.target.value)} data-testid="fastener-select">
+          {kinds.map((k) => (
+            <optgroup key={k} label={FASTENER_KIND_LABEL[k]}>
+              {FASTENERS.filter((x) => x.kind === k).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label} ({FINISH_LABEL[x.finish]})
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <div className="derived product-info" data-testid="fastener-info">
+        <div className="kv">
+          <b>{f.norm}</b>
+          <span className={`badge st-${f.status}`}>{STATUS_TEXT[f.status]}</span>
+        </div>
+        <div>
+          {FINISH_LABEL[f.finish]} · Ø {fmtNum(f.d, 1)} mm{f.length ? ` × ${fmtNum(f.length, 1)} mm` : ""} · Kopf Ø {fmtNum(f.headD, 1)} mm · {fmtNum(fastenerGrams(f), 2)} g
+        </div>
+        <div className="meas-meta">
+          {f.drill && <span>Bohrung Ø {fmtNum(f.drill, 1)} mm</span>}
+          {f.grip && <span>{f.grip}</span>}
+          <span>Verwendung: {f.use}</span>
+          <span>
+            Richtpreis ca. {fmtNum(f.priceEach, 2)} €/Stück (Packung {f.pack} Stück, GESCHÄTZT). Maße nach Norm (ABGELEITET).
+          </span>
+        </div>
+      </div>
+      <div className="kv">
+        <span>Sitzt auf</span>
+        <b>{parent ? parent.name : "Karosserie"}</b>
+      </div>
+      {world && (
+        <div className="kv">
+          <span>Lage (Fahrzeug)</span>
+          <b data-testid="fastener-pos">
+            X {fmtNum(world.x, 1)} · Y {fmtNum(world.y, 1)} · Z {fmtNum(world.z, 1)}
+          </b>
+        </div>
+      )}
+      {!node.locked && (
+        <>
+          <h4>Auf der Fläche verschieben (mm)</h4>
+          <div className="presets">
+            {([["u", 1, 0], ["u", -1, 0], ["v", 0, 1], ["v", 0, -1]] as const).map(([d, dx, dy]) => (
+              <button key={`${d}${dx}${dy}`} onClick={() => move(dx * 10, dy * 10)} title={`10 mm entlang ${dirLabel(d)}${dx + dy < 0 ? " zurück" : ""}`}>
+                {d === "u" ? (dx > 0 ? "→" : "←") : dy > 0 ? "↑" : "↓"} 10
+              </button>
+            ))}
+          </div>
+          <p className="hint">→/← verschiebt entlang {dirLabel("u")}, ↑/↓ entlang {dirLabel("v")}. Neu setzen geht schneller: Typ in der Bibliothek wählen und auf die Fläche klicken.</p>
+          <h4>Reihe setzen</h4>
+          <div className="grid3">
+            <NumberField label="Anzahl" value={count} min={2} step={1} onCommit={(v) => setCount(Math.max(2, Math.round(v)))} testId="row-count" />
+            <NumberField label="Abstand" value={spacing} min={1} step={10} onCommit={(v) => setSpacing(v)} testId="row-spacing" />
+          </div>
+          <div className="presets">
+            <button onClick={() => actions.fastenerRow(node.id, count, spacing, "u")} data-testid="row-u">
+              Reihe entlang {dirLabel("u")}
+            </button>
+            <button onClick={() => actions.fastenerRow(node.id, count, -spacing, "u")}>Gegenrichtung</button>
+          </div>
+          <div className="presets">
+            <button onClick={() => actions.fastenerRow(node.id, count, spacing, "v")} data-testid="row-v">
+              Reihe entlang {dirLabel("v")}
+            </button>
+            <button onClick={() => actions.fastenerRow(node.id, count, -spacing, "v")}>Gegenrichtung</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -405,16 +519,17 @@ export function RightPanel() {
             </label>
             <div className="kv">
               <span>Typ</span>
-              <b>{primary.type === "part" ? (primary.category === "panel" ? "Holzplatte" : primary.category === "hardware" ? "Beschlag" : "Körper") : primary.joint ? "Bewegliche Baugruppe" : primary.generator ? "Parametrisches Möbel" : "Baugruppe"}</b>
+              <b>{primary.type === "part" ? (primary.category === "panel" ? "Holzplatte" : primary.fastenerId ? "Befestiger" : primary.category === "hardware" ? "Beschlag" : "Körper") : primary.joint ? "Bewegliche Baugruppe" : primary.generator ? "Parametrisches Möbel" : "Baugruppe"}</b>
             </div>
             {primary.locked && <p className="hint">Gesperrt – zum Bearbeiten im Projektbaum entsperren.</p>}
-            {!primary.locked && !isGenerated(primary.id) && (
+            {primary.type === "part" && primary.fastenerId && <FastenerEditor node={primary} project={project} />}
+            {!(primary.type === "part" && primary.fastenerId) && !primary.locked && !isGenerated(primary.id) && (
               <p className="hint move-hint">
                 <b>Verschieben:</b> Möbel mit gedrückter rechter Maustaste ziehen (mit Strg oder Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch.
               </p>
             )}
-            {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && <TransformEditor node={primary} expert={expert} />}
-            {primary.type === "part" && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
+            {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && !(primary.type === "part" && primary.fastenerId) && <TransformEditor node={primary} expert={expert} />}
+            {primary.type === "part" && !primary.fastenerId && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
             {primary.type === "group" && primary.generator && <CabinetEditor node={primary} expert={expert} />}
             {jointNode && <JointEditor node={jointNode} expert={expert} motion={motion.find((m) => m.jointId === jointNode!.id)} />}
             <DayNightEditor node={primary} jointNode={jointNode} />

@@ -65,6 +65,7 @@ const part = z.object({
   role: z.string().optional(),
   isHandle: z.boolean().optional(),
   productId: z.string().optional(),
+  fastenerId: z.string().optional(),
 });
 const group = z.object({ ...base, type: z.literal("group"), generator: cabinetParamsSchema.optional(), joint: joint.optional(), role: z.string().optional() });
 

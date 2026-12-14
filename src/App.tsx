@@ -107,14 +107,15 @@ function useKeyboard() {
       else if (k === "n") st.setUi({ dialog: "newPart" });
       else if (k === "escape") {
         if (st.ui.dialog) st.setUi({ dialog: null });
+        else if (st.ui.fastenerTool) st.setUi({ fastenerTool: null });
         else if (st.ui.sketchTool) st.setUi({ sketchTool: null });
         else if (st.ui.measureMode) st.setUi({ measureMode: false, measurePoints: [] });
         else st.select([]);
       } else if (k === "f") st.setUi({ focusNonce: st.ui.focusNonce + 1 });
       else if (k === "v") st.setUi({ transformMode: "translate" });
       else if (k === "t") st.setUi({ transformMode: "rotate" });
-      else if (k === "b") st.setUi({ sketchTool: st.ui.sketchTool ? null : "line", measureMode: false, measurePoints: [] });
-      else if (k === "m") st.setUi({ measureMode: !st.ui.measureMode, measurePoints: [] });
+      else if (k === "b") st.setUi({ sketchTool: st.ui.sketchTool ? null : "line", fastenerTool: null, measureMode: false, measurePoints: [] });
+      else if (k === "m") st.setUi({ measureMode: !st.ui.measureMode, measurePoints: [], fastenerTool: null });
       else if (k === "k") {
         const on = !st.ui.collisionEnabled;
         st.setUi({ collisionEnabled: on });

@@ -134,6 +134,8 @@ export interface PartNode extends NodeBase {
   isHandle?: boolean;
   /** Fertiges Kaufteil (core/products.ts): Gewicht und Quelle laut Hersteller. */
   productId?: string;
+  /** Befestiger (core/fasteners.ts): Schraube, Niete, Einnietmutter … – sitzt auf dem Elternteil bzw. der Karosserie */
+  fastenerId?: string;
 }
 
 export interface GroupNode extends NodeBase {

@@ -78,7 +78,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         const st = useStore.getState();
-        if (st.ui.sketchTool) return;
+        if (st.ui.sketchTool || st.ui.fastenerTool) return;
         if (st.ui.measureMode) {
           e.stopPropagation();
           const p = worldToCad(e.point.clone());
@@ -92,7 +92,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
           if (partPointer.lastTimeStamp !== stamp) select([]);
         }, 0);
       }}
-      userData={{ vehicleSolid: s.id, label: s.label }}
+      userData={{ vehicleSolid: s.id, label: s.label, surfaceProxy: ghost && s.kind !== "opening" && !envelope }}
     >
       {ghost ? (
         // Realistischer Laderaum sichtbar: Planungsquader nur noch als unsichtbare Klickfläche (Messen, Auswahl)

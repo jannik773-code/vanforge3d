@@ -3,6 +3,7 @@ import type { VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { LoadItem, Material, PartNode, Project, WeightSettings } from "./model";
 import { findProduct } from "./products";
+import { fastenerGrams, findFastener } from "./fasteners";
 import { indexNodes, topLevelAncestor, worldMatrix } from "./transforms";
 
 /**
@@ -115,6 +116,8 @@ export function buildItems(project: Project): WeightItem[] {
 export function partMass(n: PartNode, mats: Map<string, Material>): number {
   const product = findProduct(n.productId);
   if (product) return product.weightKg;
+  const fastener = findFastener(n.fastenerId);
+  if (fastener) return fastenerGrams(fastener) / 1000;
   const vol = (n.size.x * n.size.y * n.size.z) / 1e9;
   return vol * (mats.get(n.materialId)?.density ?? 0);
 }

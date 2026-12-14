@@ -87,7 +87,7 @@ export function buildAiContext({ project, measurements, geometry, issues, select
   if (unconfirmed.length) L.push(`Noch geschätzte Fahrzeugmaße (nicht nachgemessen): ${unconfirmed.slice(0, 12).map((m) => `${m.label} ${m.value ?? "?"} ${m.unit}`).join("; ")}.`);
   if (project.layers.length) L.push(`Ausbauschichten: ${project.layers.map((l) => `${l.label} (${l.zone}, ${l.thickness} mm)`).join("; ")}.`);
 
-  const top = project.nodes.filter((n) => n.parentId === null);
+  const top = project.nodes.filter((n) => n.parentId === null && !(n.type === "part" && n.fastenerId));
   L.push("", `Möbel und Teile auf oberster Ebene (${top.length}):`);
   for (const n of top.slice(0, 60)) {
     L.push(`- ${nodeLine(project, n)}`);
@@ -111,6 +111,7 @@ export function buildAiContext({ project, measurements, geometry, issues, select
   const bought = project.nodes.filter((n) => n.type === "part" && n.modeOnly !== "day" && findProduct(n.productId)?.priceEur);
   const boughtSum = bought.reduce((s, n) => s + (findProduct((n as { productId?: string }).productId)!.priceEur ?? 0), 0);
   L.push("", `Stückliste: ${bom.rows.length} Positionen, Ausbaugewicht geschätzt ${de(bom.totalWeightKgEstimated, 1)} kg. Kaufteile mit Preis: ${de(boughtSum)} €.`);
+  if (bom.fasteners.length) L.push(`Gesetzte Befestiger: ${bom.fasteners.map((f) => `${f.count}× ${f.spec.label} (${f.where.join(", ")})`).join("; ")}.`);
   if (bom.materialAreas.length) L.push(`Plattenbedarf: ${bom.materialAreas.map((m) => `${m.materialName} ${m.thickness} mm: ${de(m.areaM2, 2)} m²${m.sheets ? ` (${m.sheets} Platten)` : ""}`).join("; ")}.`);
   if (project.meta.notes.trim()) L.push(`Projektnotizen: ${project.meta.notes.trim().slice(0, 3000)}`);
 

@@ -14,8 +14,9 @@ import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCa
 import { findNode } from "../core/project";
 import { formatMm } from "../core/units";
 import { SketchLayer } from "./SketchLayer";
+import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
-import { SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
+import { FastenerBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
@@ -459,7 +460,7 @@ export function Viewport() {
           }
         }}
         onPointerMissed={(e) => {
-          if (e.button === 0 && !useStore.getState().ui.measureMode) useStore.getState().select([]);
+          if (e.button === 0 && !useStore.getState().ui.measureMode && !useStore.getState().ui.fastenerTool) useStore.getState().select([]);
         }}
       >
         <color attach="background" args={[bg]} />
@@ -492,6 +493,7 @@ export function Viewport() {
           <NodesView />
           <MeasureOverlay />
           <SketchLayer />
+          <FastenerPlacer />
         </group>
         <SelectionGizmo />
         <GizmoHelper alignment="bottom-right" margin={[70, 70]}>
@@ -499,6 +501,7 @@ export function Viewport() {
         </GizmoHelper>
       </Canvas>
       <SketchPalette />
+      <FastenerBar />
       <VehicleControls />
       <div className="axis-legend">
         X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte

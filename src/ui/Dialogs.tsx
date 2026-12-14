@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { battenCuts } from "../core/floorBuild";
 import { computeBom } from "../core/bom";
+import { FINISH_LABEL } from "../core/fasteners";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { addCabinet, addPanel, addSolid } from "../core/project";
@@ -232,6 +233,42 @@ export function BomDialog() {
           ))}
         </tbody>
       </table>
+      {bom.fasteners.length > 0 && (
+        <>
+          <h4>Schrauben, Nieten &amp; Befestiger</h4>
+          <table className="bom" data-testid="bom-fasteners">
+            <thead>
+              <tr>
+                <th>Befestiger</th>
+                <th>Norm / Bauform</th>
+                <th>Ausführung</th>
+                <th>Gesetzt</th>
+                <th>Kaufen*</th>
+                <th>Richtpreis*</th>
+                <th>Sitzt in</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bom.fasteners.map((f) => (
+                <tr key={f.spec.id}>
+                  <td>{f.spec.label}</td>
+                  <td>{f.spec.norm}</td>
+                  <td>{FINISH_LABEL[f.spec.finish]}</td>
+                  <td>{f.count}</td>
+                  <td>
+                    {f.packs} × {f.spec.pack} Stk.
+                  </td>
+                  <td>{fmtNum(f.costEur, 2)} €</td>
+                  <td>{f.where.join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint" data-testid="bom-fasteners-sum">
+            {bom.fasteners.reduce((s, f) => s + f.count, 0)} Befestiger gesetzt · {fmtNum(bom.fasteners.reduce((s, f) => s + f.gramsTotal, 0) / 1000, 2)} kg · Packungen ca. {fmtNum(bom.fasteners.reduce((s, f) => s + f.costEur, 0), 2)} € (*Bedarf + 10 % Reserve auf volle Packungen, Richtpreise GESCHÄTZT).
+          </p>
+        </>
+      )}
       <h4>Materialbedarf (Platten)</h4>
       <table className="bom">
         <thead>
