@@ -95,8 +95,8 @@ describe("Freier Zuschnitt", () => {
     const f = wallFields(g, ms(p));
     expect(f.filter((x) => x.side === "left").length).toBeGreaterThanOrEqual(2);
     const panels = buildWallCladding(g, ms(p), "fields", 4);
-    expect(panels).toHaveLength(f.length);
-    expect(panels.every((x) => x.cut && (x.cut.outline[0]!.r ?? 0) > 0)).toBe(true);
+    expect(panels).toHaveLength(f.length + f.filter((x) => x.split).length);
+    expect(panels.every((x) => x.cut && x.cut.outline.some((q) => (q.r ?? 0) > 0))).toBe(true);
     const side = g.solids.find((s) => s.id === "opening-side")!;
     expect(panels.filter((x) => x.side === "right").every((x) => x.y + x.w <= side.matrix.elements[13]!)).toBe(true);
   });

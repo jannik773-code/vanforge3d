@@ -1,7 +1,6 @@
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { Material, PanelCut, PanelCutPoint, Project } from "./model";
-import { rectOutline } from "./panelCut";
 
 /**
  * Wandverkleidung als einzelne Zuschnittplatten (statt einer durchgehenden Schicht):
@@ -32,6 +31,8 @@ export interface WallField {
   z0: number;
   z1: number;
   r: number;
+  /** breites Feld mit senkrechter Mittelsicke (zwei Teilfelder) */
+  split: boolean;
 }
 
 interface WallFrame {
@@ -95,7 +96,7 @@ export function wallFields(geometry: VehicleGeometry, measurements: Map<string, 
       const z0 = Math.max(380, f.aH + 120);
       const z1 = f.zTaper - 90;
       if (z1 - z0 < 100) return;
-      out.push({ side, y0, y1, z0, z1, r: 80 });
+      out.push({ side, y0, y1, z0, z1, r: 80, split: y1 - y0 > 400 });
     });
   }
   return out;
@@ -129,20 +130,33 @@ export function buildWallCladding(geometry: VehicleGeometry, measurements: Map<s
   const out: CladdingPanel[] = [];
   if (mode === "fields") {
     const count = { left: 0, right: 0 };
+    const bead = 22; // halbe Breite der Mittelsicke
     for (const fl of wallFields(geometry, measurements)) {
-      const w = r1(fl.y1 - fl.y0 - 2 * inset);
       const h = r1(fl.z1 - fl.z0 - 2 * inset);
-      count[fl.side] += 1;
-      out.push({
-        name: `Wandfeld ${fl.side === "left" ? "links" : "rechts"} ${count[fl.side]}`,
-        side: fl.side,
-        x: xOf(fl.side),
-        y: r1(fl.y0 + inset),
-        z: r1(fl.z0 + inset),
-        w,
-        h,
-        cut: { outline: rectOutline(w, h, Math.max(0, fl.r - inset)) },
-      });
+      const r = Math.max(0, fl.r - inset);
+      const cy = (fl.y0 + fl.y1) / 2;
+      // geteiltes Feld: zwei Platten, außen rund, an der Sicke gerade
+      const parts: { y0: number; y1: number; rl: number; rr: number }[] = fl.split
+        ? [
+            { y0: fl.y0 + inset, y1: cy - bead, rl: r, rr: 0 },
+            { y0: cy + bead, y1: fl.y1 - inset, rl: 0, rr: r },
+          ]
+        : [{ y0: fl.y0 + inset, y1: fl.y1 - inset, rl: r, rr: r }];
+      for (const p of parts) {
+        const w = r1(p.y1 - p.y0);
+        count[fl.side] += 1;
+        const pt = (u: number, v: number, rr: number) => (rr > 0 ? { u, v, r: rr } : { u, v });
+        out.push({
+          name: `Wandfeld ${fl.side === "left" ? "links" : "rechts"} ${count[fl.side]}`,
+          side: fl.side,
+          x: xOf(fl.side),
+          y: r1(p.y0),
+          z: r1(fl.z0 + inset),
+          w,
+          h,
+          cut: { outline: [pt(0, 0, p.rl), pt(w, 0, p.rr), pt(w, h, p.rr), pt(0, h, p.rl)] },
+        });
+      }
     }
     return out;
   }
