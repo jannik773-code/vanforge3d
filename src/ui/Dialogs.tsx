@@ -1,3 +1,4 @@
+import { armaflexUsage } from "../core/insulation";
 import { Fragment, useState } from "react";
 import { battenCuts } from "../core/floorBuild";
 import { computeBom } from "../core/bom";
@@ -190,6 +191,42 @@ function FloorBuildTable({ project }: { project: Project }) {
   );
 }
 
+function ArmaflexTable({ project }: { project: Project }) {
+  const { geometry } = useVehicle();
+  const u = armaflexUsage(project, geometry);
+  if (!u.rows.length) return null;
+  return (
+    <>
+      <h4>Armaflex-Verbrauch</h4>
+      <table className="bom" data-testid="armaflex-table">
+        <thead>
+          <tr>
+            <th>Stärke</th>
+            <th>Zuschnitte (aufgeklebt)</th>
+            <th>Schichten (Ausbau)</th>
+            <th>Gesamt</th>
+            <th>Platten 2 × 1 m (Untergrenze)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {u.rows.map((r) => (
+            <tr key={r.thickness}>
+              <td>{fmtNum(r.thickness, 0)} mm</td>
+              <td>{r.pieces ? `${r.pieces} Stück · ${fmtNum(r.piecesM2, 2)} m²` : "–"}</td>
+              <td>{r.layersM2 ? `${fmtNum(r.layersM2, 2)} m²` : "–"}</td>
+              <td>
+                <b>{fmtNum(r.totalM2, 2)} m²</b>
+              </td>
+              <td>{Math.ceil(r.totalM2 / 2)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="hint">Nettofläche ohne Verschnitt; für Zuschnitte zeigt „Planung → Zuschnitt“ die genaue Plattenzahl.</p>
+    </>
+  );
+}
+
 export function BomDialog() {
   const project = useStore((s) => s.project);
   const setUi = useStore((s) => s.setUi);
@@ -211,6 +248,7 @@ export function BomDialog() {
             <th>Material</th>
             <th>Anz.</th>
             <th>Kanten</th>
+            <th>Zuschnitt</th>
             <th>Baugruppe</th>
             <th>Gewicht*</th>
           </tr>
@@ -226,6 +264,7 @@ export function BomDialog() {
               <td>{r.materialName}</td>
               <td>{r.count}</td>
               <td>{r.edges}</td>
+              <td>{r.shape}</td>
               <td>{r.assembly}</td>
               <td>{fmtNum(r.weightKgEstimated, 2)} kg</td>
             </tr>
@@ -256,6 +295,7 @@ export function BomDialog() {
         </tbody>
       </table>
       <FloorBuildTable project={project} />
+      <ArmaflexTable project={project} />
       <p>
         <b>Gesamtgewicht Einbauten: {fmtNum(bom.totalWeightKgEstimated, 1)} kg (GESCHÄTZT)</b> – aus Volumen × Richtdichte, ohne Schrauben, Leim, Kantenmaterial und Beladung.
       </p>

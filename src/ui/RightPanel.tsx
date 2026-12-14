@@ -1,11 +1,14 @@
 import { generateCabinet } from "../core/generators";
-import { PANEL_THICKNESS_PRESETS } from "../core/materials";
+import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS } from "../core/materials";
+import { GLUE_LABEL, type GlueSurface } from "../core/glue";
 import type { Axis, CabinetParams, GroupNode, PartNode, Project, SceneNode, Transform } from "../core/model";
-import { findNode, regenerate } from "../core/project";
+import { findNode, regenerate, resizePart } from "../core/project";
+import { describeCut } from "../core/panelCut";
+import { CutPreview } from "./CutEditor";
 import { useAnalysis } from "../state/derived";
 import { useStore } from "../state/store";
 import { NumberField, fmtNum } from "./NumberField";
-import { isGenerated } from "./actions";
+import { actions, isGenerated } from "./actions";
 import type { CollisionIssue, MotionResult } from "../core/analysis";
 import { descendantIds } from "../core/transforms";
 import { findProduct } from "../core/products";
@@ -86,12 +89,12 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
       {generated && <p className="hint">Teil einer parametrischen Baugruppe – Maße werden über die Baugruppenparameter gesteuert.</p>}
       <h4>Maße</h4>
       {axes.map((a) => (
-        <NumberField key={a} label={`${label[a]}${node.category === "panel" && a === node.thicknessAxis ? " (Stärke)" : ""}`} value={node.size[a]} min={0.1} onCommit={(v) => upd((n) => void (n.size[a] = v))} disabled={dis} testId={`size-${a}`} />
+        <NumberField key={a} label={`${label[a]}${node.category === "panel" && a === node.thicknessAxis ? " (Stärke)" : ""}`} value={node.size[a]} min={0.1} onCommit={(v) => upd((n) => resizePart(n, a, v))} disabled={dis} testId={`size-${a}`} />
       ))}
       {node.category === "panel" && !dis && (
         <div className="presets">
           Stärke:
-          {PANEL_THICKNESS_PRESETS.map((t) => (
+          {(node.materialId.startsWith("armaflex") ? ARMAFLEX_THICKNESSES : PANEL_THICKNESS_PRESETS).map((t) => (
             <button key={t} className={node.size[node.thicknessAxis] === t ? "active" : ""} onClick={() => upd((n) => void (n.size[n.thicknessAxis] = t))}>
               {t}
             </button>
@@ -101,7 +104,12 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
       {expert && node.category === "panel" && (
         <label className="field">
           <span className="field-label">Stärkenachse</span>
-          <select value={node.thicknessAxis} disabled={dis} onChange={(e) => upd((n) => void (n.thicknessAxis = e.target.value as Axis))}>
+          <select value={node.thicknessAxis} disabled={dis} onChange={(e) =>
+              upd((n) => {
+                n.thicknessAxis = e.target.value as Axis;
+                delete n.cut; // Plattenebene ändert sich – Zuschnitt passt nicht mehr
+              })
+            }>
             {axes.map((a) => (
               <option key={a} value={a}>
                 {a.toUpperCase()}
@@ -124,6 +132,33 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
               <option value="none">ohne</option>
             </select>
           </label>
+          {node.parentId === null && !node.productId && (
+            <div className="glue-row" data-testid="glue-row">
+              <span className="field-label">{node.mount === "body" ? "Klebt am Blech – neu ankleben:" : "Aufs Blech kleben:"}</span>
+              <div className="presets">
+                {(Object.keys(GLUE_LABEL) as GlueSurface[]).map((g) => (
+                  <button key={g} disabled={node.locked} onClick={() => actions.glueSelection(g)} data-testid={`glue-${g}`} title={`Flächig an ${GLUE_LABEL[g]} legen`}>
+                    {GLUE_LABEL[g].replace(" (von unten)", "")}
+                  </button>
+                ))}
+                {node.mount === "body" && (
+                  <button disabled={node.locked} onClick={() => upd((n) => void delete n.mount)} title="Nicht mehr als angeklebt behandeln (Mindestabstand zur Karosserie gilt wieder)">
+                    lösen
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          <h4>Zuschnitt</h4>
+          <div className="cut-row">
+            <CutPreview node={node} />
+            <div>
+              <small data-testid="cut-desc">{describeCut(node.cut)}</small>
+              <button onClick={() => useStore.getState().setUi({ dialog: "cut", cutEditorTarget: node.id })} disabled={dis} data-testid="cut-edit" title="Kontur frei formen: Ecken, Radien, Schrägen, Ausklinkungen, Ausschnitte">
+                ✂ Zuschnitt bearbeiten…
+              </button>
+            </div>
+          </div>
           <div className="edges">
             Kanten:
             {(["front", "back", "left", "right"] as const).map((k) => (

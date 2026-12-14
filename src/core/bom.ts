@@ -1,6 +1,7 @@
 import { findProduct } from "./products";
 import type { Axis, Material, PartNode, Project } from "./model";
 import { indexNodes, topLevelAncestor } from "./transforms";
+import { areaFactor, describeCut } from "./panelCut";
 
 export interface BomRow {
   partNos: string[];
@@ -13,8 +14,10 @@ export interface BomRow {
   materialName: string;
   count: number;
   edges: string;
+  /** Zuschnitt: „Rechteck“ oder Konturbeschreibung (freier Zuschnitt) */
+  shape: string;
   assembly: string;
-  /** m² je Stück */
+  /** m² je Stück (Hüllrechteck = benötigte Plattenfläche) */
   area: number;
   /** kg gesamt, GESCHÄTZT aus Richtdichte */
   weightKgEstimated: number;
@@ -56,11 +59,12 @@ export function computeBom(project: Project): BomSummary {
     const mat = mats.get(n.materialId);
     const top = index.get(topLevelAncestor(n.id, index));
     const assembly = top && top.id !== n.id ? top.name : "–";
-    const vol = (n.size.x * n.size.y * n.size.z) / 1e9; // m³
+    const shape = n.category === "panel" ? describeCut(n.cut) : "–";
+    const vol = ((n.size.x * n.size.y * n.size.z) / 1e9) * (n.category === "panel" ? areaFactor(n) : 1); // m³
     const product = findProduct(n.productId);
     const kg = product ? product.weightKg : vol * (mat?.density ?? 0);
     total += kg;
-    const key = [n.category, n.productId ?? "", n.name.replace(/\s*S\d+$/, ""), r1(d.length), r1(d.width), r1(d.thickness), n.materialId, edgesText(n), assembly].join("|");
+    const key = [n.category, n.productId ?? "", n.name.replace(/\s*S\d+$/, ""), r1(d.length), r1(d.width), r1(d.thickness), n.materialId, edgesText(n), shape, assembly, n.cut ? JSON.stringify(n.cut) : ""].join("|");
     const row = groups.get(key);
     if (row) {
       row.count += 1;
@@ -77,6 +81,7 @@ export function computeBom(project: Project): BomSummary {
         materialName: product ? `Kaufteil ${product.manufacturer} ${product.model}` : mat?.name ?? n.materialId,
         count: 1,
         edges: edgesText(n),
+        shape,
         assembly,
         area: (d.length * d.width) / 1e6,
         weightKgEstimated: kg,
@@ -111,7 +116,7 @@ function csvCell(s: string): string {
 
 /** CSV für Excel (deutsches Gebietsschema): Semikolon, Dezimalkomma, UTF-8 mit BOM. */
 export function bomToCsv(bom: BomSummary, projectName: string): string {
-  const head = ["Bauteilnummern", "Bezeichnung", "Länge [mm]", "Breite [mm]", "Stärke [mm]", "Material", "Anzahl", "Kantenbearbeitung", "Baugruppe", "Kategorie", "Gewicht gesamt [kg] (GESCHÄTZT)"];
+  const head = ["Bauteilnummern", "Bezeichnung", "Länge [mm]", "Breite [mm]", "Stärke [mm]", "Material", "Anzahl", "Kantenbearbeitung", "Zuschnitt", "Baugruppe", "Kategorie", "Gewicht gesamt [kg] (GESCHÄTZT)"];
   const lines = [head.join(";")];
   for (const r of bom.rows) {
     lines.push(
@@ -124,6 +129,7 @@ export function bomToCsv(bom: BomSummary, projectName: string): string {
         r.materialName,
         String(r.count),
         r.edges,
+        r.shape,
         r.assembly,
         r.category === "panel" ? "Platte" : r.category === "hardware" ? "Beschlag" : "Körper",
         num(r.weightKgEstimated, 2),

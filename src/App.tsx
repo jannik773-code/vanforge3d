@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { ModeAnimDialog } from "./ui/ModeAnimDialog";
+import { CutEditor } from "./ui/CutEditor";
 import { Toolbar } from "./ui/Toolbar";
 import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
 import { RightPanel } from "./ui/RightPanel";
@@ -11,7 +12,7 @@ import { useAnalysis, useVehicle } from "./state/derived";
 import { actions } from "./ui/actions";
 import { readAutosave, writeAutosave, isTauri } from "./io/files";
 import { useCollisionHighlight } from "./viewport/NodesView";
-import { PlanningDialog, WeightPill } from "./ui/Planning";
+import { ArmaflexPill, PlanningDialog, WeightPill } from "./ui/Planning";
 import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
 import { GeminiChat } from "./ui/GeminiChat";
@@ -52,6 +53,7 @@ function StatusBar() {
         {unconfirmed} unbestätigte Fahrzeugmaße
       </span>
       <WeightPill />
+      <ArmaflexPill />
       {measure && <span className="st-info">Messen: zwei Punkte anklicken (Esc beendet)</span>}
       <span className="grow" />
       <span>{isTauri() ? "Desktop" : "Browser"} · offline</span>
@@ -241,6 +243,7 @@ export function App() {
       {dialog === "drawer" && <DrawerEditor />}
       {dialog === "planning" && <PlanningDialog />}
       {dialog === "modeAnim" && <ModeAnimDialog />}
+      {dialog === "cut" && <CutEditor />}
     </div>
   );
 }

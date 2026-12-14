@@ -4,7 +4,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
 import { findProduct } from "../core/products";
-import { familyOf, grainAxis, lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
+import { familyOf, grainAxis, lookOf, makeBoxGeometry, makeCutGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
 import type { GroupNode, LivingMode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
 import { DEG2RAD, roundTo, snap } from "../core/units";
@@ -79,10 +79,14 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   const product = findProduct(node.productId);
   const look = product ? "plastic" : lookOf(mat);
   const color = product?.color ?? mat?.color ?? "#cccccc";
+  const shaped = node.category === "panel" && !!node.cut;
   const geometry = useMemo(
-    () => makeBoxGeometry(node.size, tileOf(look), grainAxis(node), node.id),
-    [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look],
+    () => (shaped ? makeCutGeometry(node, tileOf(look), grainAxis(node), node.id) : makeBoxGeometry(node.size, tileOf(look), grainAxis(node), node.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look, shaped ? node.cut : null],
   );
+  // Zuschnitt: Geometrie liegt schon in 0 … size, Quader ist mittig
+  const meshPos: [number, number, number] = shaped ? [0, 0, 0] : [node.size.x / 2, node.size.y / 2, node.size.z / 2];
   useEffect(() => () => geometry.dispose(), [geometry]);
   const tex = useMemo(() => texturesFor(look, color), [look, color]);
   const map = tex?.map ?? null;
@@ -98,7 +102,7 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
     );
   }
   return (
-    <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
+    <mesh position={meshPos} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
       <meshStandardMaterial
         key={map ? "tex" : "plain"}
         map={map}

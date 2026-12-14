@@ -3,7 +3,9 @@ import { PROACE_CITY } from "../vehicle/resolve";
 import { generateCabinet } from "./generators";
 import { newId } from "./ids";
 import { defaultMaterials } from "./materials";
-import type { CabinetParams, GroupNode, PartNode, Project, SceneNode, Transform, Vec3 } from "./model";
+import type { Axis, CabinetParams, GroupNode, PanelCut, PartNode, Project, SceneNode, Transform, Vec3 } from "./model";
+import { isPlainRect, normalizeCut, planeAxes, planeOffset, scaleCut } from "./panelCut";
+import { Quaternion, Vector3 } from "three";
 import { descendantIds, matrixToTransform, nodeLocalMatrix, transformToMatrix } from "./transforms";
 
 export const APP_VERSION = "0.1.0";
@@ -47,7 +49,7 @@ export function nextPartNo(project: Project): string {
   return `P-${String(project.counters.part).padStart(4, "0")}`;
 }
 
-export function addPanel(project: Project, opts: { name?: string; size?: Vec3; position?: Vec3; materialId?: string; parentId?: string | null; thicknessAxis?: "x" | "y" | "z" } = {}): PartNode {
+export function addPanel(project: Project, opts: { name?: string; size?: Vec3; position?: Vec3; materialId?: string; parentId?: string | null; thicknessAxis?: "x" | "y" | "z"; cut?: PanelCut; mount?: "body"; grain?: PartNode["grain"] } = {}): PartNode {
   const node: PartNode = {
     id: newId("p"),
     type: "part",
@@ -59,10 +61,12 @@ export function addPanel(project: Project, opts: { name?: string; size?: Vec3; p
     size: opts.size ?? { x: 600, y: 400, z: 15 },
     thicknessAxis: opts.thicknessAxis ?? "z",
     materialId: opts.materialId ?? "birch",
-    grain: "length",
+    grain: opts.grain ?? "length",
     edges: { front: false, back: false, left: false, right: false },
     visible: true,
     locked: false,
+    ...(opts.cut ? { cut: opts.cut } : {}),
+    ...(opts.mount ? { mount: opts.mount } : {}),
   };
   project.nodes.push(node);
   return node;
@@ -206,7 +210,51 @@ export function mirrorAcrossCenter(project: Project, id: string): boolean {
   const p = n.transform.position;
   n.transform.position = { x: -p.x - width * Math.cos(th), y: p.y + width * Math.sin(th), z: p.z };
   n.transform.rotation = { x: 0, y: 0, z: n.transform.rotation.z === 0 ? 0 : -n.transform.rotation.z };
+  // Zuschnitt spiegeln, wenn die Plattenebene die X-Achse enthält
+  if (n.type === "part" && n.cut && n.thicknessAxis !== "x") n.cut = mirrorCutU(n.cut, n.size.x);
   return true;
+}
+
+/**
+ * Setzt den freien Zuschnitt einer Platte. Die Kontur wird auf ihr Hüllrechteck normiert; das Bauteil wird so
+ * verschoben und in der Plattenebene neu bemessen, dass die Kontur im Raum dort bleibt, wo sie gezeichnet wurde.
+ * cut = null oder volles Rechteck -> normale Platte.
+ */
+export function setPanelCut(n: PartNode, cut: PanelCut | null): void {
+  if (!cut) {
+    delete n.cut;
+    return;
+  }
+  const norm = normalizeCut(cut);
+  if (norm.du !== 0 || norm.dv !== 0) {
+    const off = planeOffset(n.thicknessAxis, norm.du, norm.dv);
+    const q = new Quaternion().setFromRotationMatrix(transformToMatrix(n.transform));
+    const v = new Vector3(off.x, off.y, off.z).applyQuaternion(q);
+    const r = (x: number) => Math.round(x * 1000) / 1000;
+    n.transform.position = { x: r(n.transform.position.x + v.x), y: r(n.transform.position.y + v.y), z: r(n.transform.position.z + v.z) };
+  }
+  const [a, b] = planeAxes(n.thicknessAxis);
+  n.size[a] = norm.w;
+  n.size[b] = norm.h;
+  if (isPlainRect(norm.cut, norm.w, norm.h)) delete n.cut;
+  else n.cut = norm.cut;
+}
+
+/** Maß einer Platte ändern; ein vorhandener Zuschnitt wird in der Plattenebene proportional mitgeführt. */
+export function resizePart(n: PartNode, axis: Axis, value: number): void {
+  const old = n.size[axis];
+  n.size[axis] = value;
+  if (!n.cut || axis === n.thicknessAxis || old <= 0) return;
+  const [a] = planeAxes(n.thicknessAxis);
+  const k = value / old;
+  n.cut = axis === a ? scaleCut(n.cut, k, 1) : scaleCut(n.cut, 1, k);
+}
+
+function mirrorCutU(cut: PanelCut, w: number): PanelCut {
+  return {
+    outline: [...cut.outline].reverse().map((p) => ({ ...p, u: w - p.u })),
+    ...(cut.holes?.length ? { holes: cut.holes.map((h) => ({ ...h, u: w - h.u })) } : {}),
+  };
 }
 
 export function setTransform(project: Project, id: string, t: Transform): void {
