@@ -187,7 +187,7 @@ function rng(seed: number) {
   };
 }
 
-type Panel = { y0: number; y1: number; z0: number; z1: number; r: number; depth: number };
+type Panel = { y0: number; y1: number; z0: number; z1: number; r: number; depth: number; split?: boolean };
 
 /**
  * Seitenwand als Blech mit Prägungen (wie auf den Fotos): große, nach außen gedrückte Felder mit
@@ -216,7 +216,10 @@ function wallGeometry(x: number, inward: number, y0: number, y1: number, z0: num
         const qy = Math.abs(y - cy) - ((p.y1 - p.y0) / 2 - p.r);
         const qz = Math.abs(z - cz) - ((p.z1 - p.z0) / 2 - p.r);
         const sdf = Math.hypot(Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qy, qz), 0) - p.r;
-        off = Math.min(off, -p.depth * (1 - ss(-14, 6, sdf)));
+        let o = -p.depth * (1 - ss(-14, 6, sdf));
+        // geteiltes Feld: senkrechte Mittelsicke (wie im Original, mit Langloch)
+        if (p.split) o *= ss(14, 30, Math.abs(y - cy));
+        off = Math.min(off, o);
       }
       off += 5 * Math.exp(-(((z - swageZ) / 11) ** 2));
       pos.push(x + inward * off, y, z);
@@ -285,18 +288,21 @@ function roofGeometry(hw: number, L: number, H: number): BufferGeometry {
   return g;
 }
 
+type Dot = { x: number; y: number; z: number; r: number; inward: number; ry?: number; rz?: number; sq?: boolean };
+
 /** Viele kleine Kreise (Löcher, Stopfen) als eine Geometrie, flach auf einer Wand x = const. */
-function dotsGeometry(dots: { x: number; y: number; z: number; r: number; inward: number; ry?: number }[]): BufferGeometry | null {
+function dotsGeometry(dots: Dot[]): BufferGeometry | null {
   if (dots.length === 0) return null;
   const pos: number[] = [];
   const idx: number[] = [];
-  const seg = 12;
   for (const d of dots) {
+    const seg = d.sq ? 4 : 12;
     const base = pos.length / 3;
     pos.push(d.x, d.y, d.z);
     for (let k = 0; k <= seg; k++) {
-      const a = (2 * Math.PI * k) / seg;
-      pos.push(d.x, d.y + Math.cos(a) * d.r * (d.ry ?? 1), d.z + Math.sin(a) * d.r);
+      const a = (2 * Math.PI * k) / seg + (d.sq ? Math.PI / 4 : 0);
+      const f = d.sq ? Math.SQRT2 : 1;
+      pos.push(d.x, d.y + Math.cos(a) * d.r * f * (d.ry ?? 1), d.z + Math.sin(a) * d.r * f * (d.rz ?? 1));
     }
     for (let k = 1; k <= seg; k++) {
       if (d.inward > 0) idx.push(base, base + k + 1, base + k);
@@ -424,7 +430,7 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
         const y1 = bounds[i + 1]! - 70;
         if (y1 - y0 < 220) return [];
         if (skip && y1 > skip[0] && y0 < skip[1]) return [];
-        return [{ y0, y1, z0: Math.max(380, aH + 120), z1: zTaper - 90, r: 80, depth: 13 }];
+        return [{ y0, y1, z0: Math.max(380, aH + 120), z1: zTaper - 90, r: 80, depth: 13, split: y1 - y0 > 400 }];
       });
     const swage = zTaper - 45;
     const wallParts: BufferGeometry[] = [wallGeometry(-hw, 1, 0, L, 0, zTaper, panelsFor(), swage)];
@@ -442,7 +448,7 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
     const archRight = archGeometry(1, hw, Wa, ay0, ay1, aH);
     // Löcher und Stopfen im Blech (schwarz): Reihe unter der Sicke, an den Säulen, verstreut wie im Original
     const rand = rng(7);
-    const dots: { x: number; y: number; z: number; r: number; inward: number; ry?: number }[] = [];
+    const dots: Dot[] = [];
     for (const sg of [-1, 1]) {
       const x = sg * hw - sg * 1.2;
       const onWall = (y: number, z: number) => sg < 0 || y < d0 - 30 || y > d1 + 30 || z > dH + 30;
@@ -453,6 +459,19 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
         const inArch = y > ay0 - 20 && y < ay1 + 20 && z < aH + 30;
         if (!inArch && onWall(y, z)) dots.push({ x, y, z, r: 4 + rand() * 6, inward: -sg, ry: rand() < 0.3 ? 1.8 : 1 });
       }
+      // eckige Stanzlöcher (wie auf dem Video: viele kleine Rechtecke, oft paarweise)
+      for (let i = 0; i < 22; i++) {
+        const y = 80 + rand() * (L - 160);
+        const z = 120 + rand() * (zTaper - 220);
+        const inArch = y > ay0 - 20 && y < ay1 + 20 && z < aH + 30;
+        if (!inArch && onWall(y, z)) {
+          const r = 4 + rand() * 4;
+          dots.push({ x, y, z, r, inward: -sg, sq: true, ry: rand() < 0.4 ? 1.8 : 1 });
+          if (rand() < 0.5) dots.push({ x, y: y + 26, z, r: 4, inward: -sg, sq: true });
+        }
+      }
+      // Langlöcher in den Mittelsicken der geteilten Felder
+      for (const pn of panelsFor(sg > 0 ? [d0, L] : undefined)) if (pn.split) for (const zz of [pn.z0 + 60, pn.z1 - 70]) dots.push({ x, y: (pn.y0 + pn.y1) / 2, z: zz, r: 6, rz: 3.5, inward: -sg });
       for (const py of pillarsY) for (const k of [0.25, 0.45, 0.65, 0.85]) if (onWall(py, zTaper * k)) dots.push({ x: x - sg * 15, y: py, z: zTaper * k, r: k === 0.45 ? 15 : 8, inward: -sg, ry: k === 0.65 ? 1.6 : 1 });
     }
     const holes = dotsGeometry(dots);
@@ -542,12 +561,43 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
               <mesh position={[sg * (hw - 2), ventY + 10, 450]} material={m.hole} raycast={noRaycast}>
                 <boxGeometry args={[6, 120, 140]} />
               </mesh>
-              {/* Montageöffnungen unten vorn mit Dämmung dahinter */}
-              {(sg < 0 || d0 > L - 40) &&
-                [0, 1, 2].map((k) => (
-                  <mesh key={k} position={[sg * (hw - 1), L - 420 + k * 130, 290]} material={m.backing} raycast={noRaycast}>
-                    <boxGeometry args={[4, 85, 95]} />
+              {/* Vorn unten (hinter den Sitzen): Dämmmatte hinter großer Aussparung, darüber zwei Montageöffnungen */}
+              {(sg < 0 || d0 > L - 40) && (
+                <group>
+                  <mesh position={[sg * (hw - 1), L - 330, 135]} material={m.backing} raycast={noRaycast}>
+                    <boxGeometry args={[4, 520, 250]} />
                   </mesh>
+                  {[L - 470, L - 230].map((yy) => (
+                    <group key={yy}>
+                      <mesh position={[sg * (hw - 1.5), yy, 400]} material={m.rubber} raycast={noRaycast}>
+                        <boxGeometry args={[4, 150, 150]} />
+                      </mesh>
+                      <mesh position={[sg * (hw + 30), yy, 400]} material={m.backing} raycast={noRaycast}>
+                        <boxGeometry args={[4, 150, 150]} />
+                      </mesh>
+                    </group>
+                  ))}
+                  <mesh position={[sg * (hw - 1.5), L - 700, 330]} material={m.hole} raycast={noRaycast}>
+                    <boxGeometry args={[4, 110, 110]} />
+                  </mesh>
+                </group>
+              )}
+              {/* Dachrahmen (Längsträger oben an der Wand) mit Stanzlöchern */}
+              <mesh position={[sg * (hw - 14), L / 2, zTaper + 5]} material={m.paint} castShadow raycast={noRaycast}>
+                <boxGeometry args={[28, L - 20, 70]} />
+              </mesh>
+              {/* Zurrösen an den Säulen (D-Ring auf Platte) */}
+              {pillarsY
+                .filter((y) => sg < 0 || y < d0 - 40 || y > d1 + 40)
+                .map((y) => (
+                  <group key={`d${y}`} position={[sg * (hw - 16), y, 560]}>
+                    <mesh rotation={[0, 0, Math.PI / 2]} material={m.steel} raycast={noRaycast}>
+                      <cylinderGeometry args={[26, 26, 3, 18]} />
+                    </mesh>
+                    <mesh position={[-sg * 4, 0, -22]} rotation={[0, Math.PI / 2, 0]} scale={[1, 1, 0.6]} material={m.steel} raycast={noRaycast}>
+                      <torusGeometry args={[22, 3.5, 8, 18, Math.PI]} />
+                    </mesh>
+                  </group>
                 ))}
             </group>
           ))}
@@ -590,6 +640,11 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
       {!hidden.roof && (
         <group>
           <mesh geometry={geos.roof} material={m.roofV} receiveShadow raycast={noRaycast} />
+          {/* Laderaumleuchte hinten oben */}
+          <mesh position={[0, 130, H - 24]} raycast={noRaycast}>
+            <boxGeometry args={[150, 60, 18]} />
+            <meshStandardMaterial color="#fff3d6" emissive="#ffe2a8" emissiveIntensity={0.9} roughness={0.3} />
+          </mesh>
           {bowsY.map((y, bi) => (
             <group key={y}>
               <mesh position={[0, y, H - 30]} material={m.paint} castShadow raycast={noRaycast}>

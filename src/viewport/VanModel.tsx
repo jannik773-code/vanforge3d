@@ -3,7 +3,7 @@ import { doorMotion, WINDOW_HOLE_GLSL, windowHolePatch, windowHoleUniforms } fro
 import { useFrame } from "@react-three/fiber";
 import { useStore } from "../state/store";
 import { BackSide, BufferGeometry, CanvasTexture, type Group, DoubleSide, FrontSide, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, type Material, Matrix4, MeshPhysicalMaterial, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Line, RoundedBox } from "@react-three/drei";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { VehicleGeometry } from "../vehicle/geometry";
@@ -226,12 +226,22 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
       emboss: sideRibbon(d, roundedRect(p.rear + 110, p.front - 90, Z(1240), Math.min(p.top - 70, Z(1700)), 100, 6), 1, 26, 3.2, true),
       strip,
       handleWell: sideGeometry(d, roundedRect(hy - 100, hy + 100, Z(975), Z(1050), 30, 4), 1, 3.5),
-      // Innenverkleidung unten (schwarze Hartfaser-/Kunststofftafel wie im Original)
-      lining: sideGeometry(d, roundedRect(p.rear + 80, p.front - 120, Z(640), Z(1090), 40, 6), 1, -46),
+      // Innenseite wie im Fahrzeug (ohne Verkleidung): oben zwei Prägefelder, unten Innenblech mit
+      // Montageöffnungen und rundem schwarzem Dämpfungspad
+      lining: mergeGeometries([
+        sideRibbon(d, roundedRect(p.rear + 90, (p.rear + p.front) / 2 - 25, Z(1160), Math.min(p.top - 80, Z(1690)), 70, 6), 1, 5, -41, true),
+        sideRibbon(d, roundedRect((p.rear + p.front) / 2 + 25, p.front - 80, Z(1160), Math.min(p.top - 80, Z(1690)), 70, 6), 1, 5, -41, true),
+        sideRibbon(d, roundedRect(p.rear + 60, p.front - 90, Z(600), Z(1110), 30, 4), 1, 5, -42, true),
+      ].map((g) => g.toNonIndexed()))!,
+      pad: mergeGeometries([
+        sideGeometry(d, roundedRect(p.rear + 130, p.rear + 300, Z(650), Z(820), 84, 8), 1, -47),
+        ...[0, 1, 2, 3, 4].map((k) => sideGeometry(d, roundedRect(p.rear + 120 + k * 120, p.rear + 146 + k * 120, Z(1060), Z(1086), 13, 4), 1, -47)),
+        sideGeometry(d, roundedRect(p.front - 330, p.front - 200, Z(880), Z(990), 20, 4), 1, -47),
+      ])!,
       hy,
     };
   }, [d, p.rear, p.front, p.bottom, p.top]);
-  useEffect(() => () => [geo.outer, geo.inner, geo.gap, geo.emboss, geo.strip, geo.handleWell, geo.lining].forEach((g) => g?.dispose()), [geo]);
+  useEffect(() => () => [geo.outer, geo.inner, geo.gap, geo.emboss, geo.strip, geo.handleWell, geo.lining, geo.pad].forEach((g) => g?.dispose()), [geo]);
   useFrame((_, dt) => {
     const target = open ? 1 : 0;
     // Ausschnitt jedes Bild melden: nach Neuaufbau der Karosserie (z. B. Maßänderung) bleibt die Öffnung sonst zu
@@ -254,7 +264,8 @@ function SlidingDoor({ d, opacity, onProgress }: { d: VanDims; opacity: number; 
         <meshStandardMaterial onBeforeCompile={holePatch} customProgramCacheKey={WH_KEY} color="#e6e8ea" roughness={0.5} side={DoubleSide} transparent={opacity < 1} opacity={Math.max(opacity, 0.25)} depthWrite={opacity >= 1} />
       </mesh>
       <mesh geometry={geo.gap} material={m.seam} />
-      {opacity >= 1 && <mesh geometry={geo.lining} material={m.trim} />}
+      {opacity >= 1 && <mesh geometry={geo.lining} material={m.seam} />}
+      {opacity >= 1 && <mesh geometry={geo.pad} material={m.trim} />}
       <mesh geometry={geo.emboss} material={paint} />
       {geo.strip && <mesh geometry={geo.strip} material={m.trim} castShadow />}
       <mesh geometry={geo.handleWell} material={m.seam} />
@@ -783,9 +794,13 @@ export function CabInterior({ geometry, d }: { geometry: VehicleGeometry; d: Van
     <group>
       <Seat x0={sx0} x1={sx0 + drv.size.x} y0={sy0 + 60} headrests={1} floorZ={floorZ} />
       <Seat x0={bx0} x1={bx0 + bench.size.x} y0={sy0 + 60} headrests={2} floorZ={floorZ} bench />
-      {/* Dachhimmel (grauer Filz) mit Ablage über der Frontscheibe */}
-      <Box min={[-geometry.dims.W / 2 + 40, sy0 - 60, geometry.dims.H - 40]} max={[geometry.dims.W / 2 - 40, dashGeo ? dashGeo.yR + 420 : sy0 + 1200, geometry.dims.H - 15]} color="#8e8f8d" rough={1} />
-      <Box min={[-geometry.dims.W / 2 + 160, dashGeo ? dashGeo.yR + 120 : sy0 + 900, geometry.dims.H - 150]} max={[geometry.dims.W / 2 - 160, dashGeo ? dashGeo.yR + 420 : sy0 + 1200, geometry.dims.H - 40]} color="#9a9b98" rough={1} />
+      {/* Dachhimmel (grauer Filz) mit Ablage – endet hinter der Frontscheibe (nicht durchs Dach ragen) */}
+      {d && (
+        <>
+          <Box min={[-d.hw + 90, sy0 - 60, Math.min(geometry.dims.H, d.zr - 60) - 30]} max={[d.hw - 90, d.wsTop[0] - 320, Math.min(geometry.dims.H, d.zr - 60) - 8]} color="#8e8f8d" rough={1} />
+          <Box min={[-d.hw + 200, d.wsTop[0] - 560, Math.min(geometry.dims.H, d.zr - 60) - 120]} max={[d.hw - 200, d.wsTop[0] - 330, Math.min(geometry.dims.H, d.zr - 60) - 30]} color="#9a9b98" rough={1} />
+        </>
+      )}
       {dashGeo && (
         <group>
           <mesh geometry={dashGeo.g} castShadow receiveShadow>
