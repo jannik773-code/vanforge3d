@@ -86,7 +86,7 @@ describe("Stromplaner", () => {
 });
 
 describe("Zuschnitt", () => {
-  const piece = (l: number, w: number, rot = true): CutPiece => ({ partNo: "P", name: "T", assembly: "A", length: l, width: w, thickness: 15, canRotate: rot, edges: "–" });
+  const piece = (l: number, w: number, rot = true): CutPiece => ({ partNo: "P", name: "T", assembly: "A", length: l, width: w, thickness: 15, canRotate: rot, edges: "–", shape: "Rechteck" });
   it("packt ohne Überlappung und innerhalb der Platte", () => {
     const pieces = Array.from({ length: 30 }, (_, i) => piece(200 + (i % 7) * 90, 150 + (i % 5) * 60));
     const { sheets, tooLarge } = packPieces(pieces, 2500, 1250, 4, 10);

@@ -52,7 +52,8 @@ export interface VehicleGeometry {
   usable: UsableSpace;
   /** Trennwandebene (entfernt) */
   partitionY: number;
-  dims: { W: number; Wa: number; H: number; L: number };
+  /** roofW = lichte Breite am Dach (zwischen den Dacheinzügen) */
+  dims: { W: number; Wa: number; H: number; L: number; roofW?: number };
 }
 
 const SHELL = 40; // Darstellungsstärke der Blechhaut nach außen (kein Maß des Fahrzeugs)
@@ -334,7 +335,7 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     cargoLength: L.v,
     uncertainty: Math.max(W.tol, H.tol, archTol),
   };
-  return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v } };
+  return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v, roofW: Math.min(W.v, roofW.v) } };
 }
 
 /** Standard-Lattung der Bodenunterkonstruktion: Fichte 40 mm breit, Achsabstand höchstens 400 mm. */

@@ -1,5 +1,6 @@
 import { findProduct } from "./products";
-import type { Matrix4 } from "three";
+import { Matrix4 } from "three";
+import { cutBoxes } from "./panelCut";
 import type { VehicleGeometry, VehicleSolid } from "../vehicle/geometry";
 import { isUnconfirmed, STATUS_LABEL } from "../vehicle/types";
 import { aabbOfObb, aabbOverlap, obbFromBox, satObb, type AABB, type OBB } from "./collision";
@@ -78,8 +79,18 @@ function partBoxes(project: Project, index: NodeIndex, overrides?: ReadonlyMap<s
     if (!isActiveInMode(n, index, mode)) continue;
     if (filter && !filter(n)) continue;
     const m: Matrix4 = worldMatrix(n.id, index, overrides);
+    const topId = topLevelAncestor(n.id, index);
+    const bodyId = rigidBodyId(n.id, index);
+    if (n.category === "panel" && n.cut) {
+      // Zugeschnittene Platte: Kontur als einige Quader (Ausklinkungen und Ausschnitte bleiben frei)
+      for (const b of cutBoxes(n)) {
+        const obb = obbFromBox(m.clone().multiply(new Matrix4().makeTranslation(b.min.x, b.min.y, b.min.z)), b.size);
+        out.push({ node: n, topId, bodyId, obb, aabb: aabbOfObb(obb) });
+      }
+      continue;
+    }
     const obb = obbFromBox(m, n.size);
-    out.push({ node: n, topId: topLevelAncestor(n.id, index), bodyId: rigidBodyId(n.id, index), obb, aabb: aabbOfObb(obb) });
+    out.push({ node: n, topId, bodyId, obb, aabb: aabbOfObb(obb) });
   }
   return out;
 }
@@ -126,6 +137,9 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
         if (r.intersects && !isMoving && !isWindow) issues.push({ key: `${p.node.id}|${sol.id}`, kind: "opening", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ ragt um ${fmt(r.depth)} mm in die ${sol.label}.${unc}` });
         continue;
       }
+      // Wandverkleidung u. ä. liegt bewusst am Blech an: Berühren ist gewollt, nur echtes Eindringen zählt
+      const onBody = p.node.mount === "body" && sol.kind !== "layer";
+      if (onBody && (!r.intersects || r.depth <= 2)) continue;
       if (r.intersects) {
         issues.push({ key: `${p.node.id}|${sol.id}`, kind: "overlap", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ überschneidet sich um ${fmt(r.depth)} mm mit ${sol.label}.${unc}` });
       } else if (sol.support) {
@@ -153,12 +167,25 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
       const lb = partLabel(b.node, index);
       if (r.intersects) {
         issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "overlap", severity: "error", nodeId: a.node.id, otherNodeId: b.node.id, depth: r.depth, message: `„${la}“ überschneidet sich um ${fmt(r.depth)} mm mit „${lb}“.` });
-      } else if (!sameAssembly && r.gap < margin - 1e-6 && r.gap > 1e-3) {
+      } else if (!sameAssembly && r.gap < margin - 1e-6 && r.gap > 1e-3 && a.node.mount !== "body" && b.node.mount !== "body") {
         issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "clearance", severity: "warning", nodeId: a.node.id, otherNodeId: b.node.id, gap: r.gap, message: `„${la}“ und „${lb}“: Abstand ${fmt(r.gap)} mm < Mindestabstand ${fmt(margin)} mm.` });
       }
     }
   }
-  return issues;
+  // Zugeschnittene Platten bestehen aus mehreren Prüfquadern: je Paar nur die tiefste Überschneidung melden
+  const seen = new Map<string, number>();
+  const out: CollisionIssue[] = [];
+  for (const iss of issues) {
+    const prev = seen.get(iss.key);
+    if (prev === undefined) {
+      seen.set(iss.key, out.length);
+      out.push(iss);
+    } else {
+      const cur = out[prev]!;
+      if ((iss.kind === "overlap" && cur.kind !== "overlap") || (iss.depth ?? 0) > (cur.depth ?? 0) || (iss.gap ?? Infinity) < (cur.gap ?? Infinity)) out[prev] = iss;
+    }
+  }
+  return out;
 }
 
 /** Prüft den Bewegungsweg eines Gelenks in Schritten (inkl. Zwischenpositionen) ab dem unteren Grenzwert. */

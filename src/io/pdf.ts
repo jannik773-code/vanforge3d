@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import type { CutGroup, CutPlan } from "../core/cutlist";
+import { flattenOutline, holePolygon, rotateCut90 } from "../core/panelCut";
 import type { BuildStep } from "../core/instructions";
 import type { PowerResult } from "../core/power";
 import type { RegCheck } from "../core/registration";
@@ -159,7 +160,20 @@ function drawCutGroup(w: Writer, g: CutGroup) {
     const groups = [...new Set(s.placements.map((p) => p.piece.assembly))];
     s.placements.forEach((pl) => {
       const c = PALETTE[groups.indexOf(pl.piece.assembly) % PALETTE.length]!;
-      doc.setFillColor(...c).setDrawColor(60, 65, 75).rect(x0 + pl.x * k, y0 + pl.y * k, pl.w * k, pl.h * k, "FD");
+      if (pl.piece.cut) {
+        // Freier Zuschnitt: Hüllrechteck gestrichelt, Kontur und Ausschnitte als Linienzug
+        doc.setDrawColor(150, 155, 165).setLineDashPattern([1, 1], 0).rect(x0 + pl.x * k, y0 + pl.y * k, pl.w * k, pl.h * k, "S").setLineDashPattern([], 0);
+        const cut = pl.rotated ? rotateCut90(pl.piece.cut, pl.piece.length) : pl.piece.cut;
+        const loops = [flattenOutline(cut.outline), ...(cut.holes ?? []).map(holePolygon)];
+        loops.forEach((loop, li) => {
+          const pts = loop.map((q) => [x0 + (pl.x + q.u) * k, y0 + (pl.y + pl.h - q.v) * k] as [number, number]);
+          const segs = pts.slice(1).map((q, i) => [q[0] - pts[i]![0], q[1] - pts[i]![1]]);
+          segs.push([pts[0]![0] - pts.at(-1)![0], pts[0]![1] - pts.at(-1)![1]]);
+          if (li === 0) doc.setFillColor(...c);
+          else doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(60, 65, 75).lines(segs, pts[0]![0], pts[0]![1], [1, 1], "FD", true);
+        });
+      } else doc.setFillColor(...c).setDrawColor(60, 65, 75).rect(x0 + pl.x * k, y0 + pl.y * k, pl.w * k, pl.h * k, "FD");
       const label = `${pl.piece.partNo}  ${fmt(pl.piece.length)} × ${fmt(pl.piece.width)}${pl.rotated ? " (gedreht)" : ""}`;
       const fs = Math.max(4.5, Math.min(8, (pl.h * k) / 2.2));
       doc.setFont("helvetica", "normal").setFontSize(fs).setTextColor(25, 30, 40);
@@ -185,12 +199,12 @@ export function cutPlanSection(w: Writer, plan: CutPlan, title = "Zuschnittliste
   for (const g of plan.groups) {
     w.h3(`${g.materialName} ${fmt(g.thickness)} mm`);
     w.table(
-      ["Nr.", "Bezeichnung", "Länge", "Breite", "Kanten", "Baugruppe", "Platte"],
+      ["Nr.", "Bezeichnung", "Länge", "Breite", "Kanten", "Zuschnitt", "Baugruppe", "Platte"],
       g.pieces.map((p) => {
         const sheet = g.sheets.find((s) => s.placements.some((pl) => pl.piece === p));
-        return [p.partNo, p.name, fmt(p.length), fmt(p.width), p.edges, p.assembly, sheet ? String(sheet.index) : "ZU GROSS"];
+        return [p.partNo, p.name, fmt(p.length), fmt(p.width), p.edges, p.shape, p.assembly, sheet ? String(sheet.index) : "ZU GROSS"];
       }),
-      [1.3, 4, 1.2, 1.2, 1.8, 3.5, 1],
+      [1.3, 3.4, 1.1, 1.1, 1.6, 2.4, 2.8, 0.9],
       { alignRight: [2, 3] },
     );
   }

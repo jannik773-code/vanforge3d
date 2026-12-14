@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
-import { PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
+import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
 import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
 import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
@@ -35,6 +35,16 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
       items: [
         ...PANEL_THICKNESS_PRESETS.map((t) => ({ key: `panel-${t}`, label: `Platte ${t} mm (liegend)`, hint: "600 × 400 mm, Birke Multiplex", run: (at?: { x: number; y: number; z: number }) => actions.addPanel(t, "horizontal", at) })),
         { key: "panel-v", label: "Platte 15 mm (stehend)", hint: "Seitenwand 400 × 500 mm", run: (at) => actions.addPanel(15, "vertical", at) },
+      ],
+    },
+    {
+      id: "cladding",
+      title: "Verkleidung & Dämmung (Zuschnitt)",
+      items: [
+        { key: "clad-fields", sub: "Wandverkleidung", label: "Blechfelder verkleiden (beide Seiten)", hint: "je Prägefeld eine Platte mit runden Ecken – passt genau ins Feld", run: () => actions.addWallCladding("fields") },
+        { key: "clad-full", sub: "Wandverkleidung", label: "Seitenwände ganz verkleiden", hint: "an den Säulen gestoßen, Ausklinkung über dem Radkasten, Schiebetür frei", run: () => actions.addWallCladding("full") },
+        { key: "clad-panel", sub: "Wandverkleidung", label: "Verkleidungsplatte (an Wand)", hint: "500 × 400 mm, an die nächste Wand geklebt – frei zuschneidbar", run: (at) => actions.addCladdingPanel(at) },
+        ...ARMAFLEX_THICKNESSES.map((t) => ({ key: `arma-${t}`, sub: "Armaflex aufkleben", label: `Armaflex ${t} mm Stück`, hint: "500 × 300 mm, selbstklebend aufs Blech (Wand, Dach oder Boden) – Maße frei", run: (at?: { x: number; y: number; z: number }) => actions.addArmaflex(t, 500, 300, at) })),
       ],
     },
     {
@@ -257,6 +267,10 @@ export function handleLibraryDrop(e: React.DragEvent) {
     const t = key === "panel-v" ? 15 : Number(key.slice(6));
     actions.addPanel(t, key === "panel-v" ? "vertical" : "horizontal", at);
   } else if (key === "solid") actions.addSolid(at);
+  else if (key.startsWith("arma-")) actions.addArmaflex(Number(key.slice(5)), 500, 300, at);
+  else if (key === "clad-panel") actions.addCladdingPanel(at);
+  else if (key === "clad-fields") actions.addWallCladding("fields");
+  else if (key === "clad-full") actions.addWallCladding("full");
   else if (key.startsWith("product-")) actions.addProduct(key.slice(8), at);
   else if (key.startsWith("drawertpl-")) {
     const tpl = findTemplate(key.slice(10));
@@ -362,8 +376,8 @@ function SketchList() {
               {s.name}
             </span>
             <span className="sk-len">{r ? `${fmtNum(r.w)} × ${fmtNum(r.h)}` : `${fmtNum(Math.round(len))} mm`}</span>
-            {r && (
-              <button className="mini" title="Als 15-mm-Platte übernehmen" onClick={() => actions.sketchToPanel(s.id)} data-testid={`sketch-panel-${s.id}`}>
+            {(r || (s.closed && s.points.length >= 3)) && (
+              <button className="mini" title={r ? "Als 15-mm-Platte übernehmen" : "Als 15-mm-Formplatte übernehmen (Kontur = Skizze, danach frei zuschneidbar)"} onClick={() => actions.sketchToPanel(s.id)} data-testid={`sketch-panel-${s.id}`}>
                 Als Platte
               </button>
             )}
