@@ -1,5 +1,7 @@
 import { useStore } from "../state/store";
 import { findProduct } from "../core/products";
+import { FASTENERS, FASTENER_KIND_LABEL, fastenerHint, findFastener, type FastenerKind } from "../core/fasteners";
+import { actions } from "./actions";
 import { useSketchDraft } from "../viewport/SketchLayer";
 import type { SketchPlaneKind, SketchTool } from "../core/sketch";
 
@@ -76,6 +78,41 @@ export function SketchPalette() {
           hint
         )}
         <span className="sp-mouse"> · Kamera: rechte Maustaste drehen, mittlere verschieben, W/A/S/D</span>
+      </div>
+    </div>
+  );
+}
+
+/** Leiste des Befestiger-Werkzeugs: Typ wechseln, Hinweis, Fertig */
+export function FastenerBar() {
+  const tool = useStore((s) => s.ui.fastenerTool);
+  const f = findFastener(tool ?? undefined);
+  if (!f) return null;
+  const kinds = [...new Set(FASTENERS.map((x) => x.kind))] as FastenerKind[];
+  return (
+    <div className="sketch-palette" data-testid="fastener-bar" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="sp-row">
+        <b>🔩 Befestiger setzen</b>
+        <select className="tb-select" value={f.id} onChange={(e) => actions.startFastenerTool(e.target.value)} data-testid="fastener-type" title="Typ wechseln">
+          {kinds.map((k) => (
+            <optgroup key={k} label={FASTENER_KIND_LABEL[k]}>
+              {FASTENERS.filter((x) => x.kind === k).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <button className="tb primary" onClick={() => actions.startFastenerTool(null)} data-testid="fastener-done">
+          Fertig
+        </button>
+      </div>
+      <div className="sp-hint">
+        {fastenerHint(f)}
+        <br />
+        Klick auf eine Fläche setzt ihn senkrecht zur Fläche – auf einem Bauteil fährt er mit, sonst sitzt er in der Karosserie. Esc beendet.
+        <span className="sp-mouse"> · Kamera: linke Maustaste ziehen</span>
       </div>
     </div>
   );

@@ -60,6 +60,8 @@ export function defaultMaterials(): Material[] {
     m("upholstery", "Polster", 60, "#56606c", "textile", "Polster & Stoffe", "textile"),
     m("alubutyl", "Alubutyl 2 mm (Entdröhnung)", 1700, "#9aa0a6", "metal", "Dämmung", "foil", 2),
     m("armaflex", "Armaflex AF (Kautschuk-Dämmung)", 60, "#2d3035", "foam", "Dämmung", "foam-rubber", 19),
+    // Selbstklebende Platten zum Zuschneiden einzelner Stücke (Zuschnitt auf Platten 2.000 × 1.000 mm)
+    m("armaflex-sk", "Armaflex AF selbstklebend (Platte 2000 × 1000)", 60, "#2d3035", "foam", "Dämmung", "foam-rubber", 19, { length: 2000, width: 1000 }),
     m("felt-light", "Filz hell (Nadelfilz/Akustikfilz)", 220, "#ddd6ca", "textile", "Filz & Teppich (Wand)", "felt", 3),
     m("oak", "Eiche massiv (Deckenlamellen)", 690, "#d2ae7c", "wood", "Holz hell", "wood", 12),
     m("cushion-sand", "Polster Kaltschaum, Bezug Sand", 45, "#b9ab95", "textile", "Polster & Stoffe", "linen", 100),
@@ -279,3 +281,5 @@ export function withBuiltinMaterials(p: Project): Project {
 }
 
 export const PANEL_THICKNESS_PRESETS = [9, 12, 15, 18] as const;
+/** Lieferbare Stärken Armaflex AF (selbstklebend) in mm */
+export const ARMAFLEX_THICKNESSES = [3, 6, 12, 19] as const;

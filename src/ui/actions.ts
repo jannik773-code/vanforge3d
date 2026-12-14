@@ -1,11 +1,17 @@
 import { askConfirm } from "./confirm";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import { addCabinet, addPanel, addSolid, createProject, deleteNodes, duplicateNode, findNode, groupNodes, mirrorAcrossCenter, ungroup } from "../core/project";
+import { addCabinet, addFastener, addPanel, addSolid, changeFastener, createProject, fastenerRow, deleteNodes, duplicateNode, findNode, groupNodes, mirrorAcrossCenter, ungroup } from "../core/project";
 import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
 import { findProduct } from "../core/products";
-import { rectInfo, type Sketch } from "../core/sketch";
+import { rectInfo, toUV, type Sketch } from "../core/sketch";
+import { setPanelCut } from "../core/project";
+import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
+import { buildWallCladding, claddingMaterial, gluedWallDepth, type CladdingMode } from "../core/wallCladding";
+import { buildVehicleGeometry } from "../vehicle/geometry";
+import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
 import { useStore } from "../state/store";
@@ -13,6 +19,18 @@ import { sceneRootRef } from "../viewport/registry";
 import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
 
 const st = () => useStore.getState();
+
+/** Fahrzeuggeometrie zum aktuellen Projekt (für Aktionen außerhalb von React) */
+function vehicleNow() {
+  const p = st().project;
+  try {
+    const measurements = resolveMeasurements(getDefinition(p.vehicle.definitionId), p.vehicle.variant, p.vehicle.overrides);
+    return { measurements, geometry: buildVehicleGeometry(measurements, p.layers) };
+  } catch (e) {
+    st().toast("error", `Fahrzeuggeometrie nicht verfügbar: ${(e as Error).message}`);
+    return null;
+  }
+}
 
 /** Gehört der Knoten (als Kind) zu einer parametrischen Baugruppe? */
 export function isGenerated(id: string): boolean {
@@ -83,6 +101,73 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
+  /** Armaflex-Zuschnitt in festen Maßen, flächig aufs Blech geklebt (nächste Fläche zum Ablegepunkt, sonst Wand links) */
+  addArmaflex(thickness: number, len = 500, height = 300, at?: Vec3) {
+    const geo = vehicleNow();
+    if (!geo) return;
+    let id = "";
+    st().commit("Armaflex aufkleben", (d) => {
+      const surface = at ? nearestSurface(geo.geometry, at) : "wallLeft";
+      const matId = d.materials.some((m) => m.id === "armaflex-sk") ? "armaflex-sk" : "armaflex";
+      const n = addPanel(d, { name: `Armaflex ${thickness} mm`, size: { x: thickness, y: len, z: height }, thicknessAxis: "x", materialId: matId, position: at ? { x: at.x, y: at.y - len / 2, z: at.z - height / 2 } : { x: 0, y: 900, z: 450 }, grain: "none" });
+      glueToSurface(n, geo.geometry, surface);
+      id = n.id;
+    });
+    if (id) st().select([id]);
+  },
+  /** Ausgewählte Platten flächig an Wand/Dach/Boden kleben */
+  glueSelection(surface: GlueSurface) {
+    const geo = vehicleNow();
+    if (!geo) return;
+    const sel = st().selection.filter((id) => {
+      const n = findNode(st().project, id);
+      return n?.type === "part" && n.parentId === null && !n.locked;
+    });
+    if (!sel.length) {
+      st().toast("error", "Nur freie Einzelteile (nicht in einer Baugruppe) lassen sich ankleben.");
+      return;
+    }
+    st().commit("Ankleben", (d) => {
+      for (const id of sel) {
+        const n = findNode(d, id);
+        if (n && n.type === "part") glueToSurface(n, geo.geometry, surface);
+      }
+    });
+  },
+  /** Einzelne Verkleidungsplatte, an die nächste Wand geklebt */
+  addCladdingPanel(at?: Vec3) {
+    const geo = vehicleNow();
+    if (!geo) return;
+    let id = "";
+    st().commit("Verkleidungsplatte", (d) => {
+      const { materialId, thickness } = claddingMaterial(d);
+      const n = addPanel(d, { name: `Verkleidung ${thickness} mm`, size: { x: thickness, y: 500, z: 400 }, thicknessAxis: "x", materialId, position: at ? { x: at.x, y: at.y - 250, z: at.z - 200 } : { x: 0, y: 900, z: 400 } });
+      const s = at ? nearestSurface(geo.geometry, at) : "wallLeft";
+      glueToSurface(n, geo.geometry, s === "floor" ? "wallLeft" : s);
+      id = n.id;
+    });
+    if (id) st().select([id]);
+  },
+  /** Wandverkleidung als Zuschnittplatten: in die Blechfelder oder ganze Wand mit Radkasten-Ausklinkung */
+  addWallCladding(mode: CladdingMode) {
+    const geo = vehicleNow();
+    if (!geo) return;
+    let gid = "";
+    let count = 0;
+    st().commit(mode === "fields" ? "Blechfelder verkleiden" : "Seitenwände verkleiden", (d) => {
+      const { materialId, thickness } = claddingMaterial(d);
+      const panels = buildWallCladding(geo.geometry, geo.measurements, mode, thickness, 5, gluedWallDepth(d, geo.geometry));
+      if (!panels.length) return;
+      gid = newId("g");
+      d.nodes.push({ id: gid, type: "group", name: mode === "fields" ? "Verkleidung Blechfelder" : "Wandverkleidung (Zuschnitt)", parentId: null, transform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } }, visible: true, locked: false });
+      for (const p of panels) addPanel(d, { name: p.name, parentId: gid, size: { x: thickness, y: p.w, z: p.h }, thicknessAxis: "x", materialId, position: { x: p.x, y: p.y, z: p.z }, mount: "body", ...(p.cut ? { cut: p.cut } : {}) });
+      count = panels.length;
+    });
+    if (gid) {
+      st().select([gid]);
+      st().toast("success", `${count} Verkleidungsplatten erzeugt – jede lässt sich einzeln zuschneiden (Platte wählen, „✂ Zuschnitt bearbeiten“).`);
+    }
+  },
   addSolid(at?: Vec3) {
     let id = "";
     st().commit("Quader hinzufügen", (d) => {
@@ -99,6 +184,34 @@ export const actions = {
       id = addSolid(d, { name: `${pr.manufacturer} ${pr.model}`, size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
     });
     if (id) st().select([id]);
+  },
+  /** Befestiger-Werkzeug ein (Typ wählen) bzw. aus */
+  startFastenerTool(fastenerId: string | null) {
+    const f = findFastener(fastenerId ?? undefined);
+    st().setUi({ fastenerTool: f ? f.id : null, ...(f ? { sketchTool: null, measureMode: false, measurePoints: [] } : {}) });
+    if (f) st().toast("info", `${f.label}: auf ein Bauteil oder die Karosserie klicken, um zu setzen. Esc beendet.`);
+  },
+  /** Setzt einen Befestiger auf eine Fläche (Treffer aus der 3D-Ansicht). */
+  placeFastener(fastenerId: string, hit: { at: Vec3; normal: Vec3; parentId: string | null }) {
+    let id = "";
+    let parentId = hit.parentId;
+    // Gesperrte Teile bleiben unverändert: dann an der Karosserie/Welt setzen
+    if (parentId && findNode(st().project, parentId)?.locked) parentId = null;
+    st().commit("Befestiger setzen", (d) => {
+      id = addFastener(d, fastenerId, { parentId, at: hit.at, normal: hit.normal })?.id ?? "";
+    });
+    if (id) st().select([id]);
+  },
+  changeFastenerType(id: string, fastenerId: string) {
+    st().commit("Befestiger tauschen", (d) => void changeFastener(d, id, fastenerId));
+  },
+  /** Reihe aus count Befestigern im Abstand spacing (inkl. des gewählten) */
+  fastenerRow(id: string, count: number, spacing: number, dir: "u" | "v") {
+    let ids: string[] = [];
+    st().commit("Befestiger-Reihe", (d) => {
+      ids = fastenerRow(d, id, count, spacing, dir);
+    });
+    if (ids.length) st().toast("success", `${ids.length} weitere gesetzt (Abstand ${spacing} mm).`);
   },
   addCabinet(params: CabinetParams, name?: string, at?: Vec3) {
     let id = "";
@@ -154,6 +267,22 @@ export const actions = {
   /** Achsparalleles Rechteck als Holzplatte übernehmen (liegt auf/an der Zeichenebene). */
   sketchToPanel(id: string, thickness = 15) {
     const sk = st().project.sketches?.find((x) => x.id === id);
+    if (sk && !rectInfo(sk) && sk.closed && sk.points.length >= 3) {
+      // geschlossene Skizze beliebiger Form -> zugeschnittene Platte (Kontur = Skizze)
+      let nid = "";
+      st().commit("Formplatte aus Skizze", (d) => {
+        const pl = sk.plane;
+        const uv = sk.points.map((p) => toUV(pl, p));
+        const wall = pl.kind === "wallLeft" || pl.kind === "wallRight";
+        const n = wall
+          ? addPanel(d, { name: `Formplatte aus ${sk.name}`, size: { x: thickness, y: 1, z: 1 }, position: { x: pl.kind === "wallLeft" ? pl.offset : pl.offset - thickness, y: 0, z: 0 }, thicknessAxis: "x" })
+          : addPanel(d, { name: `Formplatte aus ${sk.name}`, size: { x: 1, y: 1, z: thickness }, position: { x: 0, y: 0, z: pl.offset }, thicknessAxis: "z" });
+        setPanelCut(n, { outline: uv.map((q) => ({ u: Math.round(q.u * 10) / 10, v: Math.round(q.v * 10) / 10 })) });
+        nid = n.id;
+      });
+      if (nid) st().select([nid]);
+      return;
+    }
     const r = sk ? rectInfo(sk) : null;
     if (!sk || !r) return;
     let nid = "";

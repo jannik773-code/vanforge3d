@@ -7,8 +7,8 @@ import type { PartNode, Project } from "../src/core/model";
 
 const name = (p: Project, id: string) => p.nodes.find((n) => n.id === id)?.name;
 
-describe("Umbau-Animation", () => {
-  it("alle Presets haben eine Animation in beiden Richtungen", () => {
+describe("Day/night conversion animation", () => {
+  it("all presets have an animation in both directions", () => {
     for (const info of PRESETS) {
       const p = buildPresetProject(info.id);
       expect(p.modeAnimation, info.id).toBeTruthy();
@@ -23,7 +23,7 @@ describe("Umbau-Animation", () => {
     }
   });
 
-  it("Phasen: erst ausblenden, dann bewegen, dann einblenden", () => {
+  it("phases: hide first, then move, then show", () => {
     const p = buildPresetProject("baenke");
     const st = p.modeAnimation!.dayToNight;
     const outEnd = Math.max(...st.filter((s) => s.kind === "out").map((s) => s.start));
@@ -33,7 +33,7 @@ describe("Umbau-Animation", () => {
     expect(firstIn).toBeGreaterThanOrEqual(move.start + move.duration - 100);
   });
 
-  it("Stapel: im Preset Boxen wird Klappteil 2 vor Klappteil 1 heruntergenommen und danach zuerst Klappteil 1 gestapelt", () => {
+  it("stacking: in the boxes preset folding part 2 is taken down before part 1 and part 1 is stacked first", () => {
     const p = buildPresetProject("boxen");
     const id = (needle: string) => p.nodes.find((n) => n.name.startsWith(needle))!.id;
     const k1 = id("Klappteil 1");
@@ -44,7 +44,7 @@ describe("Umbau-Animation", () => {
   });
 });
 
-describe("Tag und Nacht getrennt bearbeiten", () => {
+describe("Editing day and night separately", () => {
   const base = () => {
     const p = createProject("t");
     const part: PartNode = {
@@ -56,7 +56,7 @@ describe("Tag und Nacht getrennt bearbeiten", () => {
     p.mode = "night";
     return p;
   };
-  it("verschieben gilt nur im aktuellen Modus", () => {
+  it("moving only applies to the current mode", () => {
     const before = base();
     const after = structuredClone(before);
     after.nodes[0]!.transform.position.z = 400;
@@ -69,7 +69,7 @@ describe("Tag und Nacht getrennt bearbeiten", () => {
     const anim = generateModeAnimation(after);
     expect(anim.dayToNight.map((s) => s.kind)).toEqual(["move"]);
   });
-  it("neu = nur in diesem Modus, löschen = bleibt im anderen", () => {
+  it("new = only in this mode, delete = stays in the other mode", () => {
     const before = base();
     const after = structuredClone(before);
     after.nodes.push({ ...structuredClone(after.nodes[0]!), id: "p2", name: "Neu" });

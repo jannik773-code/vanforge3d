@@ -1,4 +1,5 @@
-import { BoxGeometry, CanvasTexture, Color, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, ExtrudeGeometry, NoColorSpace, Path, RepeatWrapping, Shape, SRGBColorSpace, Vector2, type Texture } from "three";
+import { flattenOutline, holePolygon } from "../core/panelCut";
 import type { Material, PartNode } from "../core/model";
 
 /**
@@ -1161,6 +1162,49 @@ export function makeBoxGeometry(size: { x: number; y: number; z: number }, tileM
     const uAxis = others.includes(grain) ? grain : others[0]!;
     const vAxis = others.find((k) => k !== uAxis)!;
     uv.setXY(i, (p[uAxis]! + half[uAxis]!) / tu + ou, (p[vAxis]! + half[vAxis]!) / tv + ov);
+  }
+  uv.needsUpdate = true;
+  return g;
+}
+
+/**
+ * Zugeschnittene Platte: Kontur mit Radien und Ausschnitten, extrudiert auf die Plattenstärke.
+ * Die Geometrie liegt (wie der Quader) im Bereich 0 … size des Bauteils; UVs wie bei makeBoxGeometry.
+ */
+export function makeCutGeometry(node: Pick<PartNode, "size" | "thicknessAxis" | "cut">, tileMm: number | [number, number], grain: 0 | 1 | 2, seed: string): BufferGeometry {
+  const cut = node.cut!;
+  const outline = flattenOutline(cut.outline);
+  const shape = new Shape(outline.map((p) => new Vector2(p.u, p.v)));
+  for (const h of cut.holes ?? []) shape.holes.push(new Path(holePolygon(h).map((p) => new Vector2(p.u, p.v))));
+  const t = node.size[node.thicknessAxis];
+  const g = new ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 1 });
+  // Ebene (u, v, w) -> Bauteilachsen; immer eine Drehung (Determinante +1), damit die Flächen außen bleiben
+  const pos = g.attributes.position!;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i);
+    const v = pos.getY(i);
+    const w = pos.getZ(i);
+    if (node.thicknessAxis === "z") pos.setXYZ(i, u, v, w);
+    else if (node.thicknessAxis === "x") pos.setXYZ(i, w, u, v);
+    else pos.setXYZ(i, u, t - w, v);
+  }
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+  const [tu, tv] = typeof tileMm === "number" ? [tileMm, tileMm] : tileMm;
+  let hh = 0;
+  for (const ch of seed) hh = (hh * 33 + ch.charCodeAt(0)) >>> 0;
+  const ou = (hh % 997) / 997;
+  const ov = ((hh >>> 10) % 991) / 991;
+  const nor = g.attributes.normal!;
+  const uv = g.attributes.uv!;
+  for (let i = 0; i < pos.count; i++) {
+    const p = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    const n = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
+    const normalAxis = n[0]! >= n[1]! && n[0]! >= n[2]! ? 0 : n[1]! >= n[2]! ? 1 : 2;
+    const others = [0, 1, 2].filter((k) => k !== normalAxis);
+    const uAxis = others.includes(grain) ? grain : others[0]!;
+    const vAxis = others.find((k) => k !== uAxis)!;
+    uv.setXY(i, p[uAxis]! / tu + ou, p[vAxis]! / tv + ov);
   }
   uv.needsUpdate = true;
   return g;

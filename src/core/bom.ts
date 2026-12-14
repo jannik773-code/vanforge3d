@@ -1,6 +1,8 @@
 import { findProduct } from "./products";
+import { FASTENERS, fastenerGrams, findFastener, packsFor, FINISH_LABEL, type FastenerSpec } from "./fasteners";
 import type { Axis, Material, PartNode, Project } from "./model";
 import { indexNodes, topLevelAncestor } from "./transforms";
+import { areaFactor, describeCut } from "./panelCut";
 
 export interface BomRow {
   partNos: string[];
@@ -13,16 +15,34 @@ export interface BomRow {
   materialName: string;
   count: number;
   edges: string;
+  /** Zuschnitt: „Rechteck“ oder Konturbeschreibung (freier Zuschnitt) */
+  shape: string;
   assembly: string;
-  /** m² je Stück */
+  /** m² je Stück (Hüllrechteck = benötigte Plattenfläche) */
   area: number;
   /** kg gesamt, GESCHÄTZT aus Richtdichte */
   weightKgEstimated: number;
   category: PartNode["category"];
 }
 
+/** Gesetzte Befestiger, je Typ zusammengefasst */
+export interface FastenerBomRow {
+  spec: FastenerSpec;
+  count: number;
+  partNos: string[];
+  /** Baugruppen bzw. „Karosserie“, in denen der Typ sitzt */
+  where: string[];
+  gramsTotal: number;
+  /** Kaufempfehlung: Bedarf + Reserve auf volle Packungen */
+  packs: number;
+  pieces: number;
+  /** Richtpreis für die empfohlenen Packungen (GESCHÄTZT) */
+  costEur: number;
+}
+
 export interface BomSummary {
   rows: BomRow[];
+  fasteners: FastenerBomRow[];
   totalWeightKgEstimated: number;
   materialAreas: { materialName: string; thickness: number; areaM2: number; sheets: number | null; cost: number | null }[];
 }
@@ -47,20 +67,37 @@ export function computeBom(project: Project): BomSummary {
   const index = indexNodes(project.nodes);
   const mats = new Map<string, Material>(project.materials.map((m) => [m.id, m]));
   const groups = new Map<string, BomRow>();
+  const fastenerMap = new Map<string, FastenerBomRow>();
   let total = 0;
   for (const n of project.nodes) {
     if (n.type !== "part") continue;
+    const fs = findFastener(n.fastenerId);
+    if (fs) {
+      if (n.modeOnly === "day") continue;
+      const top = index.get(topLevelAncestor(n.id, index));
+      const where = top && top.id !== n.id ? top.name : "Karosserie";
+      const g = fastenerGrams(fs);
+      total += g / 1000;
+      const cur = fastenerMap.get(fs.id) ?? { spec: fs, count: 0, partNos: [], where: [], gramsTotal: 0, packs: 0, pieces: 0, costEur: 0 };
+      cur.count += 1;
+      cur.partNos.push(n.partNo);
+      cur.gramsTotal += g;
+      if (!cur.where.includes(where)) cur.where.push(where);
+      fastenerMap.set(fs.id, cur);
+      continue;
+    }
     // Tag-Anordnung der Polster = dieselben Polster wie die Matratze (nachts): nur einmal zählen
     if (n.modeOnly === "day") continue;
     const d = panelDims(n);
     const mat = mats.get(n.materialId);
     const top = index.get(topLevelAncestor(n.id, index));
     const assembly = top && top.id !== n.id ? top.name : "–";
-    const vol = (n.size.x * n.size.y * n.size.z) / 1e9; // m³
+    const shape = n.category === "panel" ? describeCut(n.cut) : "–";
+    const vol = ((n.size.x * n.size.y * n.size.z) / 1e9) * (n.category === "panel" ? areaFactor(n) : 1); // m³
     const product = findProduct(n.productId);
     const kg = product ? product.weightKg : vol * (mat?.density ?? 0);
     total += kg;
-    const key = [n.category, n.productId ?? "", n.name.replace(/\s*S\d+$/, ""), r1(d.length), r1(d.width), r1(d.thickness), n.materialId, edgesText(n), assembly].join("|");
+    const key = [n.category, n.productId ?? "", n.name.replace(/\s*S\d+$/, ""), r1(d.length), r1(d.width), r1(d.thickness), n.materialId, edgesText(n), shape, assembly, n.cut ? JSON.stringify(n.cut) : ""].join("|");
     const row = groups.get(key);
     if (row) {
       row.count += 1;
@@ -77,6 +114,7 @@ export function computeBom(project: Project): BomSummary {
         materialName: product ? `Kaufteil ${product.manufacturer} ${product.model}` : mat?.name ?? n.materialId,
         count: 1,
         edges: edgesText(n),
+        shape,
         assembly,
         area: (d.length * d.width) / 1e6,
         weightKgEstimated: kg,
@@ -100,7 +138,14 @@ export function computeBom(project: Project): BomSummary {
     const cost = a.mat?.pricePerM2 != null ? a.areaM2 * a.mat.pricePerM2 : null;
     return { materialName: a.materialName, thickness: a.thickness, areaM2: a.areaM2, sheets, cost };
   });
-  return { rows, totalWeightKgEstimated: total, materialAreas };
+  const order = new Map(FASTENERS.map((f, i) => [f.id, i]));
+  const fasteners = [...fastenerMap.values()]
+    .sort((a, b) => (order.get(a.spec.id) ?? 0) - (order.get(b.spec.id) ?? 0))
+    .map((r) => {
+      const p = packsFor(r.spec, r.count);
+      return { ...r, packs: p.packs, pieces: p.pieces, costEur: Math.round(p.pieces * r.spec.priceEach * 100) / 100 };
+    });
+  return { rows, fasteners, totalWeightKgEstimated: total, materialAreas };
 }
 
 const num = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d, minimumFractionDigits: 0, useGrouping: false });
@@ -111,7 +156,7 @@ function csvCell(s: string): string {
 
 /** CSV für Excel (deutsches Gebietsschema): Semikolon, Dezimalkomma, UTF-8 mit BOM. */
 export function bomToCsv(bom: BomSummary, projectName: string): string {
-  const head = ["Bauteilnummern", "Bezeichnung", "Länge [mm]", "Breite [mm]", "Stärke [mm]", "Material", "Anzahl", "Kantenbearbeitung", "Baugruppe", "Kategorie", "Gewicht gesamt [kg] (GESCHÄTZT)"];
+  const head = ["Bauteilnummern", "Bezeichnung", "Länge [mm]", "Breite [mm]", "Stärke [mm]", "Material", "Anzahl", "Kantenbearbeitung", "Zuschnitt", "Baugruppe", "Kategorie", "Gewicht gesamt [kg] (GESCHÄTZT)"];
   const lines = [head.join(";")];
   for (const r of bom.rows) {
     lines.push(
@@ -124,6 +169,7 @@ export function bomToCsv(bom: BomSummary, projectName: string): string {
         r.materialName,
         String(r.count),
         r.edges,
+        r.shape,
         r.assembly,
         r.category === "panel" ? "Platte" : r.category === "hardware" ? "Beschlag" : "Körper",
         num(r.weightKgEstimated, 2),
@@ -131,6 +177,17 @@ export function bomToCsv(bom: BomSummary, projectName: string): string {
         .map(csvCell)
         .join(";"),
     );
+  }
+  if (bom.fasteners.length) {
+    lines.push("");
+    lines.push(["Schrauben, Nieten & Befestiger", "Norm/Bauform", "Ausführung", "Anzahl gesetzt", "Kaufempfehlung [Stück]", "Packungen", "Richtpreis [€] (GESCHÄTZT)", "Sitzt in", "Bauteilnummern"].join(";"));
+    for (const f of bom.fasteners) {
+      lines.push(
+        [f.spec.label, f.spec.norm, FINISH_LABEL[f.spec.finish], String(f.count), String(f.pieces), `${f.packs} × ${f.spec.pack}`, num(f.costEur, 2), f.where.join(", "), f.partNos.join(" ")]
+          .map(csvCell)
+          .join(";"),
+      );
+    }
   }
   lines.push("");
   lines.push(`Projekt;${csvCell(projectName)}`);

@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId("viewport").locator("canvas")).toBeVisible();
 });
 
-test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async ({ page }, info) => {
+test("A: create a wooden panel, save, reopen – unchanged", async ({ page }, info) => {
   test.setTimeout(120_000); // zwei Starts mit Software-Rendering
   await page.getByTestId("lib-panel-18").click();
   await setField(page, "size-x", "812,5");
@@ -70,7 +70,7 @@ test("A: Holzplatte erstellen, speichern, neu öffnen – unverändert", async (
   await expect(page.getByTestId("part-no")).toHaveText(partNo!);
 });
 
-test("C: Schrank mit Schublade – Auszug begrenzt, Bewegungsprüfung, schließen", async ({ page }) => {
+test("C: cabinet with drawer – extension clamped, motion check, close", async ({ page }) => {
   await page.getByTestId("lib-drawer1").click();
   await setField(page, "wiz-width", "500");
   await setField(page, "wiz-extension", "400");
@@ -90,7 +90,7 @@ test("C: Schrank mit Schublade – Auszug begrenzt, Bewegungsprüfung, schließe
   await expect(page.getByTestId("joint-slider")).toHaveValue("0", { timeout: 5000 });
 });
 
-test("C2: Hindernis im Auszugsweg wird erkannt", async ({ page }) => {
+test("C2: obstacle in the drawer path is detected", async ({ page }) => {
   await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   // Quader vor das Küchenmodul links setzen (Front zeigt nach +X bei x=-355)
   await page.getByTestId("lib-solid").click();
@@ -102,7 +102,7 @@ test("C2: Hindernis im Auszugsweg wird erkannt", async ({ page }) => {
   await expect(page.getByTestId("properties")).toContainText("Bewegungsweg blockiert");
 });
 
-test("D: Fahrzeug – Kalibrierung ändert Geometrie und Konflikte", async ({ page }) => {
+test("D: vehicle – calibration changes geometry and conflicts", async ({ page }) => {
   await page.getByTestId("lib-panel-v").click();
   await setField(page, "pos-x", "-590");
   await setField(page, "pos-y", "700");
@@ -114,7 +114,7 @@ test("D: Fahrzeug – Kalibrierung ändert Geometrie und Konflikte", async ({ pa
   await expect(page.getByTestId("status-errors")).not.toHaveText("0 Konflikte");
 });
 
-test("F: Stückliste aktualisiert sich und exportiert CSV", async ({ page }, info) => {
+test("F: BOM updates and exports CSV", async ({ page }, info) => {
   await page.getByTestId("lib-box").click();
   await page.getByTestId("wiz-create").click();
   await page.getByTestId("tb-bom").click();
@@ -133,7 +133,7 @@ test("F: Stückliste aktualisiert sich und exportiert CSV", async ({ page }, inf
   expect(csv).toContain("Seitenwand links;520;400;15;Birke Multiplex;1");
 });
 
-test("G: Offline – Bedienung, Speichern, Öffnen ohne Netzwerk", async ({ page, context }, info) => {
+test("G: offline – use, save, open without network", async ({ page, context }, info) => {
   const external: string[] = [];
   page.on("request", (r) => {
     if (!r.url().startsWith("http://localhost:4173") && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) external.push(r.url());
@@ -158,18 +158,18 @@ test("G: Offline – Bedienung, Speichern, Öffnen ohne Netzwerk", async ({ page
   await page.screenshot({ path: info.outputPath("offline.png") });
 });
 
-test("Screenshot Beispielprojekt", async ({ page }) => {
+test("screenshot of the example project", async ({ page }) => {
   await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.getByTestId("tab-tree").click();
   await page.getByTestId("tree-Küchenmodul links").click();
   await page.waitForTimeout(800);
-  await page.screenshot({ path: "docs/screenshot-beispiel.png" });
+  await page.screenshot({ path: "docs/images/example-project.png" });
   await page.getByTestId("tb-open-all").click();
   await page.waitForTimeout(1200);
-  await page.screenshot({ path: "docs/screenshot-schubladen-offen.png" });
+  await page.screenshot({ path: "docs/images/drawers-open.png" });
 });
 
-test("C3: Schublade mit der Maus herausziehen (Grenze wird eingehalten)", async ({ page }) => {
+test("C3: pull a drawer out with the mouse (limit is respected)", async ({ page }) => {
   await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   await page.waitForFunction(() => "__vanforgeNodes" in window);
   await page.waitForTimeout(500);
@@ -191,10 +191,10 @@ test("C3: Schublade mit der Maus herausziehen (Grenze wird eingehalten)", async 
   const v = Number(await page.getByTestId("joint-slider").first().inputValue());
   expect(v).toBeGreaterThan(50);
   expect(v).toBeLessThanOrEqual(600);
-  await page.screenshot({ path: "docs/screenshot-heckauszug-gezogen.png" });
+  await page.screenshot({ path: "docs/images/rear-slide-extended.png" });
 });
 
-test("N1: „+ Neues Bauteil“ – Kühlbox mit eigenen Maßen und Material einfügen", async ({ page }) => {
+test('N1: "+ New part" – insert a cool box with custom size and material', async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
   await page.getByTestId("np-type-fridge").click();
   await setField(page, "np-x", "640");
@@ -210,7 +210,7 @@ test("N1: „+ Neues Bauteil“ – Kühlbox mit eigenen Maßen und Material ein
   await expect(page.getByTestId("material")).toHaveAttribute("data-value", "alu");
 });
 
-test("N2: Möbel mit der rechten Maustaste auf dem Boden verschieben (Raster) und mit Pfeiltasten", async ({ page }) => {
+test("N2: move furniture on the floor with the right mouse button (grid) and arrow keys", async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
   await page.getByTestId("np-type-box").click();
   await page.getByTestId("np-create").click();
@@ -252,7 +252,7 @@ test("N2: Möbel mit der rechten Maustaste auf dem Boden verschieben (Raster) un
   await expect(page.getByTestId("pos-y")).toHaveValue(String(y1 + 100).replace(".", ","));
 });
 
-test("N3: Fertige Kühlbox (Dometic CFX3 35) mit Herstellermaßen und Quelle einfügen", async ({ page }) => {
+test("N3: insert a purchased cool box (Dometic CFX3 35) with manufacturer size and source", async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
   await page.getByTestId("np-product-dometic-cfx3-35").click();
   await page.getByTestId("np-create").click();
@@ -269,7 +269,7 @@ async function canvasCenter(page: Page) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-test("S1: Zeichnen – Linie mit eingetippter Länge, Rechteck mit Maßen, als Platte übernehmen", async ({ page }) => {
+test("S1: sketch – line with typed length, rectangle with size, convert to panel", async ({ page }) => {
   await page.getByTestId("tb-view").selectOption("top");
   await page.getByTestId("tb-sketch").click();
   await expect(page.getByTestId("sketch-palette")).toBeVisible();
@@ -291,7 +291,7 @@ test("S1: Zeichnen – Linie mit eingetippter Länge, Rechteck mit Maßen, als P
   await page.keyboard.type("600x400");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("sketch-list")).toContainText("600 × 400");
-  await page.screenshot({ path: "docs/screenshot-zeichnen.png" });
+  await page.screenshot({ path: "docs/images/sketch.png" });
   await page.getByRole("button", { name: "Als Platte" }).click();
   await expect(page.getByTestId("size-x")).toHaveValue("600");
   await expect(page.getByTestId("size-y")).toHaveValue("400");
@@ -306,7 +306,7 @@ test("S1: Zeichnen – Linie mit eingetippter Länge, Rechteck mit Maßen, als P
   await expect(page.getByTestId("sketch-palette")).toHaveCount(0);
 });
 
-test("S2: Kamera mit WASD steuern", async ({ page }) => {
+test("S2: control the camera with WASD", async ({ page }) => {
   const canvas = page.getByTestId("viewport").locator("canvas");
   await page.waitForTimeout(500);
   const before = await canvas.screenshot();
@@ -322,24 +322,24 @@ test("S2: Kamera mit WASD steuern", async ({ page }) => {
   expect(Buffer.compare(before, after)).not.toBe(0);
 });
 
-test("S3: Schiebetür öffnen/schließen und Blech-Transparenz 0 % (geschlossenes Auto)", async ({ page }) => {
+test("S3: open/close sliding door and body transparency 0 % (closed car)", async ({ page }) => {
   await page.getByTestId("tb-view").selectOption("right");
   await page.getByTestId("body-transparency").fill("0");
   await expect(page.getByTestId("vehicle-controls")).toContainText("0 %");
   await page.waitForTimeout(400);
-  await page.screenshot({ path: "docs/screenshot-geschlossen.png" });
+  await page.screenshot({ path: "docs/images/body-closed.png" });
   await page.getByTestId("slide-door-toggle").click();
   await expect(page.getByTestId("slide-door-toggle")).toHaveText("Schiebetür schließen");
   await page.waitForTimeout(1600);
-  await page.screenshot({ path: "docs/screenshot-schiebetuer-offen.png" });
+  await page.screenshot({ path: "docs/images/sliding-door-open.png" });
   await page.getByTestId("tb-view").selectOption("persp");
   await page.waitForTimeout(400);
-  await page.screenshot({ path: "docs/screenshot-schiebetuer-offen-persp.png" });
+  await page.screenshot({ path: "docs/images/sliding-door-open-persp.png" });
   await page.getByTestId("slide-door-toggle").click();
   await expect(page.getByTestId("slide-door-toggle")).toHaveText("Schiebetür öffnen");
 });
 
-test("S4: Hecktüren öffnen/schließen, Türzonen ausblenden", async ({ page }) => {
+test("S4: open/close rear doors, hide door zones", async ({ page }) => {
   await page.getByTestId("tb-openings").click();
   await expect(page.getByTestId("tb-openings")).not.toHaveClass(/active/);
   await page.getByTestId("rear-door-toggle").click();
@@ -349,12 +349,12 @@ test("S4: Hecktüren öffnen/schließen, Türzonen ausblenden", async ({ page })
   await page.waitForTimeout(1800);
   await page.getByTestId("body-transparency").fill("0");
   await page.waitForTimeout(300);
-  await page.screenshot({ path: "docs/screenshot-hecktueren-offen.png" });
+  await page.screenshot({ path: "docs/images/rear-doors-open.png" });
   await page.getByTestId("rear-door-toggle").click();
   await expect(page.getByTestId("rear-door-toggle")).toHaveText("Hecktüren öffnen");
 });
 
-test("K1: Kollisionsprüfung mit K bzw. Toolbar ein-/ausschalten (bleibt gemerkt)", async ({ page }) => {
+test("K1: toggle collision check with K or the toolbar (persisted)", async ({ page }) => {
   // Zwei Schränke an derselben Stelle -> Konflikt
   await page.getByTestId("lib-drawer1").click();
   await page.getByTestId("wiz-create").click();
@@ -366,14 +366,14 @@ test("K1: Kollisionsprüfung mit K bzw. Toolbar ein-/ausschalten (bleibt gemerkt
   await expect(page.getByTestId("status-errors")).toHaveText(/Kollisionsprüfung aus/);
   await expect(page.getByTestId("collision-off")).toBeVisible();
   await expect(page.getByTestId("tb-collision")).toHaveText("Kollision aus");
-  await page.screenshot({ path: "docs/screenshot-kollision-aus.png" });
+  await page.screenshot({ path: "docs/images/collision-off.png" });
   await page.reload();
   await expect(page.getByTestId("tb-collision")).toHaveText("Kollision aus");
   await page.getByTestId("tb-collision").click();
   await expect(page.getByTestId("tb-collision")).toHaveText("Kollision an");
 });
 
-test("Z1: Auszug-Editor – Doppelauszug erstellen, als Vorlage speichern, aus „Meine Auszüge“ einfügen", async ({ page }) => {
+test('Z1: drawer editor – create double drawer, save as template, insert from "My drawers"', async ({ page }) => {
   test.setTimeout(150_000); // zwei Starts, Heckansicht mit Software-Rendering
   await page.getByTestId("tb-drawer").click();
   await page.getByTestId("dz-start-double").click();
@@ -385,7 +385,7 @@ test("Z1: Auszug-Editor – Doppelauszug erstellen, als Vorlage speichern, aus �
   await page.getByTestId("dz-handle").selectOption("pushlock");
   await page.getByTestId("dz-slide").selectOption("heavy-duty");
   await expect(page.getByTestId("dz-derived")).toContainText("4 Schubladen");
-  await page.screenshot({ path: "docs/screenshot-auszug-editor.png" });
+  await page.screenshot({ path: "docs/images/drawer-editor.png" });
   await page.getByTestId("dz-save-template").click();
   await page.getByTestId("dz-insert").click();
   await expect(page.getByTestId("prop-name")).toHaveValue("Doppelauszug");
@@ -394,7 +394,7 @@ test("Z1: Auszug-Editor – Doppelauszug erstellen, als Vorlage speichern, aus �
   await page.getByTestId("tb-open-all").click();
   await page.getByTestId("tb-view").selectOption("rear");
   await page.waitForTimeout(2000);
-  await page.screenshot({ path: "docs/screenshot-auszug-eingefuegt.png" });
+  await page.screenshot({ path: "docs/images/drawer-inserted.png" });
   // Vorlage bleibt nach Neustart erhalten und lässt sich einfügen
   page.on("dialog", (d) => d.accept());
   await page.reload();
@@ -408,16 +408,16 @@ test("Z1: Auszug-Editor – Doppelauszug erstellen, als Vorlage speichern, aus �
   await expect(page.getByTestId("tree-Schublade 6")).toHaveCount(1);
 });
 
-test("R1: Raster als Millimeterpapier sichtbar", async ({ page }) => {
+test("R1: grid shown as millimetre paper", async ({ page }) => {
   await page.getByTestId("tb-view").selectOption("top");
   await page.waitForTimeout(600);
-  await page.screenshot({ path: "docs/screenshot-raster-draufsicht.png" });
+  await page.screenshot({ path: "docs/images/grid-top.png" });
   await page.getByTestId("tb-view").selectOption("persp");
   await page.waitForTimeout(600);
-  await page.screenshot({ path: "docs/screenshot-raster.png" });
+  await page.screenshot({ path: "docs/images/grid.png" });
 });
 
-test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({ page }) => {
+test("P1: load build presets, switch day/night, no conflicts", async ({ page }) => {
   test.setTimeout(480_000); // sechs Presets mit Software-Rendering
   page.on("dialog", (d) => d.accept());
   for (const id of ["klappsofa", "laengssofa", "rocknroll", "festbett", "boxen", "baenke"]) {
@@ -435,7 +435,7 @@ test("P1: Ausbau-Presets laden, Tag/Nacht umschalten, keine Konflikte", async ({
   }
 });
 
-test("F1: Aufstellfenster im Preset aufstellen und schließen", async ({ page }) => {
+test("F1: open and close the pop-up window in a preset", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
   await expect(page.getByTestId("windows-toggle")).toHaveCount(0);
   await page.getByTestId("tab-library").click();
@@ -449,7 +449,7 @@ test("F1: Aufstellfenster im Preset aufstellen und schließen", async ({ page })
   await expect(page.locator("body")).toContainText("0 Konflikte");
 });
 
-test("W1: Browser – Speichern über Datei-Dialog, erneutes Speichern schreibt ohne Dialog in dieselbe Datei, Öffnen", async ({ page }) => {
+test("W1: browser – save via file dialog, saving again writes to the same file without dialog, open", async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__keepFsApi = true;
@@ -487,7 +487,7 @@ test("W1: Browser – Speichern über Datei-Dialog, erneutes Speichern schreibt 
   await expect(page.getByTestId("size-x")).toHaveValue("777");
 });
 
-test("N4: Strg + rechte Maustaste verschiebt ein Möbel in der Höhe (Raster), Umschalten während des Ziehens", async ({ page }) => {
+test("N4: Ctrl + right mouse moves furniture vertically (grid), switching during the drag", async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
   await page.getByTestId("np-type-box").click();
   await page.getByTestId("np-create").click();
@@ -530,7 +530,7 @@ test("N4: Strg + rechte Maustaste verschiebt ein Möbel in der Höhe (Raster), U
   expect((await num("pos-z")) - z1).toBeGreaterThan(20);
 });
 
-test("Bibliothek: Kategorien auf-/zuklappen, Zustand gemerkt, Suche", async ({ page }) => {
+test("library: collapse/expand categories, state persisted, search", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("vanforge.libraryOpen", "[]"));
   await page.reload();
   await expect(page.getByTestId("lib-head-panels")).toBeVisible();
@@ -549,7 +549,7 @@ test("Bibliothek: Kategorien auf-/zuklappen, Zustand gemerkt, Suche", async ({ p
   await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
 });
 
-test("KI-Chat: Gemini-Seitenleiste mit Schlüssel, Modellliste, Ausbau-Kontext und Streaming (API nachgebildet)", async ({ page }) => {
+test("AI chat: Gemini side panel with key, model list, build context and streaming (API mocked)", async ({ page }) => {
   let sentBody = "";
   let sentKey = "";
   await page.route("https://generativelanguage.googleapis.com/v1beta/models?**", (route) =>
@@ -600,7 +600,7 @@ test("KI-Chat: Gemini-Seitenleiste mit Schlüssel, Modellliste, Ausbau-Kontext u
   await expect(page.getByTestId("chat-panel")).toHaveCount(0);
 });
 
-test("P2: Aufklappen der Presets lädt nichts; Preset nur mit Rückfrage, Rückgängig; Neuladen behält Stand und Ansicht", async ({ page }) => {
+test("P2: expanding presets loads nothing; preset only after confirmation, undo; reload keeps state and view", async ({ page }) => {
   test.setTimeout(120_000);
   await page.getByTestId("lib-panel-v").click();
   await page.getByRole("button", { name: "Maße", exact: true }).click();
@@ -637,7 +637,7 @@ test("P2: Aufklappen der Presets lädt nichts; Preset nur mit Rückfrage, Rückg
   await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
 });
 
-test("B1: Bodenplatte liegt auf Lattung mit Armaflex (Ausbau-Reiter), Stückliste zeigt Zuschnitt", async ({ page }) => {
+test("B1: floor board rests on battens with Armaflex (build tab), BOM shows cut pieces", async ({ page }) => {
   await page.getByTestId("tab-layers").click();
   // Bodenplatte allein einschalten: Unterkonstruktion wird automatisch ergänzt
   await page.getByTestId("layer-floorboard").locator("input[type=checkbox]").check();
@@ -649,4 +649,33 @@ test("B1: Bodenplatte liegt auf Lattung mit Armaflex (Ausbau-Reiter), Stücklist
   await page.getByRole("button", { name: "Stückliste" }).click();
   await expect(page.getByTestId("bom-battens")).toContainText("20 × 40 mm");
   await expect(page.getByTestId("bom-battens")).toContainText("Armaflex");
+});
+
+test("BF: screws/rivets – pick type, click on panel, row, BOM", async ({ page }) => {
+  // Platte in die Mitte, Kamera darauf
+  await page.getByTestId("lib-panel-18").click();
+  await page.keyboard.press("f");
+  await page.waitForTimeout(800);
+  await page.getByTestId("lib-head-fasteners").click();
+  await page.getByTestId("lib-fastener-spax-4x30").click();
+  await expect(page.getByTestId("fastener-bar")).toBeVisible();
+  const at = await page.evaluate(() => {
+    const id = (window as unknown as { __vanforgeNodes: () => { id: string; name: string }[] }).__vanforgeNodes()[0]!.id;
+    return (window as unknown as { __vanforgeScreenOf: (id: string) => { x: number; y: number } }).__vanforgeScreenOf(id);
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("fastener-editor")).toBeVisible();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Spanplattenschraube 4 × 30");
+  // Werkzeug beenden, Reihe aus 5 Schrauben
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("fastener-bar")).toHaveCount(0);
+  await setField(page, "row-count", "5");
+  await setField(page, "row-spacing", "50");
+  await page.getByTestId("row-u").click();
+  // Typ tauschen
+  await page.getByTestId("fastener-select").selectOption("spax-4x35");
+  await page.getByTestId("tb-bom").click();
+  await expect(page.getByTestId("bom-fasteners")).toContainText("Spanplattenschraube 4 × 30");
+  await expect(page.getByTestId("bom-fasteners")).toContainText("Spanplattenschraube 4 × 35");
+  await expect(page.getByTestId("bom-fasteners-sum")).toContainText("5 Befestiger");
 });

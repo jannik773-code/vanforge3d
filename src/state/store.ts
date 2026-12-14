@@ -35,13 +35,15 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim" | "cut";
   planningTab: PlanningTab;
   /** Projekt wurde über einen geteilten Link geöffnet */
   sharedView: boolean;
   cabinetPreset: string | null;
   /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
   sketchTool: SketchTool | null;
+  /** Befestiger setzen: gewählter Typ (core/fasteners.ts), null = aus */
+  fastenerTool: string | null;
   sketchPlane: SketchPlane;
   sketchColor: string;
   /** Durchsichtigkeit des Außenblechs in % (0 = geschlossenes Auto, nicht durchsichtig) */
@@ -54,6 +56,8 @@ export interface UiState {
   collisionEnabled: boolean;
   /** Auszug-Editor: vorhandenes Möbel bearbeiten (Knoten-ID) bzw. mit gespeicherter Vorlage starten */
   drawerEditorTarget: string | null;
+  /** Zuschnitt-Editor: Platte (Knoten-ID) */
+  cutEditorTarget: string | null;
   drawerEditorTemplate: string | null;
   /** Natur-Szenerie (Himmel, Wiese, Wald, Berge) um das Fahrzeug – nur Darstellung, lokal gemerkt */
   scenery: boolean;
@@ -163,6 +167,7 @@ export const useStore = create<State>((set, get) => ({
     dialog: null,
     cabinetPreset: null,
     sketchTool: null,
+    fastenerTool: null,
     sketchPlane: { kind: "floor", offset: 0 },
     sketchColor: "#e0532f",
     bodyTransparency: 80,
@@ -174,6 +179,7 @@ export const useStore = create<State>((set, get) => ({
     modeSplit: readPref("vanforge.modeSplit", false),
     chatOpen: readPref("vanforge.chatOpen", false),
     drawerEditorTarget: null,
+    cutEditorTarget: null,
     drawerEditorTemplate: null,
     planningTab: "weight",
     sharedView: false,

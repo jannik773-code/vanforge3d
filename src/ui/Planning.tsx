@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { computeCutPlan, cutPlanToCsv, resolveCut, type CutGroup } from "../core/cutlist";
+import { computeCutPlan, cutPlanToCsv, cutTemplates, resolveCut, type CutGroup } from "../core/cutlist";
+import { armaflexUsage } from "../core/insulation";
+import { cutSvgPath, rotateCut90, templatesToDxf, templatesToSvg } from "../core/panelCut";
 import { buildInstructions } from "../core/instructions";
 import type { LoadItem, PlanningData, PowerConsumer, Project } from "../core/model";
 import { computePower, consumerWhPerDay, defaultConsumers, SEASONS } from "../core/power";
@@ -52,6 +54,27 @@ export function WeightPill() {
       VA {w.front.pct != null ? `${n0(w.front.pct)} %` : "?"}
       <span className={`dot lvl-${w.rear.level}`} />
       HA {w.rear.pct != null ? `${n0(w.rear.pct)} %` : "?"}
+    </button>
+  );
+}
+
+/** Kleine Live-Anzeige: Armaflex-Verbrauch in m², nach Stärke aufgeteilt (nur sichtbar, wenn Armaflex verbaut ist) */
+export function ArmaflexPill() {
+  const project = useStore((s) => s.project);
+  const { geometry } = useVehicle();
+  const setUi = useStore((s) => s.setUi);
+  const u = useMemo(() => armaflexUsage(project, geometry), [project, geometry]);
+  if (!u.rows.length) return null;
+  const m2 = (v: number) => fmtNum(v, 2);
+  const tip = [
+    "Armaflex-Verbrauch (Nettofläche, ohne Verschnitt):",
+    ...u.rows.map((r) => `${fmtNum(r.thickness, 0)} mm: ${m2(r.totalM2)} m²${r.pieces ? ` – ${r.pieces} Zuschnitt${r.pieces > 1 ? "e" : ""} ${m2(r.piecesM2)} m²` : ""}${r.layersM2 ? ` – Schichten ${m2(r.layersM2)} m²` : ""} ≈ ${Math.ceil(r.totalM2 / 2)} Platte(n) 2 × 1 m`),
+    `Gesamt ${m2(u.totalM2)} m² · Klick: Stückliste`,
+  ].join("\n");
+  return (
+    <button className="weight-pill arma-pill" onClick={() => setUi({ dialog: "bom" })} title={tip} data-testid="armaflex-pill">
+      <span className="arma-dot" />
+      Armaflex {u.rows.map((r) => `${fmtNum(r.thickness, 0)} mm ${m2(r.totalM2)} m²`).join(" · ")}
     </button>
   );
 }
@@ -369,11 +392,22 @@ function SheetSvg({ g, index }: { g: CutGroup; index: number }) {
       <rect x={0} y={0} width={g.sheetLength} height={g.sheetWidth} className="sheet-bg" />
       {s.placements.map((p, i) => (
         <g key={i}>
-          <rect x={p.x} y={p.y} width={p.w} height={p.h} fill={SHEET_COLORS[groups.indexOf(p.piece.assembly) % SHEET_COLORS.length]} className="sheet-piece">
-            <title>
-              {p.piece.partNo} {p.piece.name} – {fmtNum(p.piece.length, 1)} × {fmtNum(p.piece.width, 1)} mm ({p.piece.assembly})
-            </title>
-          </rect>
+          {p.piece.cut ? (
+            <>
+              <rect x={p.x} y={p.y} width={p.w} height={p.h} className="sheet-piece-box" />
+              <path d={cutSvgPath(p.rotated ? rotateCut90(p.piece.cut, p.piece.length) : p.piece.cut, p.h, p.x, p.y)} fillRule="evenodd" fill={SHEET_COLORS[groups.indexOf(p.piece.assembly) % SHEET_COLORS.length]} className="sheet-piece" data-testid="sheet-cut-shape">
+                <title>
+                  {p.piece.partNo} {p.piece.name} – {fmtNum(p.piece.length, 1)} × {fmtNum(p.piece.width, 1)} mm, {p.piece.shape} ({p.piece.assembly})
+                </title>
+              </path>
+            </>
+          ) : (
+            <rect x={p.x} y={p.y} width={p.w} height={p.h} fill={SHEET_COLORS[groups.indexOf(p.piece.assembly) % SHEET_COLORS.length]} className="sheet-piece">
+              <title>
+                {p.piece.partNo} {p.piece.name} – {fmtNum(p.piece.length, 1)} × {fmtNum(p.piece.width, 1)} mm ({p.piece.assembly})
+              </title>
+            </rect>
+          )}
           {p.w > 140 && p.h > 45 && (
             <text x={p.x + 8} y={p.y + Math.min(p.h - 8, 42)} className="sheet-text" style={{ fontSize: Math.min(38, p.h * 0.55) }}>
               {p.piece.partNo} · {fmtNum(p.piece.length, 0)}×{fmtNum(p.piece.width, 0)}
@@ -400,6 +434,14 @@ function CutTab() {
   const pdf = async () => {
     const r = await exportFile(`${project.meta.name} – Zuschnitt.pdf`, cutPlanPdf(plan, project.meta.name), "PDF", "pdf");
     if (r) toast("success", `Zuschnittplan exportiert: ${r}`);
+  };
+  const templates = useMemo(() => cutTemplates(plan), [plan]);
+  const exportTemplates = async (kind: "svg" | "dxf") => {
+    const r =
+      kind === "svg"
+        ? await exportFile(`${project.meta.name} – Schablonen.svg`, templatesToSvg(templates, `Schablonen ${project.meta.name}`), "SVG (1:1 in mm)", "svg")
+        : await exportFile(`${project.meta.name} – Schablonen.dxf`, templatesToDxf(templates), "DXF (CNC/Laser)", "dxf");
+    if (r) toast("success", `Schablonen exportiert: ${r}`);
   };
   return (
     <div>
@@ -447,7 +489,22 @@ function CutTab() {
         </p>
       )}
       <p className="hint">Längenangabe = Maserrichtung. Plattenformate kommen aus der Materialbibliothek (Birke/Pappel 2.500 × 1.250 mm). Für Online-Zuschnitt die CSV hochladen oder abtippen; im Baumarkt den PDF-Plan mitnehmen.</p>
+      {templates.length > 0 && (
+        <p className="hint" data-testid="cut-shaped-info">
+          {templates.length} Teil{templates.length > 1 ? "e" : ""} mit freiem Zuschnitt ({templates.map((t) => t.partNo).join(", ")}): im Plan als Kontur auf dem Hüllrechteck. Für das genaue Anzeichnen die Schablonen 1:1 exportieren (SVG zum Drucken, DXF für CNC/Laser).
+        </p>
+      )}
       <div className="modal-foot">
+        {templates.length > 0 && (
+          <>
+            <button onClick={() => void exportTemplates("svg")} data-testid="cut-templates-svg">
+              Schablonen SVG 1:1
+            </button>
+            <button onClick={() => void exportTemplates("dxf")} data-testid="cut-templates-dxf">
+              Schablonen DXF
+            </button>
+          </>
+        )}
         <button onClick={() => void csv()} data-testid="cut-csv">
           Zuschnittliste CSV
         </button>

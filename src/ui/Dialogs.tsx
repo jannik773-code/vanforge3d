@@ -1,9 +1,11 @@
+import { armaflexUsage } from "../core/insulation";
 import { Fragment, useState } from "react";
 import { battenCuts } from "../core/floorBuild";
 import { computeBom } from "../core/bom";
+import { FINISH_LABEL } from "../core/fasteners";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
-import { addCabinet, addPanel, addSolid } from "../core/project";
+import { APP_VERSION, addCabinet, addPanel, addSolid } from "../core/project";
 import { PRODUCTS, PRODUCT_KIND_LABEL, findProduct } from "../core/products";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
@@ -190,6 +192,42 @@ function FloorBuildTable({ project }: { project: Project }) {
   );
 }
 
+function ArmaflexTable({ project }: { project: Project }) {
+  const { geometry } = useVehicle();
+  const u = armaflexUsage(project, geometry);
+  if (!u.rows.length) return null;
+  return (
+    <>
+      <h4>Armaflex-Verbrauch</h4>
+      <table className="bom" data-testid="armaflex-table">
+        <thead>
+          <tr>
+            <th>Stärke</th>
+            <th>Zuschnitte (aufgeklebt)</th>
+            <th>Schichten (Ausbau)</th>
+            <th>Gesamt</th>
+            <th>Platten 2 × 1 m (Untergrenze)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {u.rows.map((r) => (
+            <tr key={r.thickness}>
+              <td>{fmtNum(r.thickness, 0)} mm</td>
+              <td>{r.pieces ? `${r.pieces} Stück · ${fmtNum(r.piecesM2, 2)} m²` : "–"}</td>
+              <td>{r.layersM2 ? `${fmtNum(r.layersM2, 2)} m²` : "–"}</td>
+              <td>
+                <b>{fmtNum(r.totalM2, 2)} m²</b>
+              </td>
+              <td>{Math.ceil(r.totalM2 / 2)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="hint">Nettofläche ohne Verschnitt; für Zuschnitte zeigt „Planung → Zuschnitt“ die genaue Plattenzahl.</p>
+    </>
+  );
+}
+
 export function BomDialog() {
   const project = useStore((s) => s.project);
   const setUi = useStore((s) => s.setUi);
@@ -211,6 +249,7 @@ export function BomDialog() {
             <th>Material</th>
             <th>Anz.</th>
             <th>Kanten</th>
+            <th>Zuschnitt</th>
             <th>Baugruppe</th>
             <th>Gewicht*</th>
           </tr>
@@ -226,12 +265,49 @@ export function BomDialog() {
               <td>{r.materialName}</td>
               <td>{r.count}</td>
               <td>{r.edges}</td>
+              <td>{r.shape}</td>
               <td>{r.assembly}</td>
               <td>{fmtNum(r.weightKgEstimated, 2)} kg</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {bom.fasteners.length > 0 && (
+        <>
+          <h4>Schrauben, Nieten &amp; Befestiger</h4>
+          <table className="bom" data-testid="bom-fasteners">
+            <thead>
+              <tr>
+                <th>Befestiger</th>
+                <th>Norm / Bauform</th>
+                <th>Ausführung</th>
+                <th>Gesetzt</th>
+                <th>Kaufen*</th>
+                <th>Richtpreis*</th>
+                <th>Sitzt in</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bom.fasteners.map((f) => (
+                <tr key={f.spec.id}>
+                  <td>{f.spec.label}</td>
+                  <td>{f.spec.norm}</td>
+                  <td>{FINISH_LABEL[f.spec.finish]}</td>
+                  <td>{f.count}</td>
+                  <td>
+                    {f.packs} × {f.spec.pack} Stk.
+                  </td>
+                  <td>{fmtNum(f.costEur, 2)} €</td>
+                  <td>{f.where.join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint" data-testid="bom-fasteners-sum">
+            {bom.fasteners.reduce((s, f) => s + f.count, 0)} Befestiger gesetzt · {fmtNum(bom.fasteners.reduce((s, f) => s + f.gramsTotal, 0) / 1000, 2)} kg · Packungen ca. {fmtNum(bom.fasteners.reduce((s, f) => s + f.costEur, 0), 2)} € (*Bedarf + 10 % Reserve auf volle Packungen, Richtpreise GESCHÄTZT).
+          </p>
+        </>
+      )}
       <h4>Materialbedarf (Platten)</h4>
       <table className="bom">
         <thead>
@@ -256,6 +332,7 @@ export function BomDialog() {
         </tbody>
       </table>
       <FloorBuildTable project={project} />
+      <ArmaflexTable project={project} />
       <p>
         <b>Gesamtgewicht Einbauten: {fmtNum(bom.totalWeightKgEstimated, 1)} kg (GESCHÄTZT)</b> – aus Volumen × Richtdichte, ohne Schrauben, Leim, Kantenmaterial und Beladung.
       </p>
@@ -292,7 +369,7 @@ export function AboutDialog() {
   return (
     <Modal title="Über VanForge 3D" onClose={() => setUi({ dialog: null })}>
       <p>
-        <b>VanForge 3D 0.1.0</b> – maßhaltige Camper-Ausbauplanung. Läuft vollständig offline; alle Fahrzeugdaten sind lokal gespeichert.
+        <b>VanForge 3D {APP_VERSION}</b> – maßhaltige Camper-Ausbauplanung. Läuft vollständig offline; alle Fahrzeugdaten sind lokal gespeichert.
       </p>
       <h4>Koordinatensystem (mm)</h4>
       <ul>

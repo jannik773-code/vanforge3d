@@ -1,7 +1,7 @@
 {
   "name": "vanforge3d",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,8 @@
     "e2e": "playwright test",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "version:check": "node scripts/check-version.mjs"
   },
   "dependencies": {
     "@pmndrs/assets": "^1.7.0",

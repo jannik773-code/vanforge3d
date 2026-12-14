@@ -1,4 +1,5 @@
-import type { Axis, CutSettings, Material, PartNode, Project } from "./model";
+import type { Axis, CutSettings, Material, PanelCut, PartNode, Project } from "./model";
+import { describeCut, planeSize, rotateCut90, type TemplatePiece } from "./panelCut";
 import { indexNodes, topLevelAncestor } from "./transforms";
 
 /**
@@ -18,6 +19,10 @@ export interface CutPiece {
   /** Drehen erlaubt (keine Maserung zu beachten) */
   canRotate: boolean;
   edges: string;
+  /** Freier Zuschnitt im Teilesystem: u entlang length, v entlang width (fehlt = Rechteck) */
+  cut?: PanelCut;
+  /** „Rechteck“ oder Konturbeschreibung */
+  shape: string;
 }
 
 export interface Placement {
@@ -94,7 +99,16 @@ export function pieceOf(p: PartNode, assembly: string, respectGrain: boolean): C
     thickness: r(p.size[p.thicknessAxis]),
     canRotate: !respectGrain || p.grain === "none",
     edges: edgesText(p),
+    shape: describeCut(p.cut),
+    ...(p.cut ? { cut: pieceCut(p, alongGrain) } : {}),
   };
+}
+
+/** Kontur so drehen, dass u entlang der Länge (Maserrichtung) des Zuschnitts läuft */
+function pieceCut(p: PartNode, alongGrain: number): PanelCut {
+  const { w } = planeSize(p);
+  const uIsLength = Math.abs(w - alongGrain) < 1e-6;
+  return uIsLength ? p.cut! : rotateCut90(p.cut!, w);
 }
 
 interface Rect {
@@ -228,18 +242,26 @@ const cell = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 
 /** Zuschnittliste als CSV (Excel, deutsches Format) – geeignet für Baumarkt- bzw. Online-Zuschnitt. */
 export function cutPlanToCsv(plan: CutPlan, projectName: string): string {
-  const lines = [["Material", "Stärke [mm]", "Platte Nr.", "Bauteilnummer", "Bezeichnung", "Länge [mm] (Maserung)", "Breite [mm]", "Gedreht", "Kanten", "Baugruppe", "Lage X [mm]", "Lage Y [mm]"].join(";")];
+  const lines = [["Material", "Stärke [mm]", "Platte Nr.", "Bauteilnummer", "Bezeichnung", "Länge [mm] (Maserung)", "Breite [mm]", "Gedreht", "Kanten", "Zuschnitt", "Baugruppe", "Lage X [mm]", "Lage Y [mm]"].join(";")];
   for (const g of plan.groups) {
     for (const s of g.sheets) {
       for (const pl of s.placements) {
-        lines.push([g.materialName, num(g.thickness), String(s.index), pl.piece.partNo, pl.piece.name, num(pl.piece.length), num(pl.piece.width), pl.rotated ? "ja" : "nein", pl.piece.edges, pl.piece.assembly, num(pl.x), num(pl.y)].map(cell).join(";"));
+        lines.push([g.materialName, num(g.thickness), String(s.index), pl.piece.partNo, pl.piece.name, num(pl.piece.length), num(pl.piece.width), pl.rotated ? "ja" : "nein", pl.piece.edges, pl.piece.shape, pl.piece.assembly, num(pl.x), num(pl.y)].map(cell).join(";"));
       }
     }
-    for (const p of g.tooLarge) lines.push([g.materialName, num(g.thickness), "ZU GROSS", p.partNo, p.name, num(p.length), num(p.width), "", p.edges, p.assembly, "", ""].map(cell).join(";"));
+    for (const p of g.tooLarge) lines.push([g.materialName, num(g.thickness), "ZU GROSS", p.partNo, p.name, num(p.length), num(p.width), "", p.edges, p.shape, p.assembly, "", ""].map(cell).join(";"));
   }
-  for (const p of plan.unplanned) lines.push(["ohne Plattenformat", num(p.thickness), "–", p.partNo, p.name, num(p.length), num(p.width), "", p.edges, p.assembly, "", ""].map(cell).join(";"));
+  for (const p of plan.unplanned) lines.push(["ohne Plattenformat", num(p.thickness), "–", p.partNo, p.name, num(p.length), num(p.width), "", p.edges, p.shape, p.assembly, "", ""].map(cell).join(";"));
   lines.push("");
   lines.push(`Projekt;${cell(projectName)}`);
   lines.push(`Schnittfuge [mm];${num(plan.kerf)};Besäumung [mm];${num(plan.trim)};Maserung beachtet;${plan.respectGrain ? "ja" : "nein"}`);
   return "﻿" + lines.join("\r\n") + "\r\n";
+}
+
+/** Alle frei zugeschnittenen Teile als Schablonen (Länge = u, Breite = v) */
+export function cutTemplates(plan: CutPlan): TemplatePiece[] {
+  const out: TemplatePiece[] = [];
+  for (const g of plan.groups) for (const p of g.pieces) if (p.cut) out.push({ partNo: p.partNo, name: p.name, materialName: g.materialName, thickness: p.thickness, w: p.length, h: p.width, cut: p.cut });
+  for (const p of plan.unplanned) if (p.cut) out.push({ partNo: p.partNo, name: p.name, materialName: "ohne Plattenformat", thickness: p.thickness, w: p.length, h: p.width, cut: p.cut });
+  return out;
 }

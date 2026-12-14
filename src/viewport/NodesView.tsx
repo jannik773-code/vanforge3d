@@ -4,12 +4,14 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
 import { findProduct } from "../core/products";
-import { familyOf, grainAxis, lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
+import { familyOf, grainAxis, lookOf, makeBoxGeometry, makeCutGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
 import type { GroupNode, LivingMode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
 import { DEG2RAD, roundTo, snap } from "../core/units";
 import { useStore } from "../state/store";
 import { WindowModel } from "./windowModel";
+import { FastenerModel } from "./fastenerModel";
+import { findFastener } from "../core/fasteners";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
 
 interface Ctx {
@@ -18,6 +20,8 @@ interface Ctx {
   materials: Map<string, Material>;
   selection: Set<string>;
   collided: Set<string>;
+  /** Knoten-ID → Eltern-ID */
+  parents: Map<string, string | null>;
 }
 
 function jointPosition(n: GroupNode): [number, number, number] {
@@ -72,6 +76,30 @@ const register = (id: string) => (o: Object3D | null) => {
 };
 
 const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ctx }) {
+  const fastener = findFastener(node.fastenerId);
+  if (fastener) return <FastenerPart node={node} ctx={ctx} />;
+  return <BoxPart node={node} ctx={ctx} />;
+});
+
+/** Schraube, Niete, Einnietmutter … maßstäblich (nicht als Quader) */
+function FastenerPart({ node, ctx }: { node: PartNode; ctx: Ctx }) {
+  const onPointerDown = usePartPointer(node);
+  const spec = findFastener(node.fastenerId)!;
+  return <FastenerModel spec={spec} nodeId={node.id} selected={ctx.selection.has(node.id) || isAncestorSelected(node, ctx)} onPointerDown={onPointerDown} />;
+}
+
+/** Gesetzte Befestiger leuchten mit, wenn das Bauteil bzw. die Baugruppe gewählt ist, auf dem sie sitzen */
+function isAncestorSelected(node: PartNode, ctx: Ctx): boolean {
+  if (ctx.selection.size === 0) return false;
+  let pid = node.parentId;
+  while (pid) {
+    if (ctx.selection.has(pid)) return true;
+    pid = ctx.parents.get(pid) ?? null;
+  }
+  return false;
+}
+
+const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx }) {
   const mat = ctx.materials.get(node.materialId);
   const selected = ctx.selection.has(node.id);
   const collided = ctx.collided.has(node.id);
@@ -79,10 +107,14 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   const product = findProduct(node.productId);
   const look = product ? "plastic" : lookOf(mat);
   const color = product?.color ?? mat?.color ?? "#cccccc";
+  const shaped = node.category === "panel" && !!node.cut;
   const geometry = useMemo(
-    () => makeBoxGeometry(node.size, tileOf(look), grainAxis(node), node.id),
-    [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look],
+    () => (shaped ? makeCutGeometry(node, tileOf(look), grainAxis(node), node.id) : makeBoxGeometry(node.size, tileOf(look), grainAxis(node), node.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look, shaped ? node.cut : null],
   );
+  // Zuschnitt: Geometrie liegt schon in 0 … size, Quader ist mittig
+  const meshPos: [number, number, number] = shaped ? [0, 0, 0] : [node.size.x / 2, node.size.y / 2, node.size.z / 2];
   useEffect(() => () => geometry.dispose(), [geometry]);
   const tex = useMemo(() => texturesFor(look, color), [look, color]);
   const map = tex?.map ?? null;
@@ -98,7 +130,7 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
     );
   }
   return (
-    <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
+    <mesh position={meshPos} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
       <meshStandardMaterial
         key={map ? "tex" : "plain"}
         map={map}
@@ -133,7 +165,13 @@ const NodeView = memo(function NodeView({ node, ctx }: { node: SceneNode; ctx: C
   const t = node.transform;
   const inner =
     node.type === "part" ? (
-      <PartMesh node={node} ctx={ctx} />
+      <>
+        <PartMesh node={node} ctx={ctx} />
+        {/* Befestiger, die auf diesem Teil sitzen (lokales System des Teils) */}
+        {kids.map((k) => (
+          <NodeView key={k.id} node={k} ctx={ctx} />
+        ))}
+      </>
     ) : (
       kids.map((k) => <NodeView key={k.id} node={k} ctx={ctx} />)
     );
@@ -177,6 +215,7 @@ function usePartPointer(node: PartNode) {
     (e: ThreeEvent<PointerEvent>) => {
       if (e.button !== 0 && e.button !== 2) return;
       if (useStore.getState().ui.sketchTool) return; // Zeichenmodus: Klicks gehören dem Zeichenwerkzeug
+      if (useStore.getState().ui.fastenerTool) return; // Befestiger setzen: Klicks gehören dem Setzwerkzeug
       const rightButton = e.button === 2;
       if (rightButton && useStore.getState().ui.measureMode) return;
       e.stopPropagation();
@@ -342,7 +381,7 @@ export function NodesView() {
       arr.push(n);
       byParent.set(n.parentId, arr);
     }
-    return { byParent, mode, materials: new Map(materialsList.map((m) => [m.id, m])), selection: new Set(selectionArr), collided: new Set(collidedArr) };
+    return { byParent, parents: new Map(nodes.map((n) => [n.id, n.parentId])), mode, materials: new Map(materialsList.map((m) => [m.id, m])), selection: new Set(selectionArr), collided: new Set(collidedArr) };
   }, [nodes, materialsList, selectionArr, collidedArr, mode]);
   const roots = ctx.byParent.get(null) ?? [];
   return (

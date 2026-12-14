@@ -5,8 +5,8 @@ import { buildPresetProject } from "../src/examples/presets";
 import { buildVehicleGeometry } from "../src/vehicle/geometry";
 import { PROACE_CITY, resolveMeasurements } from "../src/vehicle/resolve";
 
-describe("KI-Kontext", () => {
-  it("fasst einen Preset-Ausbau mit Maßen, Gewicht, Strom und Zulassung zusammen", () => {
+describe("AI context", () => {
+  it("summarises a preset build with dimensions, weight, power and registration", () => {
     const p = buildPresetProject("klappsofa");
     const ms = resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides);
     const g = buildVehicleGeometry(ms, p.layers);

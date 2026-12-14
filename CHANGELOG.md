@@ -1,0 +1,56 @@
+# Changelog
+
+All notable changes to VanForge 3D are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). While the version is `0.x`, minor versions may change the UI freely,
+but project files (`.vanforge`, schema version 1) stay backward compatible.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-14
+
+First tagged release. Bundles everything built since 0.1.0 (pull requests #1–#12).
+
+### Added
+- **Panel cutting** (#11): free outline with corner radii and cut-outs for any panel (`PartNode.cut`), contour-aware
+  collision, contours in the cut list/PDF, SVG/DXF templates. Library section "Verkleidung & Dämmung": wall-field
+  cladding, full wall lining with wheel-arch notch, Armaflex sheets (3/6/12/19 mm) glued to the body
+  (`PartNode.mount = "body"`), Armaflex m² per thickness in the status bar and BOM.
+- **Fasteners** (#12): screws, rivets, rivet nuts etc. placed by click, true to scale in 3D, counted in the BOM with
+  pack recommendations (`PartNode.fastenerId`, `src/core/fasteners.ts`).
+- **Realistic cargo interior** (#10, #9): bare embossed wall panels with centre ribs, punch-hole pattern, cable harnesses,
+  vent grille, corrugated roof with bows, D-rings, cab seats and double bench, headliner; floor pan closed from below.
+- **Floor build-up** (#7): floor board rests on battens with Armaflex in between (`BuildLayer.battens`), notched at the
+  wheel arches.
+- **Materials** (#6/#8): 176 materials with procedural finishes and bump maps, swatch picker, "Material" tab for walls,
+  ceiling, floor and arches.
+- **Six build presets** with day/night mode, plus a day/night conversion editor and animation (`project.modeAnimation`).
+- **Photoreal vehicle and nature scenery**: new body model, HDRI lighting, meadow, forest, lake; night mode switches the UI
+  to dark; "Außen" view and photo view; windows that open and move with the doors.
+- **Planning dialog** (#4): live weight and axle loads, power planner, cut list (MaxRects, CSV/PDF), camper registration
+  check, build-instructions PDF, share link (`#vf-…`) and self-contained viewer file.
+- **Gemini chat side panel** using the user's own API key (browser file and desktop app only).
+- **Browser build** (#3): the whole app as one offline HTML file (`npm run build:web`), File System Access API saving.
+- **Drawer editor and templates**, collision toggle (key K), millimetre-paper grid (#1).
+- Library categories are collapsible and searchable (#5).
+- Autosave on every change with automatic restore; view preferences persisted locally.
+- Mac universal `.dmg` build in CI.
+
+### Changed
+- Furniture is moved with the right mouse button (Ctrl/Shift + right drag = vertical); no translate gizmo.
+- Project and vehicle settings moved to the toolbar; left tabs are Library | Material | Build.
+- Installers are published to GitHub Releases instead of workflow artifacts (storage quota).
+
+## [0.1.0] - 2026-12-08
+
+### Added
+- Phase 1 foundation: Tauri 2 shell, React 19 + TypeScript (strict), React Three Fiber scene, zustand store, undo/redo,
+  atomic save with `.bak`, rotating autosave and crash recovery.
+- Toyota Proace City vehicle definition (L1/L2) with evidence status per dimension, measurement assistant, build layers.
+- Parametric cabinets with fixed outer dimensions, drawers on telescopic slides, motion check along the full travel.
+- SAT collision check with exact penetration depth, BOM with CSV export, JSON and GLB export.
+- Sketch tool, WASD camera, sliding and rear doors, body transparency slider, purchased parts catalogue.
+
+[Unreleased]: https://github.com/jannik773-code/vanforge3d/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jannik773-code/vanforge3d/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/jannik773-code/vanforge3d/releases/tag/v0.1.0

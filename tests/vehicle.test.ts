@@ -8,7 +8,7 @@ import { PROACE_CITY, resolveMeasurements } from "../src/vehicle/resolve";
 
 const geom = (p: Project) => buildVehicleGeometry(resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides), p.layers);
 
-describe("Fahrzeugdefinition – Referenzwerte (Toyota Preisliste 02/2022)", () => {
+describe("Vehicle definition – reference values (Toyota price list 02/2022)", () => {
   const ms = resolveMeasurements(PROACE_CITY, "L2", {});
   it.each([
     ["ext.length", 4753],
@@ -25,23 +25,23 @@ describe("Fahrzeugdefinition – Referenzwerte (Toyota Preisliste 02/2022)", () 
     expect(m.status).toBe("BESTAETIGT");
     expect(m.sourceIds.length).toBeGreaterThan(0);
   });
-  it("jede referenzierte Quelle existiert, keine BESTÄTIGT-Angabe ohne Quelle", () => {
+  it("every referenced source exists, no CONFIRMED value without a source", () => {
     const ids = new Set(PROACE_CITY.sources.map((s) => s.id));
     for (const m of PROACE_CITY.measurements) {
       for (const s of m.sourceIds) expect(ids.has(s)).toBe(true);
       if (m.status === "BESTAETIGT") expect(m.sourceIds.length).toBeGreaterThan(0);
     }
   });
-  it("Radkastenkontur ist als GESCHÄTZT gekennzeichnet", () => {
+  it("wheel arch contour is marked ESTIMATED", () => {
     expect(ms.get("arch.length")!.status).toBe("GESCHAETZT");
     expect(ms.get("arch.height")!.status).toBe("GESCHAETZT");
   });
 });
 
-describe("Fahrzeuggeometrie (Akzeptanztest D)", () => {
+describe("Vehicle geometry (acceptance test D)", () => {
   const p = createProject();
   const g = geom(p);
-  it("bildet bestätigte Maße exakt ab", () => {
+  it("maps confirmed dimensions exactly", () => {
     const archL = g.solids.find((s) => s.id === "arch-left")!;
     const archR = g.solids.find((s) => s.id === "arch-right")!;
     // Innenkante linker Radkasten bei x = -1229/2
@@ -52,7 +52,7 @@ describe("Fahrzeuggeometrie (Akzeptanztest D)", () => {
     const roof = g.solids.find((s) => s.id === "roof")!;
     expect(roof.matrix.elements[14]).toBe(1200);
   });
-  it("keine Trennwand, Schiebetür rechts vorhanden, Radkästen beidseitig", () => {
+  it("no partition, sliding door on the right, wheel arches on both sides", () => {
     expect(g.solids.some((s) => /trennwand/i.test(s.label) && s.kind === "body")).toBe(false);
     // keine Wand quer über die Fahrzeugbreite bei der Trennwandebene
     const blocking = g.solids.filter((s) => s.kind === "body" && s.size.x > 1000 && s.matrix.elements[13] >= g.partitionY - 50 && s.matrix.elements[13] <= g.partitionY + 50 && s.matrix.elements[14] < 300);
@@ -60,7 +60,7 @@ describe("Fahrzeuggeometrie (Akzeptanztest D)", () => {
     expect(g.solids.some((s) => s.id === "opening-side")).toBe(true);
     expect(g.solids.filter((s) => s.kind === "wheelarch").length).toBe(2);
   });
-  it("Ausbauschichten verändern den fertigen Boden korrekt", () => {
+  it("build layers change the finished floor correctly", () => {
     const q = createProject();
     for (const l of q.layers) if (["subfloor", "floorboard", "vinyl"].includes(l.id)) l.enabled = true;
     expect(geom(q).usable.finishedFloorZ).toBe(35);
@@ -68,8 +68,8 @@ describe("Fahrzeuggeometrie (Akzeptanztest D)", () => {
   });
 });
 
-describe("Kollisionsprüfung mit Fahrzeug", () => {
-  it("meldet Überschneidung mit dem Radkasten mit berechneter Eindringtiefe", () => {
+describe("Collision check against the vehicle", () => {
+  it("reports overlap with the wheel arch with computed penetration depth", () => {
     const p = createProject();
     // Platte reicht 8 mm über die Radkasten-Innenkante (x=-614.5) nach innen? -> Platte außen links im Radkastenbereich
     addPanel(p, { name: "Seitenwand", size: { x: 18, y: 300, z: 400 }, position: { x: -614.5 - 8, y: 700, z: 0 } });
@@ -80,7 +80,7 @@ describe("Kollisionsprüfung mit Fahrzeug", () => {
     expect(hit!.message).toContain("8,0 mm");
     expect(hit!.message).toContain("GESCHÄTZT");
   });
-  it("Möbel auf dem Boden: keine Abstandswarnung, aber Eindringen wird gemeldet", () => {
+  it("furniture on the floor: no clearance warning, but penetration is reported", () => {
     const p = createProject();
     addPanel(p, { name: "Platte", size: { x: 18, y: 300, z: 400 }, position: { x: 0, y: 700, z: 0 } });
     expect(analyzeStatic(p, geom(p)).filter((i) => i.otherSolidId === "floor")).toHaveLength(0);
@@ -90,7 +90,7 @@ describe("Kollisionsprüfung mit Fahrzeug", () => {
     expect(hit?.kind).toBe("overlap");
     expect(hit?.depth).toBeCloseTo(3, 6);
   });
-  it("Kalibrierung ändert Geometrie und Konflikte (Akzeptanztest D)", () => {
+  it("calibration changes geometry and conflicts (acceptance test D)", () => {
     const p = createProject();
     addPanel(p, { name: "Platte", size: { x: 18, y: 300, z: 400 }, position: { x: -614.5 + 30, y: 700, z: 0 } });
     expect(analyzeStatic(p, geom(p)).filter((i) => i.kind === "overlap")).toHaveLength(0);
@@ -101,8 +101,8 @@ describe("Kollisionsprüfung mit Fahrzeug", () => {
   });
 });
 
-describe("Schublade: Bewegungsprüfung (Akzeptanztest C)", () => {
-  it("findet Kollision im Auszugsweg und den freien Auszug", () => {
+describe("Drawer: motion check (acceptance test C)", () => {
+  it("finds the collision along the travel and the free extension", () => {
     const p = createProject();
     // Schrank quer, Front zeigt nach hinten (−Y), steht 250 mm vor der Ladekante -> Auszug 400 stößt ins Freie bei Y<0? Nein:
     // Schrank steht an der linken Wand, Front Richtung Fahrzeugmitte; gegenüber eine Kiste im Weg.
@@ -117,7 +117,7 @@ describe("Schublade: Bewegungsprüfung (Akzeptanztest C)", () => {
     expect(r.firstHit!.otherLabel).toContain("Kiste");
     expect(r.samples).toBe(81);
   });
-  it("freier Auszug ohne Hindernis", () => {
+  it("free extension without obstacle", () => {
     const p = createProject();
     const c = addCabinet(p, defaultCabinetParams(), { position: { x: -300, y: 1400, z: 0 } });
     const r = analyzeMotion(p, geom(p), `${c.id}:drawer1`)!;
@@ -128,8 +128,8 @@ describe("Schublade: Bewegungsprüfung (Akzeptanztest C)", () => {
   });
 });
 
-describe("Statische Prüfung im ausgezogenen Zustand", () => {
-  it("zwei geöffnete Schubladen desselben Schranks kollidieren nicht miteinander; Heckauszug darf in die Hecköffnung ragen", () => {
+describe("Static check in the extended state", () => {
+  it("two open drawers of the same cabinet don't collide; rear slide may reach into the rear opening", () => {
     const p = createProject();
     // y = 1500: geöffnete Schubladen (400 mm + 25 mm Griff) enden bei y = 1075, hinter dem Bettunterbau (bis y = 980)
     const c = addCabinet(p, { ...defaultCabinetParams(), drawerCount: 2, height: 600 }, { position: { x: -300, y: 1500, z: 0 } });
@@ -144,7 +144,7 @@ describe("Statische Prüfung im ausgezogenen Zustand", () => {
     const hit = analyzeStatic(p, geom(p)).find((i) => i.kind === "overlap");
     expect(hit?.depth).toBeCloseTo(5, 6);
   });
-  it("Korpus, der über die hintere Ladekante ragt, kollidiert mit der Hecköffnung", () => {
+  it("cabinet sticking out over the rear sill collides with the rear opening", () => {
     const p = createProject();
     addCabinet(p, { ...defaultCabinetParams(), drawerCount: 0 }, { position: { x: -300, y: -20, z: 0 } });
     const iss = analyzeStatic(p, geom(p));
@@ -152,8 +152,8 @@ describe("Statische Prüfung im ausgezogenen Zustand", () => {
   });
 });
 
-describe("Fahrzeugschein-Daten des Nutzerfahrzeugs", () => {
-  it("neues Projekt: L2, F.2 2400 kg, G konservativ 1692 kg -> 708 kg Zuladung", () => {
+describe("Registration document data of the user's vehicle", () => {
+  it("new project: L2, F.2 2400 kg, G conservatively 1692 kg -> 708 kg payload", () => {
     const p = createProject();
     const ms = resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides);
     expect(p.vehicle.variant).toBe("L2");

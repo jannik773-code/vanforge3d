@@ -1,6 +1,6 @@
 [package]
 name = "vanforge3d"
-version = "0.1.0"
+version = "0.2.0"
 description = "VanForge 3D – maßhaltige Camper-Ausbauplanung"
 authors = ["VanForge"]
 edition = "2021"

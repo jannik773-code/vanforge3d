@@ -65,6 +65,16 @@ const part = z.object({
   role: z.string().optional(),
   isHandle: z.boolean().optional(),
   productId: z.string().optional(),
+  cut: z
+    .object({
+      outline: z.array(z.object({ u: z.number().finite(), v: z.number().finite(), r: z.number().min(0).finite().optional() })).min(3),
+      holes: z
+        .array(z.object({ id: z.string(), kind: z.enum(["rect", "circle"]), u: z.number().finite(), v: z.number().finite(), w: z.number().positive().finite(), h: z.number().positive().finite(), r: z.number().min(0).finite().optional() }))
+        .optional(),
+    })
+    .optional(),
+  mount: z.literal("body").optional(),
+  fastenerId: z.string().optional(),
 });
 const group = z.object({ ...base, type: z.literal("group"), generator: cabinetParamsSchema.optional(), joint: joint.optional(), role: z.string().optional() });
 

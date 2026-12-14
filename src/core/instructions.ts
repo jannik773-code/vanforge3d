@@ -1,6 +1,7 @@
 import type { PartNode, Project, SceneNode } from "./model";
 import { computePower } from "./power";
 import { findProduct } from "./products";
+import { FINISH_LABEL, findFastener } from "./fasteners";
 import { descendantIds, indexNodes, worldMatrix } from "./transforms";
 import { Vector3 } from "three";
 import { battenCuts, type BattenCut } from "./floorBuild";
@@ -54,6 +55,19 @@ function groupParts(parts: PartNode[], project: Project): StepPart[] {
   return [...map.values()];
 }
 
+/** Im Plan gesetzte Befestiger als Kleinteile-Zeilen (exakte Anzahl) */
+function placedFasteners(parts: PartNode[]): { label: string; qty: string }[] {
+  const map = new Map<string, { label: string; n: number }>();
+  for (const p of parts) {
+    const f = findFastener(p.fastenerId);
+    if (!f) continue;
+    const cur = map.get(f.id) ?? { label: `${f.label} (${f.norm}, ${FINISH_LABEL[f.finish]})${f.drill ? ` – Bohrung Ø ${fmt(f.drill)} mm` : ""}`, n: 0 };
+    cur.n += 1;
+    map.set(f.id, cur);
+  }
+  return [...map.values()].map((v) => ({ label: v.label, qty: `${v.n} Stück (im Plan gesetzt)` }));
+}
+
 /** Grobe Kleinteile-Schätzung für eine Baugruppe aus Platten, Auszügen und Griffen. */
 export function estimateHardware(parts: PartNode[], isFloorStanding: boolean): { label: string; qty: string }[] {
   const panels = parts.filter((p) => p.category === "panel");
@@ -100,7 +114,7 @@ export function buildInstructions(project: Project): BuildStep[] {
   const steps: Omit<BuildStep, "no">[] = [];
   const layers = project.layers.filter((l) => l.enabled);
   const mats = new Map(project.materials.map((m) => [m.id, m]));
-  const topGroups = project.nodes.filter((n): n is SceneNode => n.parentId === null);
+  const topGroups = project.nodes.filter((n): n is SceneNode => n.parentId === null && !(n.type === "part" && n.fastenerId));
   const productsOf = (kind: string) => project.nodes.filter((n): n is PartNode => n.type === "part" && findProduct(n.productId)?.kind === kind);
 
   steps.push({
@@ -132,6 +146,23 @@ export function buildInstructions(project: Project): BuildStep[] {
         { label: "Holz-Einbaurahmen", qty: `${openings.length} Stück` },
       ],
       nodeIds: openings.map((n) => n.id),
+    });
+  }
+
+  // Befestiger direkt an der Karosserie (z. B. Einnietmuttern für Möbel und Latten)
+  const bodyFasteners = project.nodes.filter((n): n is PartNode => n.type === "part" && n.parentId === null && !!n.fastenerId);
+  if (bodyFasteners.length) {
+    steps.push({
+      title: "Befestigungspunkte in der Karosserie setzen",
+      phase: "Karosserie",
+      text: [
+        "Punkte laut VanForge am Fahrzeug anzeichnen (Maß ab Ladekante/Fahrzeugmitte), nur in Streben/Doppelblech, nie in Kabelbäume oder Tank-/Bremsleitungen bohren – vorher hinter das Blech schauen.",
+        "Klein vorbohren, auf Enddurchmesser aufbohren, entgraten, Bohrloch mit Zinkspray/Lack schützen und trocknen lassen.",
+        "Einnietmuttern mit Setzwerkzeug setzen bzw. Nieten mit Nietzange setzen; Sitz prüfen (Mutter darf sich nicht mitdrehen).",
+      ],
+      parts: [],
+      hardware: [...placedFasteners(bodyFasteners), { label: "Zinkspray/Rostschutz, Entgrater, Setzwerkzeug für Einnietmuttern bzw. Nietzange", qty: "1 Set" }],
+      nodeIds: bodyFasteners.map((n) => n.id),
     });
   }
 
@@ -257,7 +288,10 @@ export function buildInstructions(project: Project): BuildStep[] {
     if (hasDrawers) text.push("Auszugsschienen parallel und auf gleicher Höhe montieren (Abstandsklötze), erst Schienen am Korpus, dann Schubkästen einhängen und Fronten ausrichten (Fuge 2–3 mm).");
     if (prods.length) text.push(`Geräte einsetzen: ${prods.map((p) => p.name).join(", ")} – Lüftungsabstände laut Hersteller einhalten und gegen Verrutschen sichern.`);
     text.push("Möbel ins Fahrzeug stellen, Lage gegen VanForge prüfen (Maß ab Ladekante/Wand) und fest mit Boden bzw. Wand verbinden.");
-    steps.push({ title: g.name, phase: "Möbel", text, parts: groupParts(ps, project), hardware: estimateHardware(ps, true), nodeIds: [g.id] });
+    const placed = placedFasteners(ps);
+    const pieces = ps.filter((p) => !p.fastenerId);
+    if (placed.length) text.push("Schrauben, Nieten und Einnietmuttern an den in VanForge gesetzten Stellen anbringen (Lage siehe 3D-Ansicht).");
+    steps.push({ title: g.name, phase: "Möbel", text, parts: groupParts(pieces, project), hardware: placed.length ? [...placed, ...estimateHardware(pieces, true).filter((h) => !/schrauben|einnietmutter/i.test(h.label))] : estimateHardware(pieces, true), nodeIds: [g.id] });
   }
 
   if (power.settings.consumers.some((c) => c.enabled)) {

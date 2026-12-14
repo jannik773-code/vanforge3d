@@ -27,7 +27,7 @@ function bounds(p: Project, re: RegExp, mode: LivingMode): Box3 {
 
 describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
   for (const mode of ["day", "night"] as const) {
-    it(`${mode}: keine Überschneidungen, keine Teile in Türöffnungen, Bewegungswege frei`, () => {
+    it(`${mode}: no overlaps, no parts in door openings, motion paths clear`, () => {
       const p = buildPresetProject(id, mode);
       const g = geom(p);
       const errors = analyzeStatic(p, g).filter((i) => i.severity === "error");
@@ -37,14 +37,14 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
     });
   }
 
-  it("Nachts: Liegefläche mindestens 1.800 mm lang, Tags: Bett eingefahren", () => {
+  it("night: sleeping area at least 1,800 mm long; day: bed retracted", () => {
     const night = buildPresetProject(id, "night");
     const mat = bounds(night, /^Matratze|Rückenpolster \(nachts|Füllpolster|Polster Tischfeld|Sitzpolster$/, "night");
     expect(mat.max.y - mat.min.y).toBeGreaterThanOrEqual(1800);
     expect(mat.max.z).toBeLessThan(560);
   });
 
-  it("Pflichtausstattung vorhanden (Induktion, Spüle, 10 l Wasser, Powerstation, Dachhaube, 2 Fenster)", () => {
+  it("mandatory equipment present (induction hob, sink, 10 l water, power station, roof vent, 2 windows)", () => {
     const p = buildPresetProject(id);
     const prod = p.nodes.filter((n): n is PartNode => n.type === "part" && !!n.productId).map((n) => n.productId);
     for (const need of ["induction-1zone-1000", "sink-round-260", "canister-10l", "berger-beps-1200"]) expect(prod).toContain(need);
@@ -56,14 +56,14 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
     expect(p.nodes.some((n) => n.type === "part" && n.materialId === "oak" && /Deckenlamelle/.test(n.name))).toBe(true);
   });
 
-  it("Powerstation sitzt auf einem Auszug (herausnehmbar, erreichbar)", () => {
+  it("power station sits on a slide (removable, reachable)", () => {
     const p = buildPresetProject(id);
     const ps = p.nodes.find((n) => n.type === "part" && n.productId === "berger-beps-1200")!;
     const parent = p.nodes.find((n) => n.id === ps.parentId) as GroupNode;
     expect(parent.joint?.type).toBe("prismatic");
   });
 
-  it("Tag/Nacht wechselt Gelenke; Speichern und Öffnen erhält Modi", () => {
+  it("day/night switches joints; save and open keeps modes", () => {
     const p = buildPresetProject(id, "day");
     const modal = p.nodes.filter((n): n is GroupNode => n.type === "group" && !!n.joint?.modes);
     // Umbau über Gelenke (Auszug, Klapplehne) oder über umgelegte Teile (Polster, Einlegeplatten)
@@ -77,15 +77,15 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
     expect(back.nodes.filter((n) => n.modeOnly).length).toBe(p.nodes.filter((n) => n.modeOnly).length);
   });
 
-  it("Budget: Summe der Richtpreise ≤ 4.500 €; Stückliste zählt Polster nur einmal", () => {
+  it("budget: sum of guide prices ≤ 4,500 €; BOM counts cushions only once", () => {
     expect(presetCosts(id).total).toBeLessThanOrEqual(4500);
     const bom = computeBom(buildPresetProject(id));
     expect(bom.rows.some((r) => /Sitzpolster Sofa|Rückenpolster vorne/.test(r.name))).toBe(false);
   });
 });
 
-describe("Hund", () => {
-  it("Preset 1: tagsüber ist der Boden vorne frei (≥ 1.000 mm bis zur Laderaumgrenze)", () => {
+describe("Dog", () => {
+  it("preset 1: front floor is free during the day (≥ 1,000 mm to the cargo boundary)", () => {
     const p = buildPresetProject("klappsofa", "day");
     const idx = indexNodes(p.nodes);
     let maxY = 0;
@@ -99,8 +99,8 @@ describe("Hund", () => {
   });
 });
 
-describe("Neue Presets 4–6", () => {
-  it("Preset 4: Bett für zwei fest (Matratze in beiden Modi gleich, mind. 1,29 m breit), Kühlbox vorhanden", () => {
+describe("New presets 4–6", () => {
+  it("preset 4: fixed bed for two (same mattress in both modes, at least 1.29 m wide), cool box present", () => {
     const day = buildPresetProject("festbett", "day");
     const night = buildPresetProject("festbett", "night");
     const md = bounds(day, /^Matratze/, "day");
@@ -110,11 +110,11 @@ describe("Neue Presets 4–6", () => {
     expect(day.nodes.some((n) => n.type === "part" && n.productId === "dometic-cff-12")).toBe(true);
   });
 
-  it("Preset 5: Summe deutlich unter den festen Ausbauten", () => {
+  it("preset 5: total clearly below the fixed builds", () => {
     expect(presetCosts("boxen").total).toBeLessThan(presetCosts("klappsofa").total - 800);
   });
 
-  it("Preset 6: Tischplatte wird nachts Einlegeplatte (gleiche Platte, andere Lage)", () => {
+  it("preset 6: table top becomes infill board at night (same board, different position)", () => {
     const p = buildPresetProject("baenke", "day");
     const t = p.nodes.find((n) => n.name.startsWith("Tischplatte Eiche = Einlegeplatte"))!;
     const zDay = t.transform.position.z;
@@ -123,8 +123,8 @@ describe("Neue Presets 4–6", () => {
   });
 });
 
-describe("Tag/Nacht für eigene Ausbauten", () => {
-  it("merkt Lage je Modus und stellt sie beim Umschalten wieder her", () => {
+describe("Day/night for custom builds", () => {
+  it("remembers position per mode and restores it on switching", () => {
     const p = buildPresetProject("klappsofa", "day");
     const part = p.nodes.find((n) => n.type === "part" && !n.modeOnly)!;
     part.modeTransforms = { day: structuredClone(part.transform), night: structuredClone(part.transform) };

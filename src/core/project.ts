@@ -3,10 +3,13 @@ import { PROACE_CITY } from "../vehicle/resolve";
 import { generateCabinet } from "./generators";
 import { newId } from "./ids";
 import { defaultMaterials } from "./materials";
-import type { CabinetParams, GroupNode, PartNode, Project, SceneNode, Transform, Vec3 } from "./model";
-import { descendantIds, matrixToTransform, nodeLocalMatrix, transformToMatrix } from "./transforms";
+import type { Axis, CabinetParams, GroupNode, PanelCut, PartNode, Project, SceneNode, Transform, Vec3 } from "./model";
+import { isPlainRect, normalizeCut, planeAxes, planeOffset, scaleCut } from "./panelCut";
+import { descendantIds, indexNodes, matrixToTransform, nodeLocalMatrix, transformToMatrix, worldMatrix } from "./transforms";
+import { fastenerEmbed, fastenerSize, findFastener, type FastenerSpec } from "./fasteners";
+import { Matrix4, Quaternion, Vector3 } from "three";
 
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = "0.2.0";
 export const SCHEMA_VERSION = 1;
 
 export function createProject(name = "Neues Projekt"): Project {
@@ -47,7 +50,7 @@ export function nextPartNo(project: Project): string {
   return `P-${String(project.counters.part).padStart(4, "0")}`;
 }
 
-export function addPanel(project: Project, opts: { name?: string; size?: Vec3; position?: Vec3; materialId?: string; parentId?: string | null; thicknessAxis?: "x" | "y" | "z" } = {}): PartNode {
+export function addPanel(project: Project, opts: { name?: string; size?: Vec3; position?: Vec3; materialId?: string; parentId?: string | null; thicknessAxis?: "x" | "y" | "z"; cut?: PanelCut; mount?: "body"; grain?: PartNode["grain"] } = {}): PartNode {
   const node: PartNode = {
     id: newId("p"),
     type: "part",
@@ -59,10 +62,12 @@ export function addPanel(project: Project, opts: { name?: string; size?: Vec3; p
     size: opts.size ?? { x: 600, y: 400, z: 15 },
     thicknessAxis: opts.thicknessAxis ?? "z",
     materialId: opts.materialId ?? "birch",
-    grain: "length",
+    grain: opts.grain ?? "length",
     edges: { front: false, back: false, left: false, right: false },
     visible: true,
     locked: false,
+    ...(opts.cut ? { cut: opts.cut } : {}),
+    ...(opts.mount ? { mount: opts.mount } : {}),
   };
   project.nodes.push(node);
   return node;
@@ -107,13 +112,25 @@ export function regenerate(project: Project, groupId: string) {
   for (const n of project.nodes) if (generated.has(n.id) && n.type === "group" && n.joint) oldJointValues.set(n.id, n.joint.value);
   const resolver = partNoResolver(project);
   const result = generateCabinet(group, group.generator, resolver);
-  project.nodes = project.nodes.filter((n) => !generated.has(n.id));
+  // Gesetzte Befestiger bleiben erhalten: sie hängen an generierten Teilen mit stabiler ID.
+  // Verschwindet ihr Teil (z. B. weniger Schubladen), wandern sie mit gleicher Lage an die Baugruppe.
+  const index = indexNodes(project.nodes);
+  const groupInv = worldMatrix(groupId, index).invert();
+  const kept = project.nodes.filter((n): n is PartNode => generated.has(n.id) && n.type === "part" && !!n.fastenerId);
+  const keptRel = new Map(kept.map((f) => [f.id, groupInv.clone().multiply(worldMatrix(f.id, index))]));
+  project.nodes = project.nodes.filter((n) => !generated.has(n.id) || kept.includes(n as PartNode));
   for (const c of result.children) {
     if (c.type === "group" && c.joint) {
       const old = oldJointValues.get(c.id);
       if (old !== undefined) c.joint.value = Math.min(c.joint.max, Math.max(c.joint.min, old));
     }
     project.nodes.push(c);
+  }
+  const ids = new Set(project.nodes.map((n) => n.id));
+  for (const f of kept) {
+    if (f.parentId && ids.has(f.parentId)) continue;
+    f.parentId = groupId;
+    f.transform = matrixToTransform(keptRel.get(f.id)!);
   }
   return result.issues;
 }
@@ -206,10 +223,156 @@ export function mirrorAcrossCenter(project: Project, id: string): boolean {
   const p = n.transform.position;
   n.transform.position = { x: -p.x - width * Math.cos(th), y: p.y + width * Math.sin(th), z: p.z };
   n.transform.rotation = { x: 0, y: 0, z: n.transform.rotation.z === 0 ? 0 : -n.transform.rotation.z };
+  // Zuschnitt spiegeln, wenn die Plattenebene die X-Achse enthält
+  if (n.type === "part" && n.cut && n.thicknessAxis !== "x") n.cut = mirrorCutU(n.cut, n.size.x);
   return true;
+}
+
+/**
+ * Setzt den freien Zuschnitt einer Platte. Die Kontur wird auf ihr Hüllrechteck normiert; das Bauteil wird so
+ * verschoben und in der Plattenebene neu bemessen, dass die Kontur im Raum dort bleibt, wo sie gezeichnet wurde.
+ * cut = null oder volles Rechteck -> normale Platte.
+ */
+export function setPanelCut(n: PartNode, cut: PanelCut | null): void {
+  if (!cut) {
+    delete n.cut;
+    return;
+  }
+  const norm = normalizeCut(cut);
+  if (norm.du !== 0 || norm.dv !== 0) {
+    const off = planeOffset(n.thicknessAxis, norm.du, norm.dv);
+    const q = new Quaternion().setFromRotationMatrix(transformToMatrix(n.transform));
+    const v = new Vector3(off.x, off.y, off.z).applyQuaternion(q);
+    const r = (x: number) => Math.round(x * 1000) / 1000;
+    n.transform.position = { x: r(n.transform.position.x + v.x), y: r(n.transform.position.y + v.y), z: r(n.transform.position.z + v.z) };
+  }
+  const [a, b] = planeAxes(n.thicknessAxis);
+  n.size[a] = norm.w;
+  n.size[b] = norm.h;
+  if (isPlainRect(norm.cut, norm.w, norm.h)) delete n.cut;
+  else n.cut = norm.cut;
+}
+
+/** Maß einer Platte ändern; ein vorhandener Zuschnitt wird in der Plattenebene proportional mitgeführt. */
+export function resizePart(n: PartNode, axis: Axis, value: number): void {
+  const old = n.size[axis];
+  n.size[axis] = value;
+  if (!n.cut || axis === n.thicknessAxis || old <= 0) return;
+  const [a] = planeAxes(n.thicknessAxis);
+  const k = value / old;
+  n.cut = axis === a ? scaleCut(n.cut, k, 1) : scaleCut(n.cut, 1, k);
+}
+
+function mirrorCutU(cut: PanelCut, w: number): PanelCut {
+  return {
+    outline: [...cut.outline].reverse().map((p) => ({ ...p, u: w - p.u })),
+    ...(cut.holes?.length ? { holes: cut.holes.map((h) => ({ ...h, u: w - h.u })) } : {}),
+  };
 }
 
 export function setTransform(project: Project, id: string, t: Transform): void {
   const n = findNode(project, id);
   if (n) n.transform = structuredClone(t);
+}
+
+/**
+ * Lage eines Befestigers, dessen Achse in Richtung normal (aus der Fläche heraus) zeigt und dessen
+ * Achspunkt auf Oberflächenhöhe im Punkt at liegt. at/normal im System des Elternknotens.
+ */
+export function fastenerTransformAt(f: FastenerSpec, at: Vec3, normal: Vec3, spin = 0): Transform {
+  const n = new Vector3(normal.x, normal.y, normal.z);
+  if (n.lengthSq() < 1e-12) n.set(0, 0, 1);
+  n.normalize();
+  const q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n);
+  if (spin) q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (spin * Math.PI) / 180));
+  const size = fastenerSize(f);
+  const c = new Vector3(size.x / 2, size.y / 2, fastenerEmbed(f)).applyQuaternion(q);
+  const m = new Matrix4().compose(new Vector3(at.x - c.x, at.y - c.y, at.z - c.z), q, new Vector3(1, 1, 1));
+  return matrixToTransform(m);
+}
+
+/** Achspunkt auf Oberflächenhöhe und Achsrichtung eines gesetzten Befestigers (im Elternsystem). */
+export function fastenerAnchor(node: PartNode): { at: Vec3; normal: Vec3 } | null {
+  const f = findFastener(node.fastenerId);
+  if (!f) return null;
+  const m = transformToMatrix(node.transform);
+  const at = new Vector3(node.size.x / 2, node.size.y / 2, fastenerEmbed(f)).applyMatrix4(m);
+  const normal = new Vector3(0, 0, 1).transformDirection(m);
+  return { at: { x: at.x, y: at.y, z: at.z }, normal: { x: normal.x, y: normal.y, z: normal.z } };
+}
+
+/**
+ * Setzt einen Befestiger. parentId = Bauteil/Baugruppe, auf dem er sitzt (bewegt sich mit), null = Karosserie.
+ * at/normal in Fahrzeugkoordinaten (Welt); werden ins Elternsystem umgerechnet.
+ */
+export function addFastener(project: Project, fastenerId: string, opts: { parentId: string | null; at: Vec3; normal: Vec3 }): PartNode | null {
+  const f = findFastener(fastenerId);
+  if (!f) return null;
+  let at = opts.at;
+  let normal = opts.normal;
+  if (opts.parentId) {
+    const index = indexNodes(project.nodes);
+    if (!index.has(opts.parentId)) return null;
+    const inv = worldMatrix(opts.parentId, index).invert();
+    const p = new Vector3(at.x, at.y, at.z).applyMatrix4(inv);
+    const d = new Vector3(normal.x, normal.y, normal.z).transformDirection(inv);
+    at = { x: p.x, y: p.y, z: p.z };
+    normal = { x: d.x, y: d.y, z: d.z };
+  }
+  const node: PartNode = {
+    id: newId("f"),
+    type: "part",
+    name: f.label,
+    parentId: opts.parentId,
+    partNo: nextPartNo(project),
+    category: "hardware",
+    transform: fastenerTransformAt(f, at, normal),
+    size: fastenerSize(f),
+    thicknessAxis: "z",
+    materialId: f.finish === "alu" ? "alu" : "steel",
+    grain: "none",
+    edges: { front: false, back: false, left: false, right: false },
+    visible: true,
+    locked: false,
+    fastenerId: f.id,
+  };
+  project.nodes.push(node);
+  return node;
+}
+
+/** Tauscht den Befestigertyp; der Sitz auf der Fläche (Achspunkt, Richtung) bleibt gleich. */
+export function changeFastener(project: Project, id: string, fastenerId: string): boolean {
+  const n = findNode(project, id);
+  const f = findFastener(fastenerId);
+  if (!n || n.type !== "part" || !f) return false;
+  const a = fastenerAnchor(n);
+  if (!a) return false;
+  n.fastenerId = f.id;
+  n.name = f.label;
+  n.size = fastenerSize(f);
+  n.materialId = f.finish === "alu" ? "alu" : "steel";
+  n.transform = fastenerTransformAt(f, a.at, a.normal);
+  return true;
+}
+
+/**
+ * Reihe: legt count − 1 Kopien des Befestigers im Abstand spacing entlang einer Richtung in der Fläche an
+ * (dir "u" bzw. "v" = lokale X- bzw. Y-Achse des Befestigers). Liefert die neuen IDs.
+ */
+export function fastenerRow(project: Project, id: string, count: number, spacing: number, dir: "u" | "v"): string[] {
+  const n = findNode(project, id);
+  if (!n || n.type !== "part" || !n.fastenerId) return [];
+  const m = transformToMatrix(n.transform);
+  const axis = new Vector3(dir === "u" ? 1 : 0, dir === "v" ? 1 : 0, 0).transformDirection(m);
+  const out: string[] = [];
+  for (let i = 1; i < Math.max(1, Math.min(500, Math.round(count))); i++) {
+    const c = structuredClone(n);
+    c.id = newId("f");
+    c.partNo = nextPartNo(project);
+    const p = n.transform.position;
+    c.transform.position = { x: p.x + axis.x * spacing * i, y: p.y + axis.y * spacing * i, z: p.z + axis.z * spacing * i };
+    project.nodes.push(c);
+    out.push(c.id);
+  }
+  return out;
 }

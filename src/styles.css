@@ -272,6 +272,7 @@ button.icon { padding: 2px 7px; }
 .sheet-svg { width: 100%; height: auto; background: var(--panel); }
 .sheet-bg { fill: var(--panel2); stroke: #5c636e; stroke-width: 6; }
 .sheet-piece { stroke: #3d434c; stroke-width: 3; }
+.sheet-piece-box { fill: none; stroke: #9aa1ab; stroke-width: 2; stroke-dasharray: 10 8; }
 .sheet-text { fill: #1f2733; font-family: system-ui, sans-serif; }
 .checks { display: flex; flex-direction: column; gap: 6px; }
 .check { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border-left: 3px solid var(--muted); }
@@ -391,3 +392,28 @@ input.text.wide { flex: 1; min-width: 260px; }
 .mat-part span { display: flex; flex-direction: column; min-width: 0; }
 .mat-part small { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mat-part.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+
+/* ---------- Zuschnitt-Editor ---------- */
+.cut-editor { display: grid; grid-template-columns: 1fr 260px; gap: 16px; }
+.cut-canvas { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cut-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cut-tools .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.cut-svg { width: 100%; height: min(58vh, 560px); background: #fbfcfd; border: 1px solid var(--line); border-radius: 8px; touch-action: none; user-select: none; }
+.cut-shape { fill: #e6cfa6; fill-opacity: .85; stroke: #6b4f2a; }
+.cut-edge { stroke: transparent; cursor: copy; }
+.cut-edge:hover { stroke: rgba(47,125,255,.25); }
+.cut-pt { fill: #fff; stroke: #2f7dff; cursor: grab; }
+.cut-pt.sel { fill: #2f7dff; }
+.cut-hole { fill: rgba(255,255,255,.01); stroke: #a0141a; cursor: move; }
+.cut-hole.sel { stroke: #2f7dff; fill: rgba(47,125,255,.12); }
+.cut-dim { fill: #3d434c; pointer-events: none; paint-order: stroke; stroke: #fbfcfd; stroke-width: .25em; }
+.cut-axis { fill: #6b7178; pointer-events: none; }
+.cut-side { display: flex; flex-direction: column; gap: 6px; }
+.cut-side .row { display: flex; gap: 6px; align-items: flex-end; }
+.cut-sel { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.cut-row { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.cut-row > div { display: flex; flex-direction: column; gap: 4px; }
+.cut-preview { width: 72px; height: 56px; background: #fbfcfd; border: 1px solid var(--line); border-radius: 6px; }
+.cut-preview path { fill: #e6cfa6; stroke: #6b4f2a; stroke-width: 1.2; }
+.glue-row { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.arma-pill .arma-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: #2d3035; margin-right: 5px; vertical-align: -1px; }

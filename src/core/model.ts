@@ -134,6 +134,36 @@ export interface PartNode extends NodeBase {
   isHandle?: boolean;
   /** Fertiges Kaufteil (core/products.ts): Gewicht und Quelle laut Hersteller. */
   productId?: string;
+  /** Freier Zuschnitt (nur Platten): Kontur + Ausschnitte in der Plattenebene (core/panelCut.ts). Fehlt = Rechteck. */
+  cut?: PanelCut;
+  /** Liegt an der Karosserie an (z. B. Wandverkleidung im Blechfeld): kein Mindestabstand zur Karosserie verlangt. */
+  mount?: "body";
+  /** Befestiger (core/fasteners.ts): Schraube, Niete, Einnietmutter … – sitzt auf dem Elternteil bzw. der Karosserie */
+  fastenerId?: string;
+}
+
+/** Eckpunkt der Zuschnittkontur (mm in der Plattenebene); r = Eckradius (0/fehlt = scharfe Ecke) */
+export interface PanelCutPoint {
+  u: number;
+  v: number;
+  r?: number;
+}
+
+/** Ausschnitt in der Platte: Rechteck (optional mit Eckradius) oder Kreis (Durchmesser = w); u, v = Mittelpunkt */
+export interface PanelCutHole {
+  id: string;
+  kind: "rect" | "circle";
+  u: number;
+  v: number;
+  w: number;
+  h: number;
+  r?: number;
+}
+
+export interface PanelCut {
+  /** Kontur, liegt im Hüllrechteck [0, Breite] × [0, Höhe] der Plattenebene */
+  outline: PanelCutPoint[];
+  holes?: PanelCutHole[];
 }
 
 export interface GroupNode extends NodeBase {
