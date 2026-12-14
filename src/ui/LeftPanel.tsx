@@ -5,6 +5,8 @@ import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
 import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
 import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
+import { FASTENERS, FASTENER_KIND_LABEL, fastenerHint } from "../core/fasteners";
+import { surfacePick } from "../viewport/FastenerPlacer";
 import { PRESETS, presetCosts } from "../examples/presets";
 import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
@@ -61,6 +63,17 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
         sub: PRODUCT_KIND_LABEL[pr.kind],
         hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg${pr.priceEur ? ` · ca. ${pr.priceEur} €` : ""} · ${pr.spec}`,
         run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
+      })),
+    },
+    {
+      id: "fasteners",
+      title: "Schrauben, Nieten & Befestiger",
+      items: FASTENERS.map((f) => ({
+        key: `fastener-${f.id}`,
+        label: `${f.label}${f.finish === "stainless" ? " A2" : ""}`,
+        sub: FASTENER_KIND_LABEL[f.kind],
+        hint: `${fastenerHint(f)} · ${f.use}`,
+        run: () => actions.startFastenerTool(f.id),
       })),
     },
     {
@@ -263,6 +276,13 @@ export function handleLibraryDrop(e: React.DragEvent) {
   const grid = st.project.settings.snapEnabled ? st.project.settings.gridMm : 1;
   const r = (v: number) => Math.round(v / grid) * grid;
   const at = p ? { x: r(p.x), y: r(p.y), z: Math.round(p.z * 1000) / 1000 } : undefined;
+  if (key.startsWith("fastener-")) {
+    // Befestiger: direkt auf die getroffene Fläche (Bauteil oder Karosserie)
+    const hit = surfacePick.at?.(e.clientX, e.clientY);
+    if (hit) actions.placeFastener(key.slice(9), hit);
+    else st.toast("info", "Bitte auf eine Fläche (Bauteil oder Karosserie) ziehen.");
+    return;
+  }
   if (key.startsWith("panel-")) {
     const t = key === "panel-v" ? 15 : Number(key.slice(6));
     actions.addPanel(t, key === "panel-v" ? "vertical" : "horizontal", at);

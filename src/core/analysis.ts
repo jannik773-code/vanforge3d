@@ -75,6 +75,8 @@ function partBoxes(project: Project, index: NodeIndex, overrides?: ReadonlyMap<s
   const mode = projectMode(project);
   for (const n of project.nodes) {
     if (n.type !== "part") continue;
+    // Schrauben/Nieten stecken absichtlich im Bauteil bzw. Blech: keine Kollisionsprüfung
+    if (n.fastenerId) continue;
     // Polster u. ä., die nur im anderen Wohnmodus existieren, nehmen nicht teil
     if (!isActiveInMode(n, index, mode)) continue;
     if (filter && !filter(n)) continue;

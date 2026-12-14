@@ -74,6 +74,7 @@ const part = z.object({
     })
     .optional(),
   mount: z.literal("body").optional(),
+  fastenerId: z.string().optional(),
 });
 const group = z.object({ ...base, type: z.literal("group"), generator: cabinetParamsSchema.optional(), joint: joint.optional(), role: z.string().optional() });
 

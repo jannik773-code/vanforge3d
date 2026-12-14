@@ -1,6 +1,6 @@
 import { askConfirm } from "./confirm";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import { addCabinet, addPanel, addSolid, createProject, deleteNodes, duplicateNode, findNode, groupNodes, mirrorAcrossCenter, ungroup } from "../core/project";
+import { addCabinet, addFastener, addPanel, addSolid, changeFastener, createProject, fastenerRow, deleteNodes, duplicateNode, findNode, groupNodes, mirrorAcrossCenter, ungroup } from "../core/project";
 import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
@@ -11,6 +11,7 @@ import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
 import { buildWallCladding, claddingMaterial, gluedWallDepth, type CladdingMode } from "../core/wallCladding";
 import { buildVehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
 import { useStore } from "../state/store";
@@ -183,6 +184,34 @@ export const actions = {
       id = addSolid(d, { name: `${pr.manufacturer} ${pr.model}`, size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
     });
     if (id) st().select([id]);
+  },
+  /** Befestiger-Werkzeug ein (Typ wählen) bzw. aus */
+  startFastenerTool(fastenerId: string | null) {
+    const f = findFastener(fastenerId ?? undefined);
+    st().setUi({ fastenerTool: f ? f.id : null, ...(f ? { sketchTool: null, measureMode: false, measurePoints: [] } : {}) });
+    if (f) st().toast("info", `${f.label}: auf ein Bauteil oder die Karosserie klicken, um zu setzen. Esc beendet.`);
+  },
+  /** Setzt einen Befestiger auf eine Fläche (Treffer aus der 3D-Ansicht). */
+  placeFastener(fastenerId: string, hit: { at: Vec3; normal: Vec3; parentId: string | null }) {
+    let id = "";
+    let parentId = hit.parentId;
+    // Gesperrte Teile bleiben unverändert: dann an der Karosserie/Welt setzen
+    if (parentId && findNode(st().project, parentId)?.locked) parentId = null;
+    st().commit("Befestiger setzen", (d) => {
+      id = addFastener(d, fastenerId, { parentId, at: hit.at, normal: hit.normal })?.id ?? "";
+    });
+    if (id) st().select([id]);
+  },
+  changeFastenerType(id: string, fastenerId: string) {
+    st().commit("Befestiger tauschen", (d) => void changeFastener(d, id, fastenerId));
+  },
+  /** Reihe aus count Befestigern im Abstand spacing (inkl. des gewählten) */
+  fastenerRow(id: string, count: number, spacing: number, dir: "u" | "v") {
+    let ids: string[] = [];
+    st().commit("Befestiger-Reihe", (d) => {
+      ids = fastenerRow(d, id, count, spacing, dir);
+    });
+    if (ids.length) st().toast("success", `${ids.length} weitere gesetzt (Abstand ${spacing} mm).`);
   },
   addCabinet(params: CabinetParams, name?: string, at?: Vec3) {
     let id = "";

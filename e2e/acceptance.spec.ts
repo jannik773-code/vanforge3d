@@ -650,3 +650,32 @@ test("B1: Bodenplatte liegt auf Lattung mit Armaflex (Ausbau-Reiter), Stücklist
   await expect(page.getByTestId("bom-battens")).toContainText("20 × 40 mm");
   await expect(page.getByTestId("bom-battens")).toContainText("Armaflex");
 });
+
+test("BF: Schrauben/Nieten – Typ wählen, auf Platte klicken, Reihe, Stückliste", async ({ page }) => {
+  // Platte in die Mitte, Kamera darauf
+  await page.getByTestId("lib-panel-18").click();
+  await page.keyboard.press("f");
+  await page.waitForTimeout(800);
+  await page.getByTestId("lib-head-fasteners").click();
+  await page.getByTestId("lib-fastener-spax-4x30").click();
+  await expect(page.getByTestId("fastener-bar")).toBeVisible();
+  const at = await page.evaluate(() => {
+    const id = (window as unknown as { __vanforgeNodes: () => { id: string; name: string }[] }).__vanforgeNodes()[0]!.id;
+    return (window as unknown as { __vanforgeScreenOf: (id: string) => { x: number; y: number } }).__vanforgeScreenOf(id);
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("fastener-editor")).toBeVisible();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Spanplattenschraube 4 × 30");
+  // Werkzeug beenden, Reihe aus 5 Schrauben
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("fastener-bar")).toHaveCount(0);
+  await setField(page, "row-count", "5");
+  await setField(page, "row-spacing", "50");
+  await page.getByTestId("row-u").click();
+  // Typ tauschen
+  await page.getByTestId("fastener-select").selectOption("spax-4x35");
+  await page.getByTestId("tb-bom").click();
+  await expect(page.getByTestId("bom-fasteners")).toContainText("Spanplattenschraube 4 × 30");
+  await expect(page.getByTestId("bom-fasteners")).toContainText("Spanplattenschraube 4 × 35");
+  await expect(page.getByTestId("bom-fasteners-sum")).toContainText("5 Befestiger");
+});

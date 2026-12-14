@@ -138,6 +138,8 @@ export interface PartNode extends NodeBase {
   cut?: PanelCut;
   /** Liegt an der Karosserie an (z. B. Wandverkleidung im Blechfeld): kein Mindestabstand zur Karosserie verlangt. */
   mount?: "body";
+  /** Befestiger (core/fasteners.ts): Schraube, Niete, Einnietmutter … – sitzt auf dem Elternteil bzw. der Karosserie */
+  fastenerId?: string;
 }
 
 /** Eckpunkt der Zuschnittkontur (mm in der Plattenebene); r = Eckradius (0/fehlt = scharfe Ecke) */

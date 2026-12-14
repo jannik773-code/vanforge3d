@@ -5,8 +5,9 @@ import { newId } from "./ids";
 import { defaultMaterials } from "./materials";
 import type { Axis, CabinetParams, GroupNode, PanelCut, PartNode, Project, SceneNode, Transform, Vec3 } from "./model";
 import { isPlainRect, normalizeCut, planeAxes, planeOffset, scaleCut } from "./panelCut";
-import { Quaternion, Vector3 } from "three";
-import { descendantIds, matrixToTransform, nodeLocalMatrix, transformToMatrix } from "./transforms";
+import { descendantIds, indexNodes, matrixToTransform, nodeLocalMatrix, transformToMatrix, worldMatrix } from "./transforms";
+import { fastenerEmbed, fastenerSize, findFastener, type FastenerSpec } from "./fasteners";
+import { Matrix4, Quaternion, Vector3 } from "three";
 
 export const APP_VERSION = "0.1.0";
 export const SCHEMA_VERSION = 1;
@@ -111,13 +112,25 @@ export function regenerate(project: Project, groupId: string) {
   for (const n of project.nodes) if (generated.has(n.id) && n.type === "group" && n.joint) oldJointValues.set(n.id, n.joint.value);
   const resolver = partNoResolver(project);
   const result = generateCabinet(group, group.generator, resolver);
-  project.nodes = project.nodes.filter((n) => !generated.has(n.id));
+  // Gesetzte Befestiger bleiben erhalten: sie hängen an generierten Teilen mit stabiler ID.
+  // Verschwindet ihr Teil (z. B. weniger Schubladen), wandern sie mit gleicher Lage an die Baugruppe.
+  const index = indexNodes(project.nodes);
+  const groupInv = worldMatrix(groupId, index).invert();
+  const kept = project.nodes.filter((n): n is PartNode => generated.has(n.id) && n.type === "part" && !!n.fastenerId);
+  const keptRel = new Map(kept.map((f) => [f.id, groupInv.clone().multiply(worldMatrix(f.id, index))]));
+  project.nodes = project.nodes.filter((n) => !generated.has(n.id) || kept.includes(n as PartNode));
   for (const c of result.children) {
     if (c.type === "group" && c.joint) {
       const old = oldJointValues.get(c.id);
       if (old !== undefined) c.joint.value = Math.min(c.joint.max, Math.max(c.joint.min, old));
     }
     project.nodes.push(c);
+  }
+  const ids = new Set(project.nodes.map((n) => n.id));
+  for (const f of kept) {
+    if (f.parentId && ids.has(f.parentId)) continue;
+    f.parentId = groupId;
+    f.transform = matrixToTransform(keptRel.get(f.id)!);
   }
   return result.issues;
 }
@@ -260,4 +273,106 @@ function mirrorCutU(cut: PanelCut, w: number): PanelCut {
 export function setTransform(project: Project, id: string, t: Transform): void {
   const n = findNode(project, id);
   if (n) n.transform = structuredClone(t);
+}
+
+/**
+ * Lage eines Befestigers, dessen Achse in Richtung normal (aus der Fläche heraus) zeigt und dessen
+ * Achspunkt auf Oberflächenhöhe im Punkt at liegt. at/normal im System des Elternknotens.
+ */
+export function fastenerTransformAt(f: FastenerSpec, at: Vec3, normal: Vec3, spin = 0): Transform {
+  const n = new Vector3(normal.x, normal.y, normal.z);
+  if (n.lengthSq() < 1e-12) n.set(0, 0, 1);
+  n.normalize();
+  const q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n);
+  if (spin) q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (spin * Math.PI) / 180));
+  const size = fastenerSize(f);
+  const c = new Vector3(size.x / 2, size.y / 2, fastenerEmbed(f)).applyQuaternion(q);
+  const m = new Matrix4().compose(new Vector3(at.x - c.x, at.y - c.y, at.z - c.z), q, new Vector3(1, 1, 1));
+  return matrixToTransform(m);
+}
+
+/** Achspunkt auf Oberflächenhöhe und Achsrichtung eines gesetzten Befestigers (im Elternsystem). */
+export function fastenerAnchor(node: PartNode): { at: Vec3; normal: Vec3 } | null {
+  const f = findFastener(node.fastenerId);
+  if (!f) return null;
+  const m = transformToMatrix(node.transform);
+  const at = new Vector3(node.size.x / 2, node.size.y / 2, fastenerEmbed(f)).applyMatrix4(m);
+  const normal = new Vector3(0, 0, 1).transformDirection(m);
+  return { at: { x: at.x, y: at.y, z: at.z }, normal: { x: normal.x, y: normal.y, z: normal.z } };
+}
+
+/**
+ * Setzt einen Befestiger. parentId = Bauteil/Baugruppe, auf dem er sitzt (bewegt sich mit), null = Karosserie.
+ * at/normal in Fahrzeugkoordinaten (Welt); werden ins Elternsystem umgerechnet.
+ */
+export function addFastener(project: Project, fastenerId: string, opts: { parentId: string | null; at: Vec3; normal: Vec3 }): PartNode | null {
+  const f = findFastener(fastenerId);
+  if (!f) return null;
+  let at = opts.at;
+  let normal = opts.normal;
+  if (opts.parentId) {
+    const index = indexNodes(project.nodes);
+    if (!index.has(opts.parentId)) return null;
+    const inv = worldMatrix(opts.parentId, index).invert();
+    const p = new Vector3(at.x, at.y, at.z).applyMatrix4(inv);
+    const d = new Vector3(normal.x, normal.y, normal.z).transformDirection(inv);
+    at = { x: p.x, y: p.y, z: p.z };
+    normal = { x: d.x, y: d.y, z: d.z };
+  }
+  const node: PartNode = {
+    id: newId("f"),
+    type: "part",
+    name: f.label,
+    parentId: opts.parentId,
+    partNo: nextPartNo(project),
+    category: "hardware",
+    transform: fastenerTransformAt(f, at, normal),
+    size: fastenerSize(f),
+    thicknessAxis: "z",
+    materialId: f.finish === "alu" ? "alu" : "steel",
+    grain: "none",
+    edges: { front: false, back: false, left: false, right: false },
+    visible: true,
+    locked: false,
+    fastenerId: f.id,
+  };
+  project.nodes.push(node);
+  return node;
+}
+
+/** Tauscht den Befestigertyp; der Sitz auf der Fläche (Achspunkt, Richtung) bleibt gleich. */
+export function changeFastener(project: Project, id: string, fastenerId: string): boolean {
+  const n = findNode(project, id);
+  const f = findFastener(fastenerId);
+  if (!n || n.type !== "part" || !f) return false;
+  const a = fastenerAnchor(n);
+  if (!a) return false;
+  n.fastenerId = f.id;
+  n.name = f.label;
+  n.size = fastenerSize(f);
+  n.materialId = f.finish === "alu" ? "alu" : "steel";
+  n.transform = fastenerTransformAt(f, a.at, a.normal);
+  return true;
+}
+
+/**
+ * Reihe: legt count − 1 Kopien des Befestigers im Abstand spacing entlang einer Richtung in der Fläche an
+ * (dir "u" bzw. "v" = lokale X- bzw. Y-Achse des Befestigers). Liefert die neuen IDs.
+ */
+export function fastenerRow(project: Project, id: string, count: number, spacing: number, dir: "u" | "v"): string[] {
+  const n = findNode(project, id);
+  if (!n || n.type !== "part" || !n.fastenerId) return [];
+  const m = transformToMatrix(n.transform);
+  const axis = new Vector3(dir === "u" ? 1 : 0, dir === "v" ? 1 : 0, 0).transformDirection(m);
+  const out: string[] = [];
+  for (let i = 1; i < Math.max(1, Math.min(500, Math.round(count))); i++) {
+    const c = structuredClone(n);
+    c.id = newId("f");
+    c.partNo = nextPartNo(project);
+    const p = n.transform.position;
+    c.transform.position = { x: p.x + axis.x * spacing * i, y: p.y + axis.y * spacing * i, z: p.z + axis.z * spacing * i };
+    project.nodes.push(c);
+    out.push(c.id);
+  }
+  return out;
 }
