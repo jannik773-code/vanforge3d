@@ -26,6 +26,7 @@ import { Effects } from "./render/Effects";
 import { useRenderInfo } from "./render/quality";
 import { PhotoRenderer } from "./render/PhotoRenderer";
 import { SoftShadows } from "@react-three/drei";
+import { CameraNav } from "./CameraNav";
 
 /**
  * Studio ohne Natur-Szenerie: heller Himmelsverlauf und Boden mit sichtbarem Horizont,
@@ -136,113 +137,6 @@ function CameraRig({ L, H, sill }: { L: number; H: number; sill: number }) {
     ctrl.target.copy(c);
     ctrl.update();
   }, [focusNonce, camera, controls]);
-  return null;
-}
-
-/** Tastatur-Kamerasteuerung: W/S vor/zurück, A/D seitlich, Q/E runter/hoch, Shift = schneller. */
-const flyKeys = new Set<string>();
-function isTypingTarget(t: EventTarget | null) {
-  const el = t as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
-}
-export /**
- * Mausrad-Zoom in der Perspektive: zum Mauszeiger hin, mit Mindestschritt statt asymptotischer Annäherung.
- * Nah am Drehpunkt wandert der Drehpunkt mit (man "fliegt" weiter hinein); rauszoomen ist aus der Nähe genauso zügig.
- */
-function WheelZoom() {
-  const { camera, gl, controls } = useThree();
-  useEffect(() => {
-    const el = gl.domElement;
-    const ray = new Raycaster();
-    const ndc = new Vector2();
-    const onWheel = (e: WheelEvent) => {
-      const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
-      if (!ctrl) return;
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(ndc, camera);
-      const dir = ray.ray.direction;
-      const d = camera.position.distanceTo(ctrl.target);
-      // Trackpads liefern viele kleine Schritte, Mausräder wenige große
-      const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-      const notches = Math.max(-3, Math.min(3, px / 100));
-      if (notches === 0) return;
-      const zoomIn = notches < 0;
-      const k = Math.abs(notches);
-      // Schrittweite in Szeneneinheiten (Meter): Anteil der Entfernung + Mindestschritt 1,5 cm rein, 5 cm raus
-      const step = (zoomIn ? d * 0.15 + 0.015 : d * 0.25 + 0.05) * k;
-      const move = dir.clone().multiplyScalar(zoomIn ? step : -step);
-      camera.position.add(move);
-      // Drehpunkt: beim Hineinzoomen leicht zum Zeiger mitziehen, ganz nah komplett mitnehmen (Durchfliegen)
-      const follow = Math.min(1, step / Math.max(d, 1e-6));
-      ctrl.target.add(move.multiplyScalar(zoomIn ? follow * 0.6 + (follow >= 1 ? 0.4 : 0) : follow >= 1 ? 1 : 0.15));
-      ctrl.update();
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [camera, gl, controls]);
-  return null;
-}
-
-function FlyControls() {
-  const { camera, controls } = useThree();
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
-      if (document.querySelector(".modal-back")) return;
-      const k = e.key.toLowerCase();
-      if (["w", "a", "s", "d", "q", "e"].includes(k)) {
-        flyKeys.add(k);
-        e.preventDefault();
-      }
-      if (e.key === "Shift") flyKeys.add("shift");
-    };
-    const up = (e: KeyboardEvent) => {
-      flyKeys.delete(e.key.toLowerCase());
-      if (e.key === "Shift") flyKeys.delete("shift");
-    };
-    const clear = () => flyKeys.clear();
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", clear);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", clear);
-    };
-  }, []);
-  useFrame((_, dt) => {
-    if (flyKeys.size === 0 || (flyKeys.size === 1 && flyKeys.has("shift"))) return;
-    const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
-    const fwd = new Vector3();
-    camera.getWorldDirection(fwd);
-    const ortho = (camera as { isOrthographicCamera?: boolean }).isOrthographicCamera;
-    const up = new Vector3(0, 1, 0);
-    // Vorwärts in der Bodenebene (Perspektive); in Draufsicht/Ortho: "W" = Bildschirm-oben
-    let forward = fwd.clone().setY(0);
-    if (ortho || forward.lengthSq() < 1e-6) forward = camera.up.clone().applyQuaternion(camera.quaternion);
-    if (ortho && Math.abs(forward.y) > 0.9 && Math.abs(fwd.y) < 0.1) forward = up.clone();
-    forward.normalize();
-    const right = new Vector3().crossVectors(fwd, camera.up).normalize();
-    if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
-    const speed = (flyKeys.has("shift") ? 4 : 1.4) * Math.min(dt, 0.05); // m/s
-    const move = new Vector3();
-    if (flyKeys.has("w")) move.add(forward);
-    if (flyKeys.has("s")) move.sub(forward);
-    if (flyKeys.has("d")) move.add(right);
-    if (flyKeys.has("a")) move.sub(right);
-    if (flyKeys.has("e")) move.add(up);
-    if (flyKeys.has("q")) move.sub(up);
-    if (move.lengthSq() === 0) return;
-    move.normalize().multiplyScalar(ortho ? speed * (180 / Math.max(1, (camera as unknown as { zoom: number }).zoom)) : speed);
-    camera.position.add(move);
-    if (ctrl) {
-      ctrl.target.add(move);
-      ctrl.update();
-    }
-  });
   return null;
 }
 
@@ -403,6 +297,13 @@ export function Viewport() {
   const scenery = sceneryPref && !ortho && !sectionOn;
   const van = useMemo(() => vanDims(measurements), [measurements]);
   useEffect(() => useVanShape.getState().set(van), [van]);
+  // Floor footprint for the camera floor limit in scene coordinates (x across, z = -CAD y):
+  // cargo floor plus the cab up to the dashboard (the cab floor is treated as level with the cargo floor)
+  const W = geometry?.dims.W ?? 1530;
+  const footprint = useMemo(() => {
+    const hw = (W / 2 + 50) * SCENE_SCALE;
+    return { xMin: -hw, xMax: hw, zMin: -(L + 900) * SCENE_SCALE, zMax: 0 };
+  }, [W, L]);
   const sceneCenter = useMemo(() => cadToThree({ x: 0, y: van ? (van.y0 + van.y1) / 2 : L / 2, z: -sill }), [van, L, sill]);
   const interiorLight = useMemo(() => cadToThree({ x: 0, y: L * 0.45, z: H - 120 }), [L, H]);
   // Bildschärfe automatisch anpassen, falls die Grafikkarte nicht hinterherkommt (Planung bleibt flüssig)
@@ -444,8 +345,7 @@ export function Viewport() {
         {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={scenery ? 5000 : 200} />}
         <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={ortho} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
         <CameraRig L={L} H={H} sill={sill} />
-        <FlyControls />
-        {!ortho && <WheelZoom />}
+        <CameraNav groundY={groundY} cargoFloorY={floorZ * SCENE_SCALE} roofY={H * SCENE_SCALE} footprint={footprint} />
         <Animator />
         <ModeAnimator />
         <DevHook />
