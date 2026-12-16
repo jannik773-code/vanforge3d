@@ -117,7 +117,7 @@ export function Toolbar() {
             </option>
           ))}
         </select>
-        <Btn label="Fokus" title="Kamera auf Auswahl ausrichten (F)" onClick={() => setUi({ focusNonce: ui.focusNonce + 1 })} disabled={selection.length === 0} />
+        <Btn label="Fokus" title="Kamera auf Auswahl ausrichten (G)" onClick={() => setUi({ focusNonce: ui.focusNonce + 1 })} disabled={selection.length === 0} />
         <Btn label="Reset" title="Kamera zurücksetzen" onClick={() => setUi({ view: "persp", viewNonce: ui.viewNonce + 1 })} />
         <Btn label="Röntgen" title="Karosserie transparent darstellen" active={ui.xray} onClick={() => setUi({ xray: !ui.xray })} />
         <Btn label="Karosserie" title="Außenansicht des Fahrzeugs (Darstellung, nicht maßgeblich für die Kollisionsprüfung) ein-/ausblenden" active={!hidden.exterior} onClick={() => toggleHidden("exterior")} testId="tb-exterior" />

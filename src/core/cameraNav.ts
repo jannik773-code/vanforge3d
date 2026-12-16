@@ -48,6 +48,17 @@ export function wheelStep(surface: number, notches: number): number {
   return (surface * 0.25 + 0.04) * k;
 }
 
+/**
+ * Distance to move in one frame while R (dir 1, in) or F (dir -1, out) is held: about 1.2 surface distances per
+ * second, so the approach slows down near the surface and stops at MIN_SURFACE_DISTANCE. Shift doubles the pace.
+ */
+export function keyZoomStep(surface: number, dir: number, dt: number, fast: boolean): number {
+  const rate = (fast ? 2.4 : 1.2) * Math.min(dt, 0.05);
+  if (dir > 0) return Math.min(Math.max(0, surface - MIN_SURFACE_DISTANCE), (surface + 0.02) * rate);
+  if (dir < 0) return (surface + 0.3) * rate;
+  return 0;
+}
+
 /** Fraction of a pending camera offset to apply this frame (exponential smoothing, frame-rate independent). */
 export function easeFraction(dt: number, rate = 14): number {
   return 1 - Math.exp(-rate * clamp(dt, 0, 0.1));

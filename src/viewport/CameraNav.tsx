@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Mesh, Raycaster, Vector2, Vector3, type Camera, type Material, type Object3D, type Scene } from "three";
 import { useStore } from "../state/store";
-import { easeFraction, flySpeedFor, floorLimit, inFootprint, maxPolarAngle, rotateSpeedFor, TELEPORT_DISTANCE, wheelStep, type Footprint } from "../core/cameraNav";
+import { easeFraction, flySpeedFor, keyZoomStep, floorLimit, inFootprint, maxPolarAngle, rotateSpeedFor, TELEPORT_DISTANCE, wheelStep, type Footprint } from "../core/cameraNav";
 
 interface Orbit {
   target: Vector3;
@@ -11,7 +11,7 @@ interface Orbit {
   maxPolarAngle: number;
 }
 
-/** Keyboard camera: W/S forward/back, A/D sideways, Q/E down/up, Shift = faster. */
+/** Keyboard camera: W/S forward/back, A/D sideways, Q/E down/up, R/F zoom in/out, Shift = faster. */
 const flyKeys = new Set<string>();
 function isTypingTarget(t: EventTarget | null) {
   const el = t as HTMLElement | null;
@@ -72,6 +72,8 @@ export function CameraNav({ groundY, cargoFloorY, roofY, footprint }: { groundY:
   const pending = useRef(new Vector3());
   const velocity = useRef(new Vector3());
   const prevPos = useRef(new Vector3(Number.NaN, 0, 0));
+  const zoomProbe = useRef<{ at: number; surface: number | null }>({ at: 0, surface: null });
+  const probeCenter = useRef<(() => number | null) | null>(null);
   const view = useStore((s) => s.ui.view);
   const viewNonce = useStore((s) => s.ui.viewNonce);
   const focusNonce = useStore((s) => s.ui.focusNonce);
@@ -134,6 +136,7 @@ export function CameraNav({ groundY, cargoFloorY, roofY, footprint }: { groundY:
       ctrl.target.copy(camera.position).addScaledVector(fwd, Math.max(0.05, d));
       ctrl.update();
     };
+    probeCenter.current = () => castFrom(0, 0, pending.current);
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("pointerdown", onPointerDown, { capture: true });
     return () => {
@@ -157,7 +160,7 @@ export function CameraNav({ groundY, cargoFloorY, roofY, footprint }: { groundY:
       if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
       if (document.querySelector(".modal-back")) return;
       const k = e.key.toLowerCase();
-      if (["w", "a", "s", "d", "q", "e"].includes(k)) {
+      if (["w", "a", "s", "d", "q", "e", "r", "f"].includes(k)) {
         flyKeys.add(k);
         e.preventDefault();
       }
@@ -209,6 +212,33 @@ export function CameraNav({ groundY, cargoFloorY, roofY, footprint }: { groundY:
     velocity.current.lerp(want, easeFraction(dt, want.lengthSq() > 0 ? 10 : 14));
     if (velocity.current.lengthSq() < 1e-8) velocity.current.set(0, 0, 0);
     move.addScaledVector(velocity.current, dt);
+
+    // R/F: zoom along the view axis towards the surface in the middle of the view (slows down like the wheel)
+    const zoomDir = (flyKeys.has("r") ? 1 : 0) - (flyKeys.has("f") ? 1 : 0);
+    if (zoomDir !== 0 && ctrl) {
+      if (ortho) {
+        const oc = camera as unknown as { zoom: number; updateProjectionMatrix: () => void };
+        oc.zoom = Math.min(4000, Math.max(20, oc.zoom * Math.exp(zoomDir * (flyKeys.has("shift") ? 3 : 1.5) * dt)));
+        oc.updateProjectionMatrix();
+      } else {
+        const now = performance.now();
+        // Re-cast a few times per second only; the surface depth hardly changes between frames
+        if (now - zoomProbe.current.at > 120) {
+          zoomProbe.current.at = now;
+          zoomProbe.current.surface = probeCenter.current?.() ?? null;
+        }
+        const surface = zoomProbe.current.surface ?? Math.max(pivot, 1);
+        const step = keyZoomStep(surface, zoomDir, dt, flyKeys.has("shift"));
+        if (zoomProbe.current.surface !== null) zoomProbe.current.surface = Math.max(0, surface - zoomDir * step);
+        if (step > 0) {
+          const zfwd = camera.getWorldDirection(new Vector3());
+          camera.position.addScaledVector(zfwd, zoomDir * step);
+          // Keep the pivot on the surface ahead, so orbiting afterwards turns around what is in view
+          ctrl.target.copy(camera.position).addScaledVector(zfwd, Math.max(0.05, zoomProbe.current.surface ?? pivot - zoomDir * step));
+          ctrl.update();
+        }
+      }
+    } else zoomProbe.current.at = 0;
 
     // Wheel glide
     if (pending.current.lengthSq() > 1e-10) {

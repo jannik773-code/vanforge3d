@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOOR_MARGIN, MIN_SURFACE_DISTANCE, flySpeedFor, floorLimit, maxPolarAngle, rotateSpeedFor, wheelStep } from "../src/core/cameraNav";
+import { FLOOR_MARGIN, MIN_SURFACE_DISTANCE, flySpeedFor, keyZoomStep, floorLimit, maxPolarAngle, rotateSpeedFor, wheelStep } from "../src/core/cameraNav";
 
 const footprint = { xMin: -0.8, xMax: 0.8, zMin: -2, zMax: 0 };
 
@@ -22,6 +22,16 @@ describe("close-range camera navigation", () => {
     expect(wheelStep(MIN_SURFACE_DISTANCE, -1)).toBe(0);
     expect(wheelStep(0.06, 1)).toBeGreaterThan(0);
     expect(wheelStep(1, 0)).toBe(0);
+  });
+
+  it("R/F keyboard zoom approaches a surface smoothly and stops in front of it", () => {
+    let d = 2;
+    for (let i = 0; i < 600; i++) d -= keyZoomStep(d, 1, 1 / 60, false);
+    expect(d).toBeGreaterThanOrEqual(MIN_SURFACE_DISTANCE - 1e-9);
+    expect(d).toBeLessThan(MIN_SURFACE_DISTANCE + 0.02);
+    expect(keyZoomStep(0.2, 1, 1 / 60, false)).toBeLessThan(keyZoomStep(2, 1, 1 / 60, false));
+    expect(keyZoomStep(0.2, 1, 1 / 60, true)).toBeGreaterThan(keyZoomStep(0.2, 1, 1 / 60, false));
+    expect(keyZoomStep(MIN_SURFACE_DISTANCE, -1, 1 / 60, false)).toBeGreaterThan(0);
   });
 
   it("limits the orbit so the camera stays above the floor", () => {

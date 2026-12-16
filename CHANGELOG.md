@@ -19,6 +19,8 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   of diving through them; pressing a mouse button puts the orbit pivot on the surface in the middle of the view, so
   looking around up close no longer swings the camera far away. Rotation and WASD speed scale with the distance,
   WASD accelerates and brakes smoothly, and the camera stays above the ground and the van floor.
+- **Keyboard zoom:** hold R to zoom in and F to zoom out (Shift = faster). Rotating the selection by 90° moves from
+  R to X (Shift+X = −90°), focusing the selection from F to G.
 
 ## [0.2.0] - 2026-12-14
 
