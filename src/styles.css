@@ -95,7 +95,13 @@ input[type=checkbox] { accent-color: var(--accent); }
 .scene-label.warn { background: #fff6e6; border-color: #ecc98f; color: #7a4a06; }
 .scene-label.info { background: #eef4ff; border-color: #b9cdf5; color: #1d4fd8; }
 .scene-label.dim { background: rgba(255,255,255,.94); color: #1d4fd8; border-color: #c8d6f2; }
-.scene-label.measure { background: #ffd166; border-color: #e0b34a; color: #222; font-weight: 600; }
+.scene-label.measure { background: #ffd166; border: 2px solid #e0b34a; color: #222; font-weight: 600; }
+.scene-label.measure.live { background: #fff3c4; }
+.scene-label.measure .ml-cm { font-weight: 400; opacity: .75; }
+.scene-label.measure small { font-weight: 400; }
+.scene-label.measure .ml-x { margin-left: 6px; border: 0; background: transparent; color: #7a4a06; font-weight: 700; cursor: pointer; padding: 0 2px; line-height: 1; }
+.scene-label.measure .ml-x:hover { color: #b42318; }
+.scene-label.snap { margin-top: -34px; font-weight: 600; border-width: 1.5px; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 3px 0; }
 .field-label { color: var(--muted); font-size: 12px; }
 .field-input { display: flex; align-items: center; gap: 4px; }

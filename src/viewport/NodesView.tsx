@@ -207,7 +207,7 @@ function quatFromAxisAngle(a: Vector3, ang: number): [number, number, number, nu
 
 /**
  * Zeigerlogik eines Bauteils:
- *  - Messmodus: Punkt aufnehmen
+ *  - measuring tool active: ignored (MeasureTool handles the clicks)
  *  - Teil gehört zu einem Gelenk: Ziehen bewegt das Gelenk entlang seiner Achse (begrenzt),
  *    Klick auf den Griff öffnet/schließt animiert
  *  - sonst Klick: Auswahl der Baugruppe; Doppelklick bzw. Alt-Klick: Einzelteil; Strg: Mehrfachauswahl
@@ -220,17 +220,11 @@ function usePartPointer(node: PartNode) {
       if (e.button !== 0 && e.button !== 2) return;
       if (useStore.getState().ui.sketchTool) return; // Zeichenmodus: Klicks gehören dem Zeichenwerkzeug
       if (useStore.getState().ui.fastenerTool) return; // Befestiger setzen: Klicks gehören dem Setzwerkzeug
+      if (useStore.getState().ui.measureMode) return; // measuring tool picks its points itself (MeasureTool)
       const rightButton = e.button === 2;
-      if (rightButton && useStore.getState().ui.measureMode) return;
       e.stopPropagation();
       partPointer.lastTimeStamp = e.nativeEvent.timeStamp;
       const st = useStore.getState();
-      if (st.ui.measureMode) {
-        const p = worldToCad(e.point.clone());
-        const pts = st.ui.measurePoints.length >= 2 ? [p] : [...st.ui.measurePoints, p];
-        st.setUi({ measurePoints: pts });
-        return;
-      }
       const joint = jointAncestor(node.id);
       const startX = e.nativeEvent.clientX;
       const startY = e.nativeEvent.clientY;
@@ -279,7 +273,7 @@ function usePartPointer(node: PartNode) {
       // auf der Bodenebene mit Fangraster; mit gedrückter Strg- oder Umschalttaste in der Höhe.
       // Die Taste darf auch während des Ziehens gedrückt/losgelassen werden.
       let moveSetup: null | { id: string; obj: Object3D; start: Vec3; plane: Plane; startHit: Vector3; vertical: boolean } = null;
-      if (rightButton && !dragSetup && !st.ui.measureMode) {
+      if (rightButton && !dragSetup) {
         const topId = topLevel(node.id);
         const top = st.project.nodes.find((n) => n.id === topId);
         const obj = objectRegistry.get(topId);

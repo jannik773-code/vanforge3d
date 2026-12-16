@@ -10,6 +10,7 @@ import { Viewport } from "./viewport/Viewport";
 import { useStore } from "./state/store";
 import { useAnalysis, useVehicle } from "./state/derived";
 import { actions } from "./ui/actions";
+import { MEASURE_TEXT } from "./ui/measureText";
 import { readAutosave, writeAutosave, isTauri } from "./io/files";
 import { useCollisionHighlight } from "./viewport/NodesView";
 import { ArmaflexPill, PlanningDialog, WeightPill } from "./ui/Planning";
@@ -54,7 +55,7 @@ function StatusBar() {
       </span>
       <WeightPill />
       <ArmaflexPill />
-      {measure && <span className="st-info">{tr("Messen: zwei Punkte anklicken (Esc beendet)")}</span>}
+      {measure && <span className="st-info">{MEASURE_TEXT.status}</span>}
       <span className="grow" />
       <span>{tr("{0} · offline", isTauri() ? tr("Desktop") : tr("Browser"))}</span>
     </div>
@@ -111,13 +112,17 @@ function useKeyboard() {
         if (st.ui.dialog) st.setUi({ dialog: null });
         else if (st.ui.fastenerTool) st.setUi({ fastenerTool: null });
         else if (st.ui.sketchTool) st.setUi({ sketchTool: null });
-        else if (st.ui.measureMode) st.setUi({ measureMode: false, measurePoints: [] });
+        else if (st.ui.measureMode) {
+          // First Esc drops the pending point, the second one leaves the tool
+          if (st.ui.measureStart) st.setUi({ measureStart: null });
+          else actions.setMeasureMode(false);
+        }
         else st.select([]);
       } else if (k === "f") st.setUi({ focusNonce: st.ui.focusNonce + 1 });
       else if (k === "v") st.setUi({ transformMode: "translate" });
       else if (k === "t") st.setUi({ transformMode: "rotate" });
-      else if (k === "b") st.setUi({ sketchTool: st.ui.sketchTool ? null : "line", fastenerTool: null, measureMode: false, measurePoints: [] });
-      else if (k === "m") st.setUi({ measureMode: !st.ui.measureMode, measurePoints: [], fastenerTool: null });
+      else if (k === "b") st.setUi({ sketchTool: st.ui.sketchTool ? null : "line", fastenerTool: null, measureMode: false, measureStart: null });
+      else if (k === "m") actions.setMeasureMode(!st.ui.measureMode);
       else if (k === "k") {
         const on = !st.ui.collisionEnabled;
         st.setUi({ collisionEnabled: on });

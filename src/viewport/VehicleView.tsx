@@ -6,7 +6,7 @@ import { isUnconfirmed, STATUS_LABEL } from "../vehicle/types";
 import { useStore, type VehicleZoneToggle } from "../state/store";
 import type { Material } from "../core/model";
 import type { ResolvedMeasurement } from "../vehicle/types";
-import { partPointer, worldToCad } from "./registry";
+import { partPointer } from "./registry";
 import { windowHolePatch } from "./windowModel";
 import { CargoInterior } from "./CargoInterior";
 import { CabInterior, VanExterior, vanDims } from "./VanModel";
@@ -79,13 +79,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         const st = useStore.getState();
-        if (st.ui.sketchTool || st.ui.fastenerTool) return;
-        if (st.ui.measureMode) {
-          e.stopPropagation();
-          const p = worldToCad(e.point.clone());
-          st.setUi({ measurePoints: st.ui.measurePoints.length >= 2 ? [p] : [...st.ui.measurePoints, p] });
-          return;
-        }
+        if (st.ui.sketchTool || st.ui.fastenerTool || st.ui.measureMode) return;
         // Halbtransparente Karosserie darf Klicks auf dahinterliegende Möbel nicht abfangen:
         // Ereignis weiterreichen; nur wenn kein Bauteil getroffen wurde, Auswahl aufheben.
         const stamp = e.nativeEvent.timeStamp;
