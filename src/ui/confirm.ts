@@ -1,3 +1,4 @@
+import { tr } from "../core/i18n";
 /**
  * Rückfrage „Fortfahren?“. In der Desktop-App und einem normalen Browser-Tab das native Dialogfenster;
  * eingebettet (z. B. als Claude-Artifact in einem gesperrten iframe, wo window.confirm nicht geht)
@@ -16,9 +17,9 @@ export function askConfirm(message: string): Promise<boolean> {
     const row = document.createElement("div");
     row.className = "modal-foot";
     const no = document.createElement("button");
-    no.textContent = "Abbrechen";
+    no.textContent = tr("Abbrechen");
     const yes = document.createElement("button");
-    yes.textContent = "Fortfahren";
+    yes.textContent = tr("Fortfahren");
     yes.className = "primary";
     yes.setAttribute("data-testid", "confirm-ok");
     const done = (v: boolean) => {

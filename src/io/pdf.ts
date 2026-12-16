@@ -5,6 +5,7 @@ import type { BuildStep } from "../core/instructions";
 import type { PowerResult } from "../core/power";
 import type { RegCheck } from "../core/registration";
 import type { WeightResult } from "../core/weight";
+import { numberLocale, tr } from "../core/i18n";
 
 /**
  * PDF-Erzeugung (A4) ohne Druckdialog – funktioniert in Desktop-App, Browser und eingebettet.
@@ -24,7 +25,7 @@ export function pdfSafe(s: string): string {
   return out;
 }
 
-const fmt = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d });
+const fmt = (v: number, d = 1) => v.toLocaleString(numberLocale(), { maximumFractionDigits: d });
 
 class Writer {
   doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
@@ -128,13 +129,13 @@ class Writer {
       const w = this.doc.internal.pageSize.getWidth();
       const h = this.doc.internal.pageSize.getHeight();
       this.doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(130, 136, 145);
-      this.doc.text(pdfSafe(`${title} · VanForge 3D`), this.left, h - 8);
-      this.doc.text(`Seite ${i} / ${n}`, w - this.left, h - 8, { align: "right" });
+      this.doc.text(pdfSafe(tr("{0} · VanForge 3D", title)), this.left, h - 8);
+      this.doc.text(tr("Seite {0} / {1}", i, n), w - this.left, h - 8, { align: "right" });
     }
   }
 }
 
-const STATUS_TXT: Record<RegCheck["status"], string> = { ok: "erfüllt", fail: "fehlt", check: "prüfen" };
+const STATUS_TXT: Record<RegCheck["status"], string> = { ok: tr("erfüllt"), fail: "fehlt", check: tr("prüfen") };
 
 const PALETTE: [number, number, number][] = [
   [226, 199, 156],
@@ -149,7 +150,7 @@ const PALETTE: [number, number, number][] = [
 function drawCutGroup(w: Writer, g: CutGroup) {
   for (const s of g.sheets) {
     w.newPage("landscape");
-    w.h2(`${g.materialName} ${fmt(g.thickness)} mm – Platte ${s.index} von ${g.sheets.length} (${fmt(g.sheetLength, 0)} × ${fmt(g.sheetWidth, 0)} mm, Ausnutzung ${fmt(s.yieldPct, 0)} %)`);
+    w.h2(tr("{0} {1} mm – Platte {2} von {3} ({4} × {5} mm, Ausnutzung {6} %)", g.materialName, fmt(g.thickness), s.index, g.sheets.length, fmt(g.sheetLength, 0), fmt(g.sheetWidth, 0), fmt(s.yieldPct, 0)));
     const maxW = w.width;
     const maxH = w.pageH - w.y - 24;
     const k = Math.min(maxW / g.sheetLength, maxH / g.sheetWidth);
@@ -181,15 +182,15 @@ function drawCutGroup(w: Writer, g: CutGroup) {
       if (pl.h * k > fs * 0.4 + 1) doc.text(lines.slice(0, Math.max(1, Math.floor((pl.h * k - 1) / (fs * 0.42)))), x0 + pl.x * k + 1, y0 + pl.y * k + fs * 0.42 + 0.5);
     });
     w.y = y0 + g.sheetWidth * k + 6;
-    w.p(`Legende Farben = Baugruppen: ${groups.join(" · ")}. Maße in mm, Lage ab Plattenecke inkl. Besäumung.`, { size: 7.5, color: [100, 105, 115] });
+    w.p(tr("Legende Farben = Baugruppen: {0}. Maße in mm, Lage ab Plattenecke inkl. Besäumung.", groups.join(" · ")), { size: 7.5, color: [100, 105, 115] });
   }
 }
 
-export function cutPlanSection(w: Writer, plan: CutPlan, title = "Zuschnittliste") {
+export function cutPlanSection(w: Writer, plan: CutPlan, title = tr("Zuschnittliste")) {
   w.h2(title);
-  w.p(`Schnittfuge ${fmt(plan.kerf)} mm, Besäumung ${fmt(plan.trim)} mm umlaufend, Maserung ${plan.respectGrain ? "beachtet (Länge = Maserrichtung)" : "nicht beachtet"}.`);
+  w.p(tr("Schnittfuge {0} mm, Besäumung {1} mm umlaufend, Maserung {2}.", fmt(plan.kerf), fmt(plan.trim), plan.respectGrain ? tr("beachtet (Länge = Maserrichtung)") : tr("nicht beachtet")));
   w.table(
-    ["Material", "Stärke", "Platten", "Ausnutzung", "Verschnitt", "Kosten"],
+    [tr("Material"), tr("Stärke"), tr("Platten"), tr("Ausnutzung"), tr("Verschnitt"), tr("Kosten")],
     plan.groups.map((g) => {
       const used = g.sheets.reduce((s, x) => s + x.usedM2, 0);
       return [g.materialName, `${fmt(g.thickness)} mm`, `${g.sheets.length} × ${fmt(g.sheetLength, 0)} × ${fmt(g.sheetWidth, 0)}`, `${fmt(g.areaM2 ? (used / g.areaM2) * 100 : 0, 0)} %`, `${fmt(g.wasteM2, 2)} m²`, g.costEur != null ? `${fmt(g.costEur, 0)} €` : "–"];
@@ -199,28 +200,28 @@ export function cutPlanSection(w: Writer, plan: CutPlan, title = "Zuschnittliste
   for (const g of plan.groups) {
     w.h3(`${g.materialName} ${fmt(g.thickness)} mm`);
     w.table(
-      ["Nr.", "Bezeichnung", "Länge", "Breite", "Kanten", "Zuschnitt", "Baugruppe", "Platte"],
+      [tr("Nr."), tr("Bezeichnung"), tr("Länge"), tr("Breite"), tr("Kanten"), tr("Zuschnitt"), tr("Baugruppe"), tr("Platte")],
       g.pieces.map((p) => {
         const sheet = g.sheets.find((s) => s.placements.some((pl) => pl.piece === p));
-        return [p.partNo, p.name, fmt(p.length), fmt(p.width), p.edges, p.shape, p.assembly, sheet ? String(sheet.index) : "ZU GROSS"];
+        return [p.partNo, tr(p.name), fmt(p.length), fmt(p.width), p.edges, p.shape, p.assembly, sheet ? String(sheet.index) : tr("ZU GROSS")];
       }),
       [1.3, 3.4, 1.1, 1.1, 1.6, 2.4, 2.8, 0.9],
       { alignRight: [2, 3] },
     );
   }
   if (plan.unplanned.length) {
-    w.h3("Ohne Plattenformat (Massivholz/Leisten) – als Liste");
-    w.table(["Nr.", "Bezeichnung", "Länge", "Breite", "Stärke", "Baugruppe"], plan.unplanned.map((p) => [p.partNo, p.name, fmt(p.length), fmt(p.width), fmt(p.thickness), p.assembly]), [1.3, 4, 1.2, 1.2, 1.2, 3.5], { alignRight: [2, 3, 4] });
+    w.h3(tr("Ohne Plattenformat (Massivholz/Leisten) – als Liste"));
+    w.table([tr("Nr."), tr("Bezeichnung"), tr("Länge"), tr("Breite"), tr("Stärke"), tr("Baugruppe")], plan.unplanned.map((p) => [p.partNo, tr(p.name), fmt(p.length), fmt(p.width), fmt(p.thickness), p.assembly]), [1.3, 4, 1.2, 1.2, 1.2, 3.5], { alignRight: [2, 3, 4] });
   }
   for (const g of plan.groups) drawCutGroup(w, g);
 }
 
 export function cutPlanPdf(plan: CutPlan, projectName: string): Blob {
   const w = new Writer();
-  w.h1(`Zuschnitt: ${projectName}`);
-  w.p(`Erstellt am ${new Date().toLocaleDateString("de-DE")} mit VanForge 3D.`, { color: [100, 105, 115] });
+  w.h1(tr("Zuschnitt: {0}", projectName));
+  w.p(tr("Erstellt am {0} mit VanForge 3D.", new Date().toLocaleDateString(numberLocale())), { color: [100, 105, 115] });
   cutPlanSection(w, plan);
-  w.footer(`Zuschnitt ${projectName}`);
+  w.footer(tr("Zuschnitt {0}", projectName));
   return w.doc.output("blob");
 }
 
@@ -236,49 +237,49 @@ export interface InstructionsInput {
 
 export function instructionsPdf(d: InstructionsInput): Blob {
   const w = new Writer();
-  w.h1(`Bauanleitung: ${d.projectName}`);
-  w.p(`${d.vehicle} · erstellt am ${new Date().toLocaleDateString("de-DE")} mit VanForge 3D`, { color: [100, 105, 115] });
-  w.p("Alle Mengen von Kleinteilen sind Schätzungen. Fahrzeugmaße mit Status GESCHÄTZT vor dem Zuschnitt am Fahrzeug messen. Diese Anleitung ersetzt keine fachgerechte Elektroinstallation und keine technische Abnahme.", { size: 8.5, color: [140, 90, 10] });
+  w.h1(tr("Bauanleitung: {0}", d.projectName));
+  w.p(tr("{0} · erstellt am {1} mit VanForge 3D", d.vehicle, new Date().toLocaleDateString(numberLocale())), { color: [100, 105, 115] });
+  w.p(tr("Alle Mengen von Kleinteilen sind Schätzungen. Fahrzeugmaße mit Status GESCHÄTZT vor dem Zuschnitt am Fahrzeug messen. Diese Anleitung ersetzt keine fachgerechte Elektroinstallation und keine technische Abnahme."), { size: 8.5, color: [140, 90, 10] });
 
-  w.h2("Überblick");
+  w.h2(tr("Überblick"));
   const wt = d.weight;
   const rows: string[][] = [
-    ["Einbauten (Möbel, Geräte)", `${fmt(wt.buildKg, 0)} kg`],
-    ["Dämmung und Verkleidung", `${fmt(wt.layersKg, 0)} kg`],
-    ["Beladung (Personen, Hund, Gepäck)", `${fmt(wt.loadKg, 0)} kg`],
+    [tr("Einbauten (Möbel, Geräte)"), `${fmt(wt.buildKg, 0)} kg`],
+    [tr("Dämmung und Verkleidung"), `${fmt(wt.layersKg, 0)} kg`],
+    [tr("Beladung (Personen, Hund, Gepäck)"), `${fmt(wt.loadKg, 0)} kg`],
   ];
-  if (wt.totalKg != null) rows.push(["Gesamtmasse fahrbereit", `${fmt(wt.totalKg, 0)} kg von ${fmt(wt.gvwKg ?? 0, 0)} kg`]);
-  if (wt.remainingKg != null) rows.push(["Reserve bis zulässige Gesamtmasse", `${fmt(wt.remainingKg, 0)} kg`]);
-  if (wt.front.pct != null) rows.push(["Achslast vorne / hinten", `${fmt(wt.front.kg, 0)} kg (${fmt(wt.front.pct, 0)} %) / ${fmt(wt.rear.kg, 0)} kg (${fmt(wt.rear.pct ?? 0, 0)} %)`]);
+  if (wt.totalKg != null) rows.push([tr("Gesamtmasse fahrbereit"), tr("{0} kg von {1} kg", fmt(wt.totalKg, 0), fmt(wt.gvwKg ?? 0, 0))]);
+  if (wt.remainingKg != null) rows.push([tr("Reserve bis zulässige Gesamtmasse"), `${fmt(wt.remainingKg, 0)} kg`]);
+  if (wt.front.pct != null) rows.push([tr("Achslast vorne / hinten"), `${fmt(wt.front.kg, 0)} kg (${fmt(wt.front.pct, 0)} %) / ${fmt(wt.rear.kg, 0)} kg (${fmt(wt.rear.pct ?? 0, 0)} %)`]);
   const pw = d.power;
-  rows.push(["Strombedarf pro Tag", `${fmt(pw.dailyWh, 0)} Wh`]);
-  rows.push(["Autarkie", Number.isFinite(pw.autonomyDays) ? `${fmt(pw.autonomyDays)} Tage (mit Solar), ${fmt(pw.autonomyDaysNoCharge)} Tage ohne Nachladen` : `unbegrenzt bei ${fmt(pw.settings.sunHours)} Sonnenstunden; ohne Nachladen ${fmt(pw.autonomyDaysNoCharge)} Tage`]);
-  rows.push(["Platten für den Zuschnitt", d.cut.groups.map((g) => `${g.sheets.length} × ${g.materialName} ${fmt(g.thickness)} mm`).join(", ") || "–"]);
-  w.table(["Größe", "Wert"], rows, [2, 3]);
+  rows.push([tr("Strombedarf pro Tag"), `${fmt(pw.dailyWh, 0)} Wh`]);
+  rows.push([tr("Autarkie"), Number.isFinite(pw.autonomyDays) ? tr("{0} Tage (mit Solar), {1} Tage ohne Nachladen", fmt(pw.autonomyDays), fmt(pw.autonomyDaysNoCharge)) : tr("unbegrenzt bei {0} Sonnenstunden; ohne Nachladen {1} Tage", fmt(pw.settings.sunHours), fmt(pw.autonomyDaysNoCharge))]);
+  rows.push([tr("Platten für den Zuschnitt"), d.cut.groups.map((g) => `${g.sheets.length} × ${g.materialName} ${fmt(g.thickness)} mm`).join(", ") || "–"]);
+  w.table([tr("Größe"), tr("Wert")], rows, [2, 3]);
 
-  w.h3("Zulassungs-Check (Wohnmobil)");
-  w.table(["Prüfpunkt", "Stand", "Hinweis"], d.registration.map((c) => [`${c.title}${c.required ? "" : " (empf.)"}`, STATUS_TXT[c.status], c.detail]), [2.2, 0.9, 6]);
+  w.h3(tr("Zulassungs-Check (Wohnmobil)"));
+  w.table([tr("Prüfpunkt"), tr("Stand"), tr("Hinweis")], d.registration.map((c) => [`${c.title}${c.required ? "" : " (empf.)"}`, STATUS_TXT[c.status], c.detail]), [2.2, 0.9, 6]);
 
   for (const s of d.steps) {
-    w.h2(`Schritt ${s.no}: ${s.title}`);
-    w.p(s.phase, { size: 8, color: [100, 105, 115] });
+    w.h2(tr("Schritt {0}: {1}", s.no, tr(s.title)));
+    w.p(tr(s.phase), { size: 8, color: [100, 105, 115] });
     for (const t of s.text) w.p(t, { bullet: true });
-    if (s.parts.length) w.table(["Bauteile", "Anz.", "Maße (mm)", "Material", "Nr."], s.parts.map((p) => [p.name, String(p.count), p.dims, p.material, p.partNos.join(", ")]), [3.4, 0.6, 2, 2.2, 2.6], { alignRight: [1] });
-    if (s.hardware.length) w.table(["Kleinteile (geschätzt)", "Menge"], s.hardware.map((h) => [h.label, h.qty]), [5, 1.6]);
+    if (s.parts.length) w.table([tr("Bauteile"), tr("Anz."), tr("Maße (mm)"), tr("Material"), tr("Nr.")], s.parts.map((p) => [p.name, String(p.count), p.dims, p.material, p.partNos.join(", ")]), [3.4, 0.6, 2, 2.2, 2.6], { alignRight: [1] });
+    if (s.hardware.length) w.table([tr("Kleinteile (geschätzt)"), tr("Menge")], s.hardware.map((h) => [h.label, h.qty]), [5, 1.6]);
   }
 
   w.newPage();
-  w.h2("Anhang A: Leitungen und Sicherungen (12 V)");
+  w.h2(tr("Anhang A: Leitungen und Sicherungen (12 V)"));
   w.table(
-    ["Leitung", "Strom", "Länge", "nötig", "gewählt", "Sicherung", "Spannungsfall"],
+    [tr("Leitung"), tr("Strom"), tr("Länge"), tr("nötig"), tr("gewählt"), tr("Sicherung"), tr("Spannungsfall")],
     pw.cables.map((c) => [c.label, `${fmt(c.currentA)} A`, `${fmt(c.lengthM)} m`, `${fmt(c.minAreaMm2, 2)} mm²`, `${fmt(c.areaMm2)} mm²`, `${fmt(c.fuseA)} A`, `${fmt(c.dropPct)} %`]),
     [4.5, 1, 1, 1.2, 1.2, 1.2, 1.3],
     { alignRight: [1, 2, 3, 4, 5, 6] },
   );
-  w.p("Querschnitt nach Spannungsfall 3 % (Kupfer κ = 56) und Strombelastbarkeit; Sicherung ≥ 1,25 × Betriebsstrom und ≤ Belastbarkeit der Leitung. Länge = einfache Strecke, gerechnet wird Hin- und Rückleiter.", { size: 8, color: [100, 105, 115] });
+  w.p(tr("Querschnitt nach Spannungsfall 3 % (Kupfer κ = 56) und Strombelastbarkeit; Sicherung ≥ 1,25 × Betriebsstrom und ≤ Belastbarkeit der Leitung. Länge = einfache Strecke, gerechnet wird Hin- und Rückleiter."), { size: 8, color: [100, 105, 115] });
 
   w.newPage();
-  cutPlanSection(w, d.cut, "Anhang B: Zuschnittliste");
-  w.footer(`Bauanleitung ${d.projectName}`);
+  cutPlanSection(w, d.cut, tr("Anhang B: Zuschnittliste"));
+  w.footer(tr("Bauanleitung {0}", d.projectName));
   return w.doc.output("blob");
 }

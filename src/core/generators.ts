@@ -1,4 +1,5 @@
 import type { CabinetParams, GroupNode, PartNode, SceneNode, Vec3 } from "./model";
+import { tr } from "./i18n";
 
 export interface GeneratorIssue {
   level: "error" | "warning";
@@ -68,7 +69,7 @@ export function generateCabinet(group: Pick<GroupNode, "id" | "name">, p: Cabine
   const gid = group.id;
 
   if (W <= 2 * t + 1 || H <= 2 * t + 1 || D <= p.backThickness + 1) {
-    issues.push({ level: "error", message: "Außenmaße sind kleiner als die Summe der Plattenstärken." });
+    issues.push({ level: "error", message: tr("Außenmaße sind kleiner als die Summe der Plattenstärken.") });
   }
 
   const part = (role: string, name: string, parentId: string, pos: Vec3, size: Vec3, thicknessAxis: "x" | "y" | "z", materialId: string, extra: Partial<PartNode> = {}): PartNode => ({
@@ -134,22 +135,22 @@ export function generateCabinet(group: Pick<GroupNode, "id" | "name">, p: Cabine
   let slideLen = boxD;
   if (p.slideLength && p.slideLength > 0) {
     slideLen = Math.min(p.slideLength, maxSlide);
-    if (n > 0 && p.slideLength > maxSlide) issues.push({ level: "warning", message: `Schienenlänge ${p.slideLength} mm passt nicht in die Innentiefe – auf ${maxSlide.toFixed(1)} mm begrenzt.` });
+    if (n > 0 && p.slideLength > maxSlide) issues.push({ level: "warning", message: tr("Schienenlänge {0} mm passt nicht in die Innentiefe – auf {1} mm begrenzt.", p.slideLength, maxSlide.toFixed(1)) });
   }
   const minSlotH = n > 0 ? Math.min(...Array.from({ length: n }, (_, i) => rowH(i))) : 0;
   const frontH0 = rowH(0) - 2 * p.frontGap;
   const boxH0 = boxHFor(rowH(0));
 
   if (n > 0) {
-    if (p.drawerDepth > maxBoxD) issues.push({ level: "warning", message: `Schubladentiefe auf ${maxBoxD.toFixed(1)} mm begrenzt (verfügbare Innentiefe).` });
-    if (boxW <= 2 * ds) issues.push({ level: "error", message: "Schubladenkasten zu schmal für die Seitenstärke." });
-    if (minSlotH - 2 * p.frontGap <= 0 || boxHFor(minSlotH) <= db) issues.push({ level: "error", message: "Schubladenhöhe zu gering." });
-    if (p.extension > boxD + p.frontThickness) issues.push({ level: "warning", message: `Auszug ${p.extension} mm ist länger als der Schubladenkasten (Überauszug) – nur mit geeigneter Führung möglich.` });
-    else if (p.slideLength && p.slideLength > 0 && p.extension > slideLen + 1) issues.push({ level: "warning", message: `Auszug ${p.extension} mm ist länger als die Schiene (${slideLen.toFixed(0)} mm) – dafür ist ein Überauszug nötig.` });
+    if (p.drawerDepth > maxBoxD) issues.push({ level: "warning", message: tr("Schubladentiefe auf {0} mm begrenzt (verfügbare Innentiefe).", maxBoxD.toFixed(1)) });
+    if (boxW <= 2 * ds) issues.push({ level: "error", message: tr("Schubladenkasten zu schmal für die Seitenstärke.") });
+    if (minSlotH - 2 * p.frontGap <= 0 || boxHFor(minSlotH) <= db) issues.push({ level: "error", message: tr("Schubladenhöhe zu gering.") });
+    if (p.extension > boxD + p.frontThickness) issues.push({ level: "warning", message: tr("Auszug {0} mm ist länger als der Schubladenkasten (Überauszug) – nur mit geeigneter Führung möglich.", p.extension) });
+    else if (p.slideLength && p.slideLength > 0 && p.extension > slideLen + 1) issues.push({ level: "warning", message: tr("Auszug {0} mm ist länger als die Schiene ({1} mm) – dafür ist ein Überauszug nötig.", p.extension, slideLen.toFixed(0)) });
   }
 
-  const RUNNER_NAME: Record<string, string> = { "telescopic-side": "Führung", "heavy-duty": "Schwerlastführung", undermount: "Unterflurführung" };
-  const runnerName = RUNNER_NAME[slide] ?? "Führung";
+  const RUNNER_NAME: Record<string, string> = { "telescopic-side": tr("Führung"), "heavy-duty": tr("Schwerlastführung"), undermount: tr("Unterflurführung") };
+  const runnerName = RUNNER_NAME[slide] ?? tr("Führung");
 
   for (let i = 0; i < n; i++) {
     const z0 = rowZ(i);

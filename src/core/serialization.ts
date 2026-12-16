@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SCHEMA_VERSION } from "./project";
 import type { Project } from "./model";
+import { tr } from "./i18n";
 
 const vec3 = z.object({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
 const transform = z.object({ position: vec3, rotation: vec3 });
@@ -218,10 +219,10 @@ const MIGRATIONS: Record<number, Migration> = {
 export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   let cur = raw;
   let v = typeof cur.schemaVersion === "number" ? cur.schemaVersion : 0;
-  if (v > SCHEMA_VERSION) throw new ProjectFileError(`Die Datei stammt aus einer neueren VanForge-Version (Schema ${v}). Bitte VanForge aktualisieren.`);
+  if (v > SCHEMA_VERSION) throw new ProjectFileError(tr("Die Datei stammt aus einer neueren VanForge-Version (Schema {0}). Bitte VanForge aktualisieren.", v));
   while (v < SCHEMA_VERSION) {
     const m = MIGRATIONS[v];
-    if (!m) throw new ProjectFileError(`Keine Migration von Schema ${v} verfügbar.`);
+    if (!m) throw new ProjectFileError(tr("Keine Migration von Schema {0} verfügbar.", v));
     cur = m(cur);
     v = cur.schemaVersion as number;
   }
@@ -233,24 +234,24 @@ export function parseProjectFile(text: string): Project {
   try {
     data = JSON.parse(text);
   } catch (e) {
-    throw new ProjectFileError(`Die Datei ist kein gültiges JSON: ${(e as Error).message}`);
+    throw new ProjectFileError(tr("Die Datei ist kein gültiges JSON: {0}", (e as Error).message));
   }
-  if (!data || typeof data !== "object") throw new ProjectFileError("Leere oder ungültige Projektdatei.");
+  if (!data || typeof data !== "object") throw new ProjectFileError(tr("Leere oder ungültige Projektdatei."));
   const obj = data as Record<string, unknown>;
   let raw: Record<string, unknown>;
   if (obj.format === FILE_MAGIC && obj.project && typeof obj.project === "object") raw = obj.project as Record<string, unknown>;
   else if ("nodes" in obj && "vehicle" in obj) raw = obj;
-  else throw new ProjectFileError("Die Datei ist keine VanForge-Projektdatei.");
+  else throw new ProjectFileError(tr("Die Datei ist keine VanForge-Projektdatei."));
   const migrated = migrate(raw);
   const res = projectSchema.safeParse(migrated);
   if (!res.success) {
     const first = res.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-    throw new ProjectFileError(`Projektdatei ist beschädigt oder unvollständig (${first}).`);
+    throw new ProjectFileError(tr("Projektdatei ist beschädigt oder unvollständig ({0}).", first));
   }
   const project = res.data as Project;
   // Referenzielle Integrität
   const ids = new Set(project.nodes.map((n) => n.id));
-  if (ids.size !== project.nodes.length) throw new ProjectFileError("Projektdatei enthält doppelte Bauteil-IDs.");
-  for (const n of project.nodes) if (n.parentId && !ids.has(n.parentId)) throw new ProjectFileError(`Bauteil ${n.name} verweist auf eine fehlende Baugruppe.`);
+  if (ids.size !== project.nodes.length) throw new ProjectFileError(tr("Projektdatei enthält doppelte Bauteil-IDs."));
+  for (const n of project.nodes) if (n.parentId && !ids.has(n.parentId)) throw new ProjectFileError(tr("Bauteil {0} verweist auf eine fehlende Baugruppe.", tr(n.name)));
   return project;
 }

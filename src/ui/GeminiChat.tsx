@@ -4,6 +4,7 @@ import { DEFAULT_MODEL, FALLBACK_MODELS, GeminiError, KEY_URL, listModels, strea
 import { useAnalysis, useVehicle } from "../state/derived";
 import { useStore } from "../state/store";
 import { isEmbedded } from "./confirm";
+import { numberLocale, tr } from "../core/i18n";
 
 const LS_KEY = "vanforge.gemini.key";
 const LS_MODEL = "vanforge.gemini.model";
@@ -145,10 +146,10 @@ export function Markdown({ text }: { text: string }) {
 }
 
 const QUICK = [
-  "Prüfe meinen Ausbau: Was fällt dir auf, was würdest du ändern?",
-  "Reicht meine Zuladung und passt die Achslast?",
-  "Reicht mein Strom-Setup für 3 Tage autark?",
-  "Was fehlt noch für die Wohnmobil-Zulassung?",
+  tr("Prüfe meinen Ausbau: Was fällt dir auf, was würdest du ändern?"),
+  tr("Reicht meine Zuladung und passt die Achslast?"),
+  tr("Reicht mein Strom-Setup für 3 Tage autark?"),
+  tr("Was fehlt noch für die Wohnmobil-Zulassung?"),
 ];
 
 export function GeminiChat() {
@@ -199,7 +200,7 @@ export function GeminiChat() {
     setApiKey(k);
     lsSet(LS_KEY, k || null);
     if (!k) return;
-    setModelsMsg("Prüfe Schlüssel …");
+    setModelsMsg(tr("Prüfe Schlüssel …"));
     try {
       const list = await listModels(k);
       if (list.length) {
@@ -211,7 +212,7 @@ export function GeminiChat() {
           lsSet(LS_MODEL, m);
         }
       }
-      setModelsMsg(`Schlüssel funktioniert – ${list.length} Modelle verfügbar.`);
+      setModelsMsg(tr("Schlüssel funktioniert – {0} Modelle verfügbar.", list.length));
       setSettingsOpen(false);
       setTimeout(() => inputRef.current?.focus(), 0);
     } catch (e) {
@@ -233,7 +234,7 @@ export function GeminiChat() {
     setPartial("");
     const ac = new AbortController();
     abortRef.current = ac;
-    const system = withContext ? `${AI_SYSTEM_PROMPT}\n\nAKTUELLER AUSBAU (live aus VanForge 3D, Stand jetzt):\n${context}` : AI_SYSTEM_PROMPT;
+    const system = withContext ? tr("{0}\n\nAKTUELLER AUSBAU (live aus VanForge 3D, Stand jetzt):\n{1}", AI_SYSTEM_PROMPT, context) : AI_SYSTEM_PROMPT;
     let got = "";
     try {
       got = await streamChat({
@@ -247,7 +248,7 @@ export function GeminiChat() {
           setPartial(t);
         },
       });
-      setMsgs((m) => [...m, { role: "model", text: got || "(leere Antwort)" }]);
+      setMsgs((m) => [...m, { role: "model", text: got || tr("(leere Antwort)") }]);
     } catch (e) {
       if (got) setMsgs((m) => [...m, { role: "model", text: `${got}\n\n*(abgebrochen)*` }]);
       else setMsgs((m) => [...m, { role: "model", text: (e as Error).message, error: true }]);
@@ -262,29 +263,28 @@ export function GeminiChat() {
   return (
     <aside className="side chat-panel" data-testid="chat-panel">
       <div className="chat-head">
-        <span className="chat-title">✦ Gemini-Chat</span>
+        <span className="chat-title">{tr("✦ Gemini-Chat")}</span>
         <span className="grow" />
-        <button className="chat-icon" title="Einstellungen (API-Schlüssel, Modell)" onClick={() => setSettingsOpen((v) => !v)} data-testid="chat-settings">
+        <button className="chat-icon" title={tr("Einstellungen (API-Schlüssel, Modell)")} onClick={() => setSettingsOpen((v) => !v)} data-testid="chat-settings">
           ⚙
         </button>
-        <button className="chat-icon" title="Neuer Chat (Verlauf löschen)" onClick={() => setMsgs([])} disabled={busy || !msgs.length} data-testid="chat-clear">
+        <button className="chat-icon" title={tr("Neuer Chat (Verlauf löschen)")} onClick={() => setMsgs([])} disabled={busy || !msgs.length} data-testid="chat-clear">
           ⟲
         </button>
-        <button className="chat-icon" title="Chat schließen (J)" onClick={() => setUi({ chatOpen: false })}>
+        <button className="chat-icon" title={tr("Chat schließen (J)")} onClick={() => setUi({ chatOpen: false })}>
           ×
         </button>
       </div>
 
       {isEmbedded() && (
         <div className="chat-embedded" data-testid="chat-embedded-note">
-          Hinweis: In der Online-Version auf claude.ai blockiert die Seite Verbindungen zu anderen Diensten – der Chat kann Gemini hier nicht erreichen. In der heruntergeladenen Datei
-          VanForge3D.html (und in der Desktop-App) funktioniert er.
+          {tr("Hinweis: In der Online-Version auf claude.ai blockiert die Seite Verbindungen zu anderen Diensten – der Chat kann Gemini hier nicht erreichen. In der heruntergeladenen Datei VanForge3D.html (und in der Desktop-App) funktioniert er.")}
         </div>
       )}
       {settingsOpen && (
         <div className="chat-settings" data-testid="chat-settings-box">
           <label>
-            Gemini-API-Schlüssel
+            {tr("Gemini-API-Schlüssel")}
             <div className="row">
               <input
                 type={showKey ? "text" : "password"}
@@ -296,14 +296,14 @@ export function GeminiChat() {
                 onKeyDown={(e) => e.key === "Enter" && void saveKey()}
                 data-testid="chat-key"
               />
-              <button onClick={() => setShowKey((v) => !v)} title="Schlüssel anzeigen/verbergen">
+              <button onClick={() => setShowKey((v) => !v)} title={tr("Schlüssel anzeigen/verbergen")}>
                 {showKey ? "🙈" : "👁"}
               </button>
             </div>
           </label>
           <div className="row">
             <button className="primary" onClick={() => void saveKey()} data-testid="chat-key-save">
-              Speichern &amp; prüfen
+              {tr("Speichern & prüfen")}
             </button>
             {apiKey && (
               <button
@@ -311,20 +311,19 @@ export function GeminiChat() {
                   setApiKey("");
                   setKeyDraft("");
                   lsSet(LS_KEY, null);
-                  setModelsMsg("Schlüssel gelöscht.");
+                  setModelsMsg(tr("Schlüssel gelöscht."));
                 }}
               >
-                Löschen
+                {tr("Löschen")}
               </button>
             )}
           </div>
           {modelsMsg && <div className="chat-note">{modelsMsg}</div>}
           <div className="chat-note">
-            Kostenlosen Schlüssel erstellen: <a href={KEY_URL} target="_blank" rel="noreferrer noopener">Google AI Studio → „Create API key“</a>. Der Schlüssel bleibt nur auf diesem Gerät (Browser-Speicher) und
-            wird ausschließlich an Google gesendet.
+            {tr("Kostenlosen Schlüssel erstellen:")} <a href={KEY_URL} target="_blank" rel="noreferrer noopener">{tr("Google AI Studio → „Create API key“")}</a>{tr(". Der Schlüssel bleibt nur auf diesem Gerät (Browser-Speicher) und wird ausschließlich an Google gesendet.")}
           </div>
           <label>
-            Modell
+            {tr("Modell")}
             <select
               value={model}
               onChange={(e) => {
@@ -350,11 +349,11 @@ export function GeminiChat() {
               }}
               data-testid="chat-context"
             />
-            Aktuellen Ausbau mitschicken (Möbel, Maße, Gewicht, Strom, Zulassung)
+            {tr("Aktuellen Ausbau mitschicken (Möbel, Maße, Gewicht, Strom, Zulassung)")}
           </label>
           {withContext && (
             <details className="chat-ctx">
-              <summary>Was Gemini über den Ausbau erfährt ({context.length.toLocaleString("de-DE")} Zeichen)</summary>
+              <summary>{tr("Was Gemini über den Ausbau erfährt ({0} Zeichen)", context.length.toLocaleString(numberLocale()))}</summary>
               <pre data-testid="chat-context-text">{context}</pre>
             </details>
           )}
@@ -365,7 +364,7 @@ export function GeminiChat() {
         {!msgs.length && !busy && (
           <div className="chat-empty">
             <p>
-              Frag Gemini zu deinem Ausbau. {withContext ? "Der aktuelle Stand (Möbel, Maße, Gewicht, Strom) wird automatisch mitgeschickt – auch was gerade ausgewählt ist." : "Ausbau-Kontext ist ausgeschaltet."}
+              {tr("Frag Gemini zu deinem Ausbau. {0}", withContext ? tr("Der aktuelle Stand (Möbel, Maße, Gewicht, Strom) wird automatisch mitgeschickt – auch was gerade ausgewählt ist.") : tr("Ausbau-Kontext ist ausgeschaltet."))}
             </p>
             {QUICK.map((q) => (
               <button key={q} className="chat-quick" onClick={() => void send(q)} disabled={!apiKey}>
@@ -381,7 +380,7 @@ export function GeminiChat() {
         ))}
         {busy && (
           <div className="chat-msg model" data-testid="chat-msg-pending">
-            {partial ? <Markdown text={partial} /> : <span className="chat-typing">Gemini denkt nach …</span>}
+            {partial ? <Markdown text={partial} /> : <span className="chat-typing">{tr("Gemini denkt nach …")}</span>}
           </div>
         )}
       </div>
@@ -391,7 +390,7 @@ export function GeminiChat() {
           ref={inputRef}
           value={input}
           rows={3}
-          placeholder={apiKey ? "Nachricht an Gemini … (Enter sendet, Umschalt+Enter = neue Zeile)" : "Zuerst oben den API-Schlüssel eintragen"}
+          placeholder={apiKey ? tr("Nachricht an Gemini … (Enter sendet, Umschalt+Enter = neue Zeile)") : tr("Zuerst oben den API-Schlüssel eintragen")}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             e.stopPropagation();
@@ -404,17 +403,17 @@ export function GeminiChat() {
         />
         {busy ? (
           <button onClick={() => abortRef.current?.abort()} data-testid="chat-stop">
-            Stopp
+            {tr("Stopp")}
           </button>
         ) : (
           <button className="primary" onClick={() => void send()} disabled={!input.trim()} data-testid="chat-send">
-            Senden
+            {tr("Senden")}
           </button>
         )}
       </div>
       <div className="chat-foot">
         {model}
-        {withContext ? " · mit Ausbau-Kontext" : ""}
+        {withContext ? tr(" · mit Ausbau-Kontext") : ""}
       </div>
     </aside>
   );

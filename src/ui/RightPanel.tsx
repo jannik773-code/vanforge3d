@@ -17,8 +17,9 @@ import { descendantIds, indexNodes, transformToMatrix, worldMatrix } from "../co
 import { findProduct } from "../core/products";
 import { useDrawerTemplates } from "../core/drawerTemplates";
 import { MaterialPicker } from "./MaterialPicker";
+import { tr } from "../core/i18n";
 
-const STATUS_TEXT: Record<string, string> = { BESTAETIGT: "BESTÄTIGT", GEMESSEN: "GEMESSEN", ABGELEITET: "ABGELEITET", GESCHAETZT: "GESCHÄTZT", UNBEKANNT: "UNBEKANNT" };
+const STATUS_TEXT: Record<string, string> = { BESTAETIGT: tr("BESTÄTIGT"), GEMESSEN: "GEMESSEN", ABGELEITET: "ABGELEITET", GESCHAETZT: tr("GESCHÄTZT"), UNBEKANNT: "UNBEKANNT" };
 
 function ProductInfo({ id, size }: { id: string; size: { x: number; y: number; z: number } }) {
   const pr = findProduct(id)!;
@@ -27,19 +28,19 @@ function ProductInfo({ id, size }: { id: string; size: { x: number; y: number; z
     <div className="derived product-info" data-testid="product-info">
       <div className="kv">
         <b>
-          Kaufteil: {pr.manufacturer} {pr.model}
+          {tr("Kaufteil: {0} {1}", tr(pr.manufacturer), tr(pr.model))}
         </b>
         <span className={`badge st-${pr.status}`}>{STATUS_TEXT[pr.status]}</span>
       </div>
       <div>
-        {pr.spec} · {String(pr.weightKg).replace(".", ",")} kg{pr.sku ? ` · Art.-Nr. ${pr.sku}` : ""}
+        {tr("{0} · {1} kg{2}", pr.spec, String(pr.weightKg).replace(".", ","), pr.sku ? tr(" · Art.-Nr. {0}", pr.sku) : "")}
       </div>
       <div className="meas-meta">
-        <span className="src">Quelle: {pr.source}</span>
+        <span className="src">{tr("Quelle: {0}", pr.source)}</span>
         <span className="url">{pr.sourceUrl}</span>
         {pr.note && <span>{pr.note}</span>}
-        {changed && <span className="st-warn">Maße weichen von der Herstellerangabe ab ({pr.size.x} × {pr.size.y} × {pr.size.z} mm).</span>}
-        <span>Lüftungsabstände laut Bedienungsanleitung zusätzlich einplanen.</span>
+        {changed && <span className="st-warn">{tr("Maße weichen von der Herstellerangabe ab ({0} × {1} × {2} mm).", pr.size.x, pr.size.y, pr.size.z)}</span>}
+        <span>{tr("Lüftungsabstände laut Bedienungsanleitung zusätzlich einplanen.")}</span>
       </div>
     </div>
   );
@@ -61,10 +62,10 @@ function FastenerEditor({ node, project }: { node: PartNode; project: Project })
     const a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)];
     const i = a.indexOf(Math.max(...a));
     const sign = [v.x, v.y, v.z][i]! >= 0;
-    return ["X (" + (sign ? "nach rechts" : "nach links") + ")", "Y (" + (sign ? "nach vorne" : "nach hinten") + ")", "Z (" + (sign ? "nach oben" : "nach unten") + ")"][i]!;
+    return ["X (" + (sign ? tr("nach rechts") : tr("nach links")) + ")", "Y (" + (sign ? tr("nach vorne") : tr("nach hinten")) + ")", "Z (" + (sign ? tr("nach oben") : tr("nach unten")) + ")"][i]!;
   };
   const move = (dx: number, dy: number) =>
-    useStore.getState().commit("Befestiger verschieben", (d) => {
+    useStore.getState().commit(tr("Befestiger verschieben"), (d) => {
       const n = findNode(d, node.id);
       if (!n || n.type !== "part") return;
       const m = transformToMatrix(n.transform);
@@ -76,17 +77,17 @@ function FastenerEditor({ node, project }: { node: PartNode; project: Project })
   return (
     <section data-testid="fastener-editor">
       <div className="kv">
-        <span>Bauteilnummer</span>
+        <span>{tr("Bauteilnummer")}</span>
         <b data-testid="part-no">{node.partNo}</b>
       </div>
       <label className="field">
-        <span className="field-label">Befestiger</span>
+        <span className="field-label">{tr("Befestiger")}</span>
         <select value={f.id} disabled={node.locked} onChange={(e) => actions.changeFastenerType(node.id, e.target.value)} data-testid="fastener-select">
           {kinds.map((k) => (
             <optgroup key={k} label={FASTENER_KIND_LABEL[k]}>
               {FASTENERS.filter((x) => x.kind === k).map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.label} ({FINISH_LABEL[x.finish]})
+                  {tr(x.label)} ({FINISH_LABEL[x.finish]})
                 </option>
               ))}
             </optgroup>
@@ -99,24 +100,24 @@ function FastenerEditor({ node, project }: { node: PartNode; project: Project })
           <span className={`badge st-${f.status}`}>{STATUS_TEXT[f.status]}</span>
         </div>
         <div>
-          {FINISH_LABEL[f.finish]} · Ø {fmtNum(f.d, 1)} mm{f.length ? ` × ${fmtNum(f.length, 1)} mm` : ""} · Kopf Ø {fmtNum(f.headD, 1)} mm · {fmtNum(fastenerGrams(f), 2)} g
+          {tr("{0} · Ø {1} mm{2} · Kopf Ø {3} mm · {4} g", FINISH_LABEL[f.finish], fmtNum(f.d, 1), f.length ? ` × ${fmtNum(f.length, 1)} mm` : "", fmtNum(f.headD, 1), fmtNum(fastenerGrams(f), 2))}
         </div>
         <div className="meas-meta">
-          {f.drill && <span>Bohrung Ø {fmtNum(f.drill, 1)} mm</span>}
+          {f.drill && <span>{tr("Bohrung Ø {0} mm", fmtNum(f.drill, 1))}</span>}
           {f.grip && <span>{f.grip}</span>}
-          <span>Verwendung: {f.use}</span>
+          <span>{tr("Verwendung: {0}", f.use)}</span>
           <span>
-            Richtpreis ca. {fmtNum(f.priceEach, 2)} €/Stück (Packung {f.pack} Stück, GESCHÄTZT). Maße nach Norm (ABGELEITET).
+            {tr("Richtpreis ca. {0} €/Stück (Packung {1} Stück, GESCHÄTZT). Maße nach Norm (ABGELEITET).", fmtNum(f.priceEach, 2), f.pack)}
           </span>
         </div>
       </div>
       <div className="kv">
-        <span>Sitzt auf</span>
-        <b>{parent ? parent.name : "Karosserie"}</b>
+        <span>{tr("Sitzt auf")}</span>
+        <b>{parent ? parent.name : tr("Karosserie")}</b>
       </div>
       {world && (
         <div className="kv">
-          <span>Lage (Fahrzeug)</span>
+          <span>{tr("Lage (Fahrzeug)")}</span>
           <b data-testid="fastener-pos">
             X {fmtNum(world.x, 1)} · Y {fmtNum(world.y, 1)} · Z {fmtNum(world.z, 1)}
           </b>
@@ -124,31 +125,31 @@ function FastenerEditor({ node, project }: { node: PartNode; project: Project })
       )}
       {!node.locked && (
         <>
-          <h4>Auf der Fläche verschieben (mm)</h4>
+          <h4>{tr("Auf der Fläche verschieben (mm)")}</h4>
           <div className="presets">
             {([["u", 1, 0], ["u", -1, 0], ["v", 0, 1], ["v", 0, -1]] as const).map(([d, dx, dy]) => (
-              <button key={`${d}${dx}${dy}`} onClick={() => move(dx * 10, dy * 10)} title={`10 mm entlang ${dirLabel(d)}${dx + dy < 0 ? " zurück" : ""}`}>
+              <button key={`${d}${dx}${dy}`} onClick={() => move(dx * 10, dy * 10)} title={tr("10 mm entlang {0}{1}", dirLabel(d), dx + dy < 0 ? tr(" zurück") : "")}>
                 {d === "u" ? (dx > 0 ? "→" : "←") : dy > 0 ? "↑" : "↓"} 10
               </button>
             ))}
           </div>
-          <p className="hint">→/← verschiebt entlang {dirLabel("u")}, ↑/↓ entlang {dirLabel("v")}. Neu setzen geht schneller: Typ in der Bibliothek wählen und auf die Fläche klicken.</p>
-          <h4>Reihe setzen</h4>
+          <p className="hint">{tr("→/← verschiebt entlang {0}, ↑/↓ entlang {1}. Neu setzen geht schneller: Typ in der Bibliothek wählen und auf die Fläche klicken.", dirLabel("u"), dirLabel("v"))}</p>
+          <h4>{tr("Reihe setzen")}</h4>
           <div className="grid3">
-            <NumberField label="Anzahl" value={count} min={2} step={1} onCommit={(v) => setCount(Math.max(2, Math.round(v)))} testId="row-count" />
-            <NumberField label="Abstand" value={spacing} min={1} step={10} onCommit={(v) => setSpacing(v)} testId="row-spacing" />
+            <NumberField label={tr("Anzahl")} value={count} min={2} step={1} onCommit={(v) => setCount(Math.max(2, Math.round(v)))} testId="row-count" />
+            <NumberField label={tr("Abstand")} value={spacing} min={1} step={10} onCommit={(v) => setSpacing(v)} testId="row-spacing" />
           </div>
           <div className="presets">
             <button onClick={() => actions.fastenerRow(node.id, count, spacing, "u")} data-testid="row-u">
-              Reihe entlang {dirLabel("u")}
+              {tr("Reihe entlang {0}", dirLabel("u"))}
             </button>
-            <button onClick={() => actions.fastenerRow(node.id, count, -spacing, "u")}>Gegenrichtung</button>
+            <button onClick={() => actions.fastenerRow(node.id, count, -spacing, "u")}>{tr("Gegenrichtung")}</button>
           </div>
           <div className="presets">
             <button onClick={() => actions.fastenerRow(node.id, count, spacing, "v")} data-testid="row-v">
-              Reihe entlang {dirLabel("v")}
+              {tr("Reihe entlang {0}", dirLabel("v"))}
             </button>
-            <button onClick={() => actions.fastenerRow(node.id, count, -spacing, "v")}>Gegenrichtung</button>
+            <button onClick={() => actions.fastenerRow(node.id, count, -spacing, "v")}>{tr("Gegenrichtung")}</button>
           </div>
         </>
       )}
@@ -159,7 +160,7 @@ function FastenerEditor({ node, project }: { node: PartNode; project: Project })
 function TransformEditor({ node, expert }: { node: SceneNode; expert: boolean }) {
   const commit = useStore((s) => s.commit);
   const set = (fn: (t: Transform) => void) =>
-    commit("Transformation", (d) => {
+    commit(tr("Transformation"), (d) => {
       const n = findNode(d, node.id);
       if (n) fn(n.transform);
     });
@@ -167,17 +168,17 @@ function TransformEditor({ node, expert }: { node: SceneNode; expert: boolean })
   const dis = node.locked;
   return (
     <section>
-      <h4>Position (Bezugsecke, mm)</h4>
+      <h4>{tr("Position (Bezugsecke, mm)")}</h4>
       <div className="grid3">
         <NumberField label="X" value={t.position.x} onCommit={(v) => set((tt) => void (tt.position.x = v))} disabled={dis} testId="pos-x" />
         <NumberField label="Y" value={t.position.y} onCommit={(v) => set((tt) => void (tt.position.y = v))} disabled={dis} testId="pos-y" />
         <NumberField label="Z" value={t.position.z} onCommit={(v) => set((tt) => void (tt.position.z = v))} disabled={dis} testId="pos-z" />
       </div>
-      <h4>Drehung (°)</h4>
+      <h4>{tr("Drehung (°)")}</h4>
       <div className="grid3">
-        {expert && <NumberField label="um X" unit="°" value={t.rotation.x} onCommit={(v) => set((tt) => void (tt.rotation.x = v))} disabled={dis} />}
-        {expert && <NumberField label="um Y" unit="°" value={t.rotation.y} onCommit={(v) => set((tt) => void (tt.rotation.y = v))} disabled={dis} />}
-        <NumberField label="um Z" unit="°" value={t.rotation.z} step={15} onCommit={(v) => set((tt) => void (tt.rotation.z = v))} disabled={dis} testId="rot-z" />
+        {expert && <NumberField label={tr("um X")} unit="°" value={t.rotation.x} onCommit={(v) => set((tt) => void (tt.rotation.x = v))} disabled={dis} />}
+        {expert && <NumberField label={tr("um Y")} unit="°" value={t.rotation.y} onCommit={(v) => set((tt) => void (tt.rotation.y = v))} disabled={dis} />}
+        <NumberField label={tr("um Z")} unit="°" value={t.rotation.z} step={15} onCommit={(v) => set((tt) => void (tt.rotation.z = v))} disabled={dis} testId="rot-z" />
       </div>
     </section>
   );
@@ -186,28 +187,28 @@ function TransformEditor({ node, expert }: { node: SceneNode; expert: boolean })
 function PartEditor({ node, project, expert, generated }: { node: PartNode; project: Project; expert: boolean; generated: boolean }) {
   const commit = useStore((s) => s.commit);
   const upd = (fn: (n: PartNode) => void) =>
-    commit("Bauteil", (d) => {
+    commit(tr("Bauteil"), (d) => {
       const n = findNode(d, node.id);
       if (n && n.type === "part") fn(n);
     });
   const axes: Axis[] = ["x", "y", "z"];
-  const label: Record<Axis, string> = { x: "Ausdehnung X", y: "Ausdehnung Y", z: "Ausdehnung Z" };
+  const label: Record<Axis, string> = { x: tr("Ausdehnung X"), y: tr("Ausdehnung Y"), z: tr("Ausdehnung Z") };
   const dis = node.locked || generated;
   return (
     <section>
       <div className="kv">
-        <span>Bauteilnummer</span>
+        <span>{tr("Bauteilnummer")}</span>
         <b data-testid="part-no">{node.partNo}</b>
       </div>
       {findProduct(node.productId) && <ProductInfo id={node.productId!} size={node.size} />}
-      {generated && <p className="hint">Teil einer parametrischen Baugruppe – Maße werden über die Baugruppenparameter gesteuert.</p>}
-      <h4>Maße</h4>
+      {generated && <p className="hint">{tr("Teil einer parametrischen Baugruppe – Maße werden über die Baugruppenparameter gesteuert.")}</p>}
+      <h4>{tr("Maße")}</h4>
       {axes.map((a) => (
-        <NumberField key={a} label={`${label[a]}${node.category === "panel" && a === node.thicknessAxis ? " (Stärke)" : ""}`} value={node.size[a]} min={0.1} onCommit={(v) => upd((n) => resizePart(n, a, v))} disabled={dis} testId={`size-${a}`} />
+        <NumberField key={a} label={`${label[a]}${node.category === "panel" && a === node.thicknessAxis ? tr(" (Stärke)") : ""}`} value={node.size[a]} min={0.1} onCommit={(v) => upd((n) => resizePart(n, a, v))} disabled={dis} testId={`size-${a}`} />
       ))}
       {node.category === "panel" && !dis && (
         <div className="presets">
-          Stärke:
+          {tr("Stärke:")}
           {(node.materialId.startsWith("armaflex") ? ARMAFLEX_THICKNESSES : PANEL_THICKNESS_PRESETS).map((t) => (
             <button key={t} className={node.size[node.thicknessAxis] === t ? "active" : ""} onClick={() => upd((n) => void (n.size[n.thicknessAxis] = t))}>
               {t}
@@ -217,7 +218,7 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
       )}
       {expert && node.category === "panel" && (
         <label className="field">
-          <span className="field-label">Stärkenachse</span>
+          <span className="field-label">{tr("Stärkenachse")}</span>
           <select value={node.thicknessAxis} disabled={dis} onChange={(e) =>
               upd((n) => {
                 n.thicknessAxis = e.target.value as Axis;
@@ -233,52 +234,52 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
         </label>
       )}
       <label className="field">
-        <span className="field-label">Material</span>
+        <span className="field-label">{tr("Material")}</span>
         <MaterialPicker materials={project.materials} value={node.materialId} disabled={node.locked} onChange={(id) => upd((n) => void (n.materialId = id))} testId="material" />
       </label>
       {node.category === "panel" && (
         <>
           <label className="field">
-            <span className="field-label">Maserung</span>
+            <span className="field-label">{tr("Maserung")}</span>
             <select value={node.grain} disabled={node.locked} onChange={(e) => upd((n) => void (n.grain = e.target.value as PartNode["grain"]))}>
-              <option value="length">längs</option>
+              <option value="length">{tr("längs")}</option>
               <option value="width">quer</option>
               <option value="none">ohne</option>
             </select>
           </label>
           {node.parentId === null && !node.productId && (
             <div className="glue-row" data-testid="glue-row">
-              <span className="field-label">{node.mount === "body" ? "Klebt am Blech – neu ankleben:" : "Aufs Blech kleben:"}</span>
+              <span className="field-label">{node.mount === "body" ? tr("Klebt am Blech – neu ankleben:") : tr("Aufs Blech kleben:")}</span>
               <div className="presets">
                 {(Object.keys(GLUE_LABEL) as GlueSurface[]).map((g) => (
-                  <button key={g} disabled={node.locked} onClick={() => actions.glueSelection(g)} data-testid={`glue-${g}`} title={`Flächig an ${GLUE_LABEL[g]} legen`}>
+                  <button key={g} disabled={node.locked} onClick={() => actions.glueSelection(g)} data-testid={`glue-${g}`} title={tr("Flächig an {0} legen", GLUE_LABEL[g])}>
                     {GLUE_LABEL[g].replace(" (von unten)", "")}
                   </button>
                 ))}
                 {node.mount === "body" && (
-                  <button disabled={node.locked} onClick={() => upd((n) => void delete n.mount)} title="Nicht mehr als angeklebt behandeln (Mindestabstand zur Karosserie gilt wieder)">
-                    lösen
+                  <button disabled={node.locked} onClick={() => upd((n) => void delete n.mount)} title={tr("Nicht mehr als angeklebt behandeln (Mindestabstand zur Karosserie gilt wieder)")}>
+                    {tr("lösen")}
                   </button>
                 )}
               </div>
             </div>
           )}
-          <h4>Zuschnitt</h4>
+          <h4>{tr("Zuschnitt")}</h4>
           <div className="cut-row">
             <CutPreview node={node} />
             <div>
               <small data-testid="cut-desc">{describeCut(node.cut)}</small>
-              <button onClick={() => useStore.getState().setUi({ dialog: "cut", cutEditorTarget: node.id })} disabled={dis} data-testid="cut-edit" title="Kontur frei formen: Ecken, Radien, Schrägen, Ausklinkungen, Ausschnitte">
-                ✂ Zuschnitt bearbeiten…
+              <button onClick={() => useStore.getState().setUi({ dialog: "cut", cutEditorTarget: node.id })} disabled={dis} data-testid="cut-edit" title={tr("Kontur frei formen: Ecken, Radien, Schrägen, Ausklinkungen, Ausschnitte")}>
+                {tr("✂ Zuschnitt bearbeiten…")}
               </button>
             </div>
           </div>
           <div className="edges">
-            Kanten:
+            {tr("Kanten:")}
             {(["front", "back", "left", "right"] as const).map((k) => (
               <label key={k} className="chk">
                 <input type="checkbox" checked={node.edges[k]} disabled={node.locked} onChange={() => upd((n) => void (n.edges[k] = !n.edges[k]))} />
-                {{ front: "vorne", back: "hinten", left: "links", right: "rechts" }[k]}
+                {tr({ front: "vorne", back: "hinten", left: "links", right: "rechts" }[k])}
               </label>
             ))}
           </div>
@@ -293,7 +294,7 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
   const materials = useStore((s) => s.project.materials);
   const p = node.generator!;
   const upd = (patch: Partial<CabinetParams>) =>
-    commit("Möbelparameter", (d) => {
+    commit(tr("Möbelparameter"), (d) => {
       const g = findNode(d, node.id);
       if (!g || g.type !== "group" || !g.generator) return;
       Object.assign(g.generator, patch);
@@ -308,25 +309,25 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
   return (
     <section>
       <div className="presets cab-actions">
-        <button disabled={dis} onClick={() => setUi({ dialog: "drawer", drawerEditorTarget: node.id, drawerEditorTemplate: null })} data-testid="cab-open-editor" title="Alle Auszug-Optionen: nebeneinander/übereinander, Front, Griff, Führung, Schienenlänge">
-          ✎ Im Auszug-Editor bearbeiten
+        <button disabled={dis} onClick={() => setUi({ dialog: "drawer", drawerEditorTarget: node.id, drawerEditorTemplate: null })} data-testid="cab-open-editor" title={tr("Alle Auszug-Optionen: nebeneinander/übereinander, Front, Griff, Führung, Schienenlänge")}>
+          {tr("✎ Im Auszug-Editor bearbeiten")}
         </button>
         <button
           onClick={() => {
             const t = saveTemplate(node.name, p);
-            useStore.getState().toast("success", `Vorlage „${t.name}“ unter „Meine Auszüge“ gespeichert.`);
+            useStore.getState().toast("success", tr("Vorlage „{0}“ unter „Meine Auszüge“ gespeichert.", tr(t.name)));
           }}
           data-testid="cab-save-template"
         >
-          Als Vorlage speichern
+          {tr("Als Vorlage speichern")}
         </button>
       </div>
-      <h4>Außenmaße (fixiert)</h4>
-      <NumberField label="Breite" value={p.width} min={50} onCommit={(v) => upd({ width: v })} disabled={dis} testId="cab-width" />
-      <NumberField label="Tiefe" value={p.depth} min={50} onCommit={(v) => upd({ depth: v })} disabled={dis} testId="cab-depth" />
-      <NumberField label="Höhe" value={p.height} min={50} onCommit={(v) => upd({ height: v })} disabled={dis} testId="cab-height" />
-      <h4>Platten</h4>
-      <NumberField label="Korpusstärke" value={p.thickness} min={3} max={50} onCommit={(v) => upd({ thickness: v })} disabled={dis} testId="cab-thickness" />
+      <h4>{tr("Außenmaße (fixiert)")}</h4>
+      <NumberField label={tr("Breite")} value={p.width} min={50} onCommit={(v) => upd({ width: v })} disabled={dis} testId="cab-width" />
+      <NumberField label={tr("Tiefe")} value={p.depth} min={50} onCommit={(v) => upd({ depth: v })} disabled={dis} testId="cab-depth" />
+      <NumberField label={tr("Höhe")} value={p.height} min={50} onCommit={(v) => upd({ height: v })} disabled={dis} testId="cab-height" />
+      <h4>{tr("Platten")}</h4>
+      <NumberField label={tr("Korpusstärke")} value={p.thickness} min={3} max={50} onCommit={(v) => upd({ thickness: v })} disabled={dis} testId="cab-thickness" />
       <div className="presets">
         {PANEL_THICKNESS_PRESETS.map((t) => (
           <button key={t} className={p.thickness === t ? "active" : ""} disabled={dis} onClick={() => upd({ thickness: t })}>
@@ -334,34 +335,34 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
           </button>
         ))}
       </div>
-      <NumberField label="Rückwand" value={p.backThickness} min={3} max={30} onCommit={(v) => upd({ backThickness: v })} disabled={dis} />
+      <NumberField label={tr("Rückwand")} value={p.backThickness} min={3} max={30} onCommit={(v) => upd({ backThickness: v })} disabled={dis} />
       <label className="field">
-        <span className="field-label">Material Korpus</span>
+        <span className="field-label">{tr("Material Korpus")}</span>
         <MaterialPicker materials={materials} value={p.materialId} disabled={dis} onChange={(id) => upd({ materialId: id })} />
       </label>
-      <h4>Schubladen</h4>
-      <NumberField label="Anzahl" unit="Stk" value={p.drawerCount} min={0} max={8} onCommit={(v) => upd({ drawerCount: Math.round(v) })} disabled={dis} testId="cab-drawers" />
+      <h4>{tr("Schubladen")}</h4>
+      <NumberField label={tr("Anzahl")} unit={tr("Stk")} value={p.drawerCount} min={0} max={8} onCommit={(v) => upd({ drawerCount: Math.round(v) })} disabled={dis} testId="cab-drawers" />
       {p.drawerCount > 0 && (
         <>
-          <NumberField label="Auszugslänge" value={p.extension} min={0} max={2000} onCommit={(v) => upd({ extension: v })} disabled={dis} testId="cab-extension" />
-          <NumberField label="Kastentiefe (Soll)" value={p.drawerDepth} min={50} onCommit={(v) => upd({ drawerDepth: v })} disabled={dis} />
-          <NumberField label="Zargenstärke" value={p.drawerSideThickness} min={3} max={30} onCommit={(v) => upd({ drawerSideThickness: v })} disabled={dis} />
+          <NumberField label={tr("Auszugslänge")} value={p.extension} min={0} max={2000} onCommit={(v) => upd({ extension: v })} disabled={dis} testId="cab-extension" />
+          <NumberField label={tr("Kastentiefe (Soll)")} value={p.drawerDepth} min={50} onCommit={(v) => upd({ drawerDepth: v })} disabled={dis} />
+          <NumberField label={tr("Zargenstärke")} value={p.drawerSideThickness} min={3} max={30} onCommit={(v) => upd({ drawerSideThickness: v })} disabled={dis} />
           {expert && (
             <>
-              <NumberField label="Kastenhöhe (0 = auto)" value={p.drawerBoxHeight} min={0} onCommit={(v) => upd({ drawerBoxHeight: v })} disabled={dis} />
-              <NumberField label="Bodenstärke Schublade" value={p.drawerBottomThickness} min={3} max={30} onCommit={(v) => upd({ drawerBottomThickness: v })} disabled={dis} />
-              <NumberField label="Führungsspiel je Seite" value={p.runnerClearance} min={0} max={50} step={0.5} onCommit={(v) => upd({ runnerClearance: v })} disabled={dis} />
-              <NumberField label="Frontfuge" value={p.frontGap} min={0} max={20} step={0.5} onCommit={(v) => upd({ frontGap: v })} disabled={dis} />
-              <NumberField label="Frontstärke" value={p.frontThickness} min={3} max={40} onCommit={(v) => upd({ frontThickness: v })} disabled={dis} />
+              <NumberField label={tr("Kastenhöhe (0 = auto)")} value={p.drawerBoxHeight} min={0} onCommit={(v) => upd({ drawerBoxHeight: v })} disabled={dis} />
+              <NumberField label={tr("Bodenstärke Schublade")} value={p.drawerBottomThickness} min={3} max={30} onCommit={(v) => upd({ drawerBottomThickness: v })} disabled={dis} />
+              <NumberField label={tr("Führungsspiel je Seite")} value={p.runnerClearance} min={0} max={50} step={0.5} onCommit={(v) => upd({ runnerClearance: v })} disabled={dis} />
+              <NumberField label={tr("Frontfuge")} value={p.frontGap} min={0} max={20} step={0.5} onCommit={(v) => upd({ frontGap: v })} disabled={dis} />
+              <NumberField label={tr("Frontstärke")} value={p.frontThickness} min={3} max={40} onCommit={(v) => upd({ frontThickness: v })} disabled={dis} />
             </>
           )}
           <div className="derived">
-            Kasten: {fmtNum(preview.derived.drawerBoxWidth)} × {fmtNum(preview.derived.drawerBoxDepth)} × {fmtNum(preview.derived.drawerBoxHeight)} mm · Führung: seitlicher Teleskopauszug
+            {tr("Kasten: {0} × {1} × {2} mm · Führung: seitlicher Teleskopauszug", fmtNum(preview.derived.drawerBoxWidth), fmtNum(preview.derived.drawerBoxDepth), fmtNum(preview.derived.drawerBoxHeight))}
           </div>
         </>
       )}
       <div className="derived">
-        Innenmaß: {fmtNum(preview.derived.innerWidth)} × {fmtNum(preview.derived.innerDepth)} × {fmtNum(preview.derived.innerHeight)} mm
+        {tr("Innenmaß: {0} × {1} × {2} mm", fmtNum(preview.derived.innerWidth), fmtNum(preview.derived.innerDepth), fmtNum(preview.derived.innerHeight))}
       </div>
       {preview.issues.map((i) => (
         <div key={i.message} className={`issue ${i.level === "error" ? "error" : "warning"}`}>
@@ -376,7 +377,7 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
 function DayNightEditor({ node, jointNode }: { node: SceneNode; jointNode: GroupNode | undefined }) {
   const commit = useStore((s) => s.commit);
   const mode = useStore((s) => s.project.mode ?? "day");
-  const other = mode === "day" ? "Nacht" : "Tag";
+  const other = mode === "day" ? tr("Nacht") : tr("Tag");
   const generated = isGenerated(node.id);
   const tracked = !!node.modeTransforms;
   const upd = (label: string, fn: (n: SceneNode) => void) =>
@@ -386,13 +387,13 @@ function DayNightEditor({ node, jointNode }: { node: SceneNode; jointNode: Group
     });
   return (
     <section className="daynight" data-testid="daynight">
-      <h4>Tag / Nacht</h4>
+      <h4>{tr("Tag / Nacht")}</h4>
       <label className="field">
-        <span className="field-label">Vorhanden</span>
+        <span className="field-label">{tr("Vorhanden")}</span>
         <select
           value={node.modeOnly ?? "both"}
           onChange={(e) =>
-            upd("Vorhanden je Modus", (n) => {
+            upd(tr("Vorhanden je Modus"), (n) => {
               const v = e.target.value;
               if (v === "both") delete n.modeOnly;
               else n.modeOnly = v as "day" | "night";
@@ -400,34 +401,34 @@ function DayNightEditor({ node, jointNode }: { node: SceneNode; jointNode: Group
           }
           data-testid="mode-only"
         >
-          <option value="both">immer (Tag und Nacht)</option>
-          <option value="day">nur tagsüber (z. B. Sitzpolster)</option>
-          <option value="night">nur nachts (z. B. Matratze)</option>
+          <option value="both">{tr("immer (Tag und Nacht)")}</option>
+          <option value="day">{tr("nur tagsüber (z. B. Sitzpolster)")}</option>
+          <option value="night">{tr("nur nachts (z. B. Matratze)")}</option>
         </select>
       </label>
       {!generated && (
-        <label className="check" title="Das Teil bekommt eine eigene Lage für Tag und Nacht. Verschieben wirkt dann nur auf den gerade aktiven Modus.">
+        <label className="check" title={tr("Das Teil bekommt eine eigene Lage für Tag und Nacht. Verschieben wirkt dann nur auf den gerade aktiven Modus.")}>
           <input
             type="checkbox"
             checked={tracked}
             onChange={() =>
-              upd("Lage je Modus", (n) => {
+              upd(tr("Lage je Modus"), (n) => {
                 if (n.modeTransforms) delete n.modeTransforms;
                 else n.modeTransforms = { day: structuredClone(n.transform), night: structuredClone(n.transform) };
               })
             }
             data-testid="mode-transform"
           />{" "}
-          Eigene Lage für Tag und Nacht
+          {tr("Eigene Lage für Tag und Nacht")}
         </label>
       )}
       {jointNode && (
-        <label className="check" title="Die Bewegung (Auszug/Klappe) hat eine eigene Stellung für Tag und Nacht.">
+        <label className="check" title={tr("Die Bewegung (Auszug/Klappe) hat eine eigene Stellung für Tag und Nacht.")}>
           <input
             type="checkbox"
             checked={!!jointNode.joint?.modes}
             onChange={() =>
-              commit("Stellung je Modus", (d) => {
+              commit(tr("Stellung je Modus"), (d) => {
                 const n = findNode(d, jointNode.id);
                 if (n?.type !== "group" || !n.joint) return;
                 if (n.joint.modes) delete n.joint.modes;
@@ -436,12 +437,12 @@ function DayNightEditor({ node, jointNode }: { node: SceneNode; jointNode: Group
             }
             data-testid="mode-joint"
           />{" "}
-          Eigene Stellung für Tag und Nacht ({jointNode.name})
+          {tr("Eigene Stellung für Tag und Nacht ({0})", tr(jointNode.name))}
         </label>
       )}
       {(tracked || jointNode?.joint?.modes) && (
         <p className="hint">
-          Jetzt ist <b>{mode === "day" ? "☀ Tag" : "☾ Nacht"}</b> aktiv: Lage bzw. Stellung einfach einstellen – sie wird für diesen Modus gemerkt. Mit dem Schalter oben (oder Taste U) auf {other} wechseln und dort genauso einstellen.
+          {tr("Jetzt ist")} <b>{mode === "day" ? tr("☀ Tag") : tr("☾ Nacht")}</b> {tr("aktiv: Lage bzw. Stellung einfach einstellen – sie wird für diesen Modus gemerkt. Mit dem Schalter oben (oder Taste U) auf {0} wechseln und dort genauso einstellen.", other)}
         </p>
       )}
     </section>
@@ -457,29 +458,29 @@ function JointEditor({ node, expert, motion }: { node: GroupNode; expert: boolea
   return (
     <section className="joint">
       <h4>
-        Bewegung: {j.label ?? (j.type === "prismatic" ? "Linearführung" : "Scharnier")} – {node.name}
+        {tr("Bewegung: {0} – {1}", j.label ? tr(j.label) : j.type === "prismatic" ? tr("Linearführung") : tr("Scharnier"), tr(node.name))}
       </h4>
       <input type="range" min={j.min} max={j.max} step={1} value={j.value} onChange={(e) => setJoint(node.id, Number(e.target.value))} data-testid="joint-slider" />
-      <NumberField label="Auszugsweg" unit={unit} value={Math.round(j.value * 10) / 10} min={j.min} max={j.max} onCommit={(v) => setJoint(node.id, v)} testId="joint-value" />
+      <NumberField label={tr("Auszugsweg")} unit={unit} value={Math.round(j.value * 10) / 10} min={j.min} max={j.max} onCommit={(v) => setJoint(node.id, v)} testId="joint-value" />
       <div className="btnrow">
-        <button onClick={() => animate(node.id, j.min)}>Schließen</button>
-        <button onClick={() => animate(node.id, (j.min + j.max) / 2)}>Teilauszug</button>
+        <button onClick={() => animate(node.id, j.min)}>{tr("Schließen")}</button>
+        <button onClick={() => animate(node.id, (j.min + j.max) / 2)}>{tr("Teilauszug")}</button>
         <button onClick={() => animate(node.id, j.max)} data-testid="joint-open">
-          Vollauszug
+          {tr("Vollauszug")}
         </button>
       </div>
       {expert && (
         <div className="grid2">
-          <NumberField label="Grenze min" unit={unit} value={j.min} onCommit={(v) => commit("Gelenkgrenze", (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.min = Math.min(v, n.joint.max); n.joint.value = Math.max(n.joint.value, n.joint.min); } })} />
-          <NumberField label="Grenze max" unit={unit} value={j.max} onCommit={(v) => commit("Gelenkgrenze", (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.max = Math.max(v, n.joint.min); n.joint.value = Math.min(n.joint.value, n.joint.max); } })} />
+          <NumberField label={tr("Grenze min")} unit={unit} value={j.min} onCommit={(v) => commit(tr("Gelenkgrenze"), (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.min = Math.min(v, n.joint.max); n.joint.value = Math.max(n.joint.value, n.joint.min); } })} />
+          <NumberField label={tr("Grenze max")} unit={unit} value={j.max} onCommit={(v) => commit(tr("Gelenkgrenze"), (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.max = Math.max(v, n.joint.min); n.joint.value = Math.min(n.joint.value, n.joint.max); } })} />
         </div>
       )}
-      <p className="hint">Schublade direkt in der 3D-Ansicht mit der rechten Maustaste ziehen oder auf den Griff klicken. Grenzen werden eingehalten.</p>
+      <p className="hint">{tr("Schublade direkt in der 3D-Ansicht mit der rechten Maustaste ziehen oder auf den Griff klicken. Grenzen werden eingehalten.")}</p>
       {motion && (
         <div className={`issue ${motion.blocked ? "error" : "ok"}`} data-testid="motion-result">
           {motion.blocked && motion.firstHit
-            ? `Bewegungsweg blockiert bei ${fmtNum(motion.firstHit.value, 1)} ${unit}: „${motion.firstHit.partName}“ stößt an ${motion.firstHit.otherLabel} (${fmtNum(motion.firstHit.depth, 1)} mm). Frei bis ${fmtNum(motion.freeUntil, 1)} ${unit}.`
-            : `Bewegungsweg frei bis ${fmtNum(motion.max, 1)} ${unit} (${motion.samples} Zwischenpositionen geprüft).`}
+            ? tr("Bewegungsweg blockiert bei {0} {1}: „{2}“ stößt an {3} ({4} mm). Frei bis {5} {6}.", fmtNum(motion.firstHit.value, 1), unit, motion.firstHit.partName, motion.firstHit.otherLabel, fmtNum(motion.firstHit.depth, 1), fmtNum(motion.freeUntil, 1), unit)
+            : tr("Bewegungsweg frei bis {0} {1} ({2} Zwischenpositionen geprüft).", fmtNum(motion.max, 1), unit, motion.samples)}
         </div>
       )}
     </section>
@@ -492,8 +493,8 @@ function IssueList({ issues, emptyText }: { issues: CollisionIssue[]; emptyText:
   return (
     <div className="issues" data-testid="issues">
       {issues.map((i) => (
-        <div key={i.key} className={`issue ${i.severity}`} onClick={() => select([i.nodeId])} title="Klicken zum Auswählen">
-          <span className="ik">{{ overlap: "Überschneidung", clearance: "Abstand", opening: "Fahrzeugöffnung", uncertain: "Unsicher", motion: "Bewegung" }[i.kind]}</span> {i.message}
+        <div key={i.key} className={`issue ${i.severity}`} onClick={() => select([i.nodeId])} title={tr("Klicken zum Auswählen")}>
+          <span className="ik">{{ overlap: tr("Überschneidung"), clearance: tr("Abstand"), opening: tr("Fahrzeugöffnung"), uncertain: tr("Unsicher"), motion: tr("Bewegung") }[i.kind]}</span> {i.message}
         </div>
       ))}
     </div>
@@ -506,17 +507,17 @@ function SectionControl() {
   if (!section.enabled) return null;
   return (
     <section>
-      <h4>Schnittebene</h4>
+      <h4>{tr("Schnittebene")}</h4>
       <div className="seg">
         {(["x", "y", "z"] as const).map((a) => (
           <button key={a} className={section.axis === a ? "active" : ""} onClick={() => setUi({ section: { ...section, axis: a } })}>
             {a.toUpperCase()}
           </button>
         ))}
-        <button onClick={() => setUi({ section: { ...section, flip: !section.flip } })}>Seite wechseln</button>
+        <button onClick={() => setUi({ section: { ...section, flip: !section.flip } })}>{tr("Seite wechseln")}</button>
       </div>
       <input type="range" min={section.axis === "x" ? -900 : section.axis === "y" ? -200 : 0} max={section.axis === "x" ? 900 : section.axis === "y" ? 3800 : 1300} value={section.value} onChange={(e) => setUi({ section: { ...section, value: Number(e.target.value) } })} />
-      <NumberField label="Lage" value={section.value} onCommit={(v) => setUi({ section: { ...section, value: v } })} />
+      <NumberField label={tr("Lage")} value={section.value} onCommit={(v) => setUi({ section: { ...section, value: v } })} />
     </section>
   );
 }
@@ -542,25 +543,25 @@ export function RightPanel() {
   const drawerJoints = primary && !jointNode ? project.nodes.filter((n): n is GroupNode => n.type === "group" && !!n.joint && scope!.has(n.id)) : [];
   return (
     <aside className="side right" data-testid="properties">
-      <div className="panel-title">Eigenschaften</div>
+      <div className="panel-title">{tr("Eigenschaften")}</div>
       <div className="panel-body">
-        {!primary && selection.length === 0 && <p className="hint">Nichts ausgewählt. Klick auf ein Möbel wählt die Baugruppe, ein zweiter Klick das Einzelteil.</p>}
-        {selection.length > 1 && <p className="hint">{selection.length} Elemente ausgewählt. „Gruppieren“ fasst sie zu einer Baugruppe zusammen.</p>}
+        {!primary && selection.length === 0 && <p className="hint">{tr("Nichts ausgewählt. Klick auf ein Möbel wählt die Baugruppe, ein zweiter Klick das Einzelteil.")}</p>}
+        {selection.length > 1 && <p className="hint">{tr("{0} Elemente ausgewählt. „Gruppieren“ fasst sie zu einer Baugruppe zusammen.", selection.length)}</p>}
         {primary && (
           <>
             <label className="field">
-              <span className="field-label">Bezeichnung</span>
-              <input className="text" value={primary.name} disabled={primary.locked} onChange={(e) => commit("Name", (d) => { const n = findNode(d, primary.id); if (n) n.name = e.target.value; })} data-testid="prop-name" />
+              <span className="field-label">{tr("Bezeichnung")}</span>
+              <input className="text" value={tr(primary.name)} disabled={primary.locked} onChange={(e) => commit(tr("Name"), (d) => { const n = findNode(d, primary.id); if (n) n.name = e.target.value; })} data-testid="prop-name" />
             </label>
             <div className="kv">
-              <span>Typ</span>
-              <b>{primary.type === "part" ? (primary.category === "panel" ? "Holzplatte" : primary.fastenerId ? "Befestiger" : primary.category === "hardware" ? "Beschlag" : "Körper") : primary.joint ? "Bewegliche Baugruppe" : primary.generator ? "Parametrisches Möbel" : "Baugruppe"}</b>
+              <span>{tr("Typ")}</span>
+              <b>{primary.type === "part" ? (primary.category === "panel" ? tr("Holzplatte") : primary.fastenerId ? tr("Befestiger") : primary.category === "hardware" ? tr("Beschlag") : tr("Körper")) : primary.joint ? tr("Bewegliche Baugruppe") : primary.generator ? tr("Parametrisches Möbel") : tr("Baugruppe")}</b>
             </div>
-            {primary.locked && <p className="hint">Gesperrt – zum Bearbeiten im Projektbaum entsperren.</p>}
+            {primary.locked && <p className="hint">{tr("Gesperrt – zum Bearbeiten im Projektbaum entsperren.")}</p>}
             {primary.type === "part" && primary.fastenerId && <FastenerEditor node={primary} project={project} />}
             {!(primary.type === "part" && primary.fastenerId) && !primary.locked && !isGenerated(primary.id) && (
               <p className="hint move-hint">
-                <b>Verschieben:</b> Möbel mit gedrückter rechter Maustaste ziehen (mit Strg oder Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch.
+                <b>{tr("Verschieben:")}</b> {tr("Möbel mit gedrückter rechter Maustaste ziehen (mit Strg oder Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch.")}
               </p>
             )}
             {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && !(primary.type === "part" && primary.fastenerId) && <TransformEditor node={primary} expert={expert} />}
@@ -575,14 +576,14 @@ export function RightPanel() {
         )}
         <SectionControl />
         <section>
-          <h4>Kollisionsstatus {primary ? "der Auswahl" : "(gesamtes Projekt)"}</h4>
+          <h4>{tr("Kollisionsstatus {0}", primary ? tr("der Auswahl") : tr("(gesamtes Projekt)"))}</h4>
           {collisionOn ? (
-            <IssueList issues={relevant} emptyText={primary ? "Keine Konflikte für die Auswahl." : "Keine Konflikte erkannt."} />
+            <IssueList issues={relevant} emptyText={primary ? tr("Keine Konflikte für die Auswahl.") : tr("Keine Konflikte erkannt.")} />
           ) : (
             <div className="issue warning" data-testid="collision-off">
-              Kollisionsprüfung ist ausgeschaltet. Überschneidungen und blockierte Schubladen werden nicht gemeldet.{" "}
+              {tr("Kollisionsprüfung ist ausgeschaltet. Überschneidungen und blockierte Schubladen werden nicht gemeldet.")}{" "}
               <button className="link-btn" onClick={() => setUi({ collisionEnabled: true })}>
-                Einschalten (K)
+                {tr("Einschalten (K)")}
               </button>
             </div>
           )}

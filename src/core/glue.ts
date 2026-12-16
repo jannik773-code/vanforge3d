@@ -1,5 +1,6 @@
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { Axis, PartNode, Vec3 } from "./model";
+import { tr } from "./i18n";
 
 /**
  * „Festkleben“: Ein Zuschnitt (z. B. Armaflex-Stück, Verkleidungsplatte) liegt flächig am Blech an.
@@ -7,7 +8,7 @@ import type { Axis, PartNode, Vec3 } from "./model";
  */
 export type GlueSurface = "wallLeft" | "wallRight" | "roof" | "floor";
 
-export const GLUE_LABEL: Record<GlueSurface, string> = { wallLeft: "Wand links", wallRight: "Wand rechts", roof: "Dach (von unten)", floor: "Boden" };
+export const GLUE_LABEL: Record<GlueSurface, string> = { wallLeft: tr("Wand links"), wallRight: tr("Wand rechts"), roof: tr("Dach (von unten)"), floor: tr("Boden") };
 
 const SURFACE_AXIS: Record<GlueSurface, Axis> = { wallLeft: "x", wallRight: "x", roof: "z", floor: "z" };
 

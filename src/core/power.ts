@@ -1,5 +1,6 @@
 import type { PowerConsumer, PowerSettings, Project } from "./model";
 import { findProduct } from "./products";
+import { numberLocale, tr } from "./i18n";
 
 /**
  * Stromplaner: Tagesbedarf, Autarkie und Leitungsdimensionierung.
@@ -19,20 +20,20 @@ export const FUSES = [1, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 
 export const INVERTER_EFF = 0.88;
 
 export const SEASONS = {
-  sommer: { label: "Sommer (Juni–Aug.)", sunHours: 4.5 },
-  uebergang: { label: "Frühling/Herbst", sunHours: 2.5 },
-  winter: { label: "Winter (Nov.–Feb.)", sunHours: 0.7 },
+  sommer: { label: tr("Sommer (Juni–Aug.)"), sunHours: 4.5 },
+  uebergang: { label: tr("Frühling/Herbst"), sunHours: 2.5 },
+  winter: { label: tr("Winter (Nov.–Feb.)"), sunHours: 0.7 },
 } as const;
 
 export function defaultConsumers(): PowerConsumer[] {
   return [
-    { id: "kuehlbox", label: "Kompressor-Kühlbox (ca. 45 W, taktet)", watts: 45, hoursPerDay: 24, duty: 0.35, voltage: 12, cableM: 2, enabled: true },
-    { id: "induktion", label: "Induktion 1 Zone (auf 1.000 W begrenzt)", watts: 1000, hoursPerDay: 0.5, duty: 1, voltage: 230, cableM: 0, enabled: true },
-    { id: "licht", label: "LED-Bänder + Leselampen", watts: 12, hoursPerDay: 4, duty: 1, voltage: 12, cableM: 4, enabled: true },
-    { id: "luefter", label: "Dachhaube Lüfter (max. 20 W)", watts: 15, hoursPerDay: 6, duty: 1, voltage: 12, cableM: 3, enabled: true },
-    { id: "pumpe", label: "Wasserpumpe 12 V", watts: 40, hoursPerDay: 0.1, duty: 1, voltage: 12, cableM: 2, enabled: true },
-    { id: "usb", label: "Handys/Laptop laden (USB-C PD)", watts: 45, hoursPerDay: 2, duty: 1, voltage: 12, cableM: 2, enabled: true },
-    { id: "wasserkocher", label: "Wasserkocher 800 W", watts: 800, hoursPerDay: 0.1, duty: 1, voltage: 230, cableM: 0, enabled: false },
+    { id: "kuehlbox", label: tr("Kompressor-Kühlbox (ca. 45 W, taktet)"), watts: 45, hoursPerDay: 24, duty: 0.35, voltage: 12, cableM: 2, enabled: true },
+    { id: "induktion", label: tr("Induktion 1 Zone (auf 1.000 W begrenzt)"), watts: 1000, hoursPerDay: 0.5, duty: 1, voltage: 230, cableM: 0, enabled: true },
+    { id: "licht", label: tr("LED-Bänder + Leselampen"), watts: 12, hoursPerDay: 4, duty: 1, voltage: 12, cableM: 4, enabled: true },
+    { id: "luefter", label: tr("Dachhaube Lüfter (max. 20 W)"), watts: 15, hoursPerDay: 6, duty: 1, voltage: 12, cableM: 3, enabled: true },
+    { id: "pumpe", label: tr("Wasserpumpe 12 V"), watts: 40, hoursPerDay: 0.1, duty: 1, voltage: 12, cableM: 2, enabled: true },
+    { id: "usb", label: tr("Handys/Laptop laden (USB-C PD)"), watts: 45, hoursPerDay: 2, duty: 1, voltage: 12, cableM: 2, enabled: true },
+    { id: "wasserkocher", label: tr("Wasserkocher 800 W"), watts: 800, hoursPerDay: 0.1, duty: 1, voltage: 230, cableM: 0, enabled: false },
   ];
 }
 
@@ -64,7 +65,7 @@ export function resolvePower(project: Project): ResolvedPowerSettings {
     driveWhPerDay: ps.driveWhPerDay ?? 0,
     dc12MaxA: ps.dc12MaxA ?? 10,
     consumers: ps.consumers ?? defaultConsumers(),
-    batterySource: ps.batteryWh != null ? "eigene Angabe" : pr ? `${pr.manufacturer} ${pr.model} (aus dem Ausbau)` : "Standardwert 1.024 Wh / 1.200 W",
+    batterySource: ps.batteryWh != null ? tr("eigene Angabe") : pr ? tr("{0} {1} (aus dem Ausbau)", tr(pr.manufacturer), tr(pr.model)) : tr("Standardwert 1.024 Wh / 1.200 W"),
   };
 }
 
@@ -151,21 +152,21 @@ export function computePower(project: Project): PowerResult {
   const total12A = dc.reduce((t, c) => t + c.watts / 12, 0);
 
   const cables: CableResult[] = dc.map((c) => sizeCable(c.id, c.label, c.watts / 12, c.cableM));
-  if (dc.length) cables.unshift({ ...sizeCable("haupt", "Zuleitung Powerstation → 12-V-Sicherungsverteiler", total12A, 1), note: "Am Verteiler jeden Abgang einzeln absichern." });
+  if (dc.length) cables.unshift({ ...sizeCable("haupt", tr("Zuleitung Powerstation → 12-V-Sicherungsverteiler"), total12A, 1), note: tr("Am Verteiler jeden Abgang einzeln absichern.") });
   if (s.solarW > 0) {
     // Modul-MPP ca. 18–20 V bei 12-V-Modulen; Zuleitung Dach → Powerstation ca. 5 m
     const ia = s.solarW / 18;
-    cables.push({ ...sizeCable("solar", `Solarleitung Dach → Powerstation (${s.solarW} W, ca. 18 V)`, ia, 5, 18), note: "Solarleitung (H1Z2Z2-K, UV-beständig); Sicherung bzw. Trenner nach Herstellerangabe." });
+    cables.push({ ...sizeCable("solar", tr("Solarleitung Dach → Powerstation ({0} W, ca. 18 V)", s.solarW), ia, 5, 18), note: tr("Solarleitung (H1Z2Z2-K, UV-beständig); Sicherung bzw. Trenner nach Herstellerangabe.") });
   }
 
   const issues: PowerResult["issues"] = [];
-  for (const c of ac) if (c.watts > s.inverterW) issues.push({ level: "err", text: `„${c.label}“ braucht ${c.watts} W – der Wechselrichter liefert nur ${s.inverterW} W.` });
-  if (peak230W > s.inverterW && ac.every((c) => c.watts <= s.inverterW)) issues.push({ level: "warn", text: `Alle 230-V-Geräte zusammen ${peak230W} W > ${s.inverterW} W: nicht gleichzeitig betreiben.` });
-  if (total12A > s.dc12MaxA) issues.push({ level: "warn", text: `Alle 12-V-Verbraucher zusammen ${fmt(total12A)} A > ${fmt(s.dc12MaxA)} A am 12-V-Ausgang der Powerstation. Nicht alle gleichzeitig betreiben oder Verteiler direkt an den Akku (falls möglich).` });
-  if (autonomyDaysNoCharge < 1) issues.push({ level: "err", text: `Ohne Nachladen ist der Akku nach ${fmt(autonomyDaysNoCharge * 24)} Stunden leer.` });
-  else if (autonomyDays < 2) issues.push({ level: "warn", text: `Autarkie nur ${fmt(autonomyDays)} Tage – mehr Solar, Laden während der Fahrt oder Landstrom einplanen.` });
-  if (!issues.length) issues.push({ level: "ok", text: "Keine Überlastung erkannt." });
+  for (const c of ac) if (c.watts > s.inverterW) issues.push({ level: "err", text: tr("„{0}“ braucht {1} W – der Wechselrichter liefert nur {2} W.", tr(c.label), c.watts, s.inverterW) });
+  if (peak230W > s.inverterW && ac.every((c) => c.watts <= s.inverterW)) issues.push({ level: "warn", text: tr("Alle 230-V-Geräte zusammen {0} W > {1} W: nicht gleichzeitig betreiben.", peak230W, s.inverterW) });
+  if (total12A > s.dc12MaxA) issues.push({ level: "warn", text: tr("Alle 12-V-Verbraucher zusammen {0} A > {1} A am 12-V-Ausgang der Powerstation. Nicht alle gleichzeitig betreiben oder Verteiler direkt an den Akku (falls möglich).", fmt(total12A), fmt(s.dc12MaxA)) });
+  if (autonomyDaysNoCharge < 1) issues.push({ level: "err", text: tr("Ohne Nachladen ist der Akku nach {0} Stunden leer.", fmt(autonomyDaysNoCharge * 24)) });
+  else if (autonomyDays < 2) issues.push({ level: "warn", text: tr("Autarkie nur {0} Tage – mehr Solar, Laden während der Fahrt oder Landstrom einplanen.", fmt(autonomyDays)) });
+  if (!issues.length) issues.push({ level: "ok", text: tr("Keine Überlastung erkannt.") });
   return { settings: s, dailyWh, daily12Wh, daily230Wh, usableWh, solarWhPerDay, gainWhPerDay, netWhPerDay, autonomyDays, autonomyDaysNoCharge, peak230W, total12A, cables, issues };
 }
 
-const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+const fmt = (v: number) => v.toLocaleString(numberLocale(), { maximumFractionDigits: 1 });

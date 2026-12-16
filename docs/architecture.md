@@ -45,6 +45,11 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
   sync.
 - New project-file fields must be **optional** so older files stay valid without a schema bump. A breaking change needs
   a new schema version and a migration in `serialization.ts`.
+- UI text is written in German and wrapped in `tr()` from `src/core/i18n`; the English text goes into
+  `src/core/i18n/en.ts`, keyed by the German string (placeholders `{0}`, `{1}` …). Node names in project files stay
+  German because planning checks match them (e.g. "Tisch", "Matratze"): create them in German and call `tr(name)`
+  where they are displayed. The language is fixed at startup (`?lang=`, else `localStorage` `vanforge.lang`);
+  switching reloads the app. `tests/i18n.test.ts` fails when a German literal has no English entry.
 - UI state that is not part of the design (toggles, view preferences) goes to `localStorage` under `vanforge.*`,
   not into the project file.
 - Every vehicle dimension has a status and a source in `src/vehicle/data/*.json`; estimated values are shown in orange.

@@ -1,3 +1,4 @@
+import { numberLocale } from "./i18n";
 /**
  * Einheiten und Koordinatensystem von VanForge 3D.
  *
@@ -47,5 +48,5 @@ export function roundTo(v: number, digits: number): number {
 
 /** Formatiert mm für die deutsche Oberfläche, z. B. 1234.5 -> "1.234,5 mm". */
 export function formatMm(v: number, digits = 1): string {
-  return `${v.toLocaleString("de-DE", { minimumFractionDigits: 0, maximumFractionDigits: digits })} mm`;
+  return `${v.toLocaleString(numberLocale(), { minimumFractionDigits: 0, maximumFractionDigits: digits })} mm`;
 }

@@ -1,5 +1,6 @@
 import type { BuildLayer, Material, Project } from "./model";
 import { DEFAULT_BATTENS } from "../vehicle/geometry";
+import { tr } from "./i18n";
 
 /**
  * Bodenaufbau wie in echten Ausbauten: Die Bodenplatte liegt nicht massiv auf einem Klotz,
@@ -10,11 +11,11 @@ const isWood = (m: Material | undefined) => m?.kind === "wood";
 const isInsulation = (m: Material | undefined) => m?.kind === "foam" && m.id !== "alubutyl";
 
 export function battenLabel(thickness: number, width: number, insulationName: string): string {
-  return `Unterkonstruktion: Latten ${Math.round(thickness)} × ${Math.round(width)} mm + ${insulationName} dazwischen`;
+  return tr("Unterkonstruktion: Latten {0} × {1} mm + {2} dazwischen", Math.round(thickness), Math.round(width), insulationName);
 }
 
 function shortName(m: Material | undefined): string {
-  if (!m) return "Dämmung";
+  if (!m) return tr("Dämmung");
   return m.name.replace(/\s*\(.*\)\s*$/, "");
 }
 
@@ -35,14 +36,14 @@ export function ensureFloorSupport(d: Project): string | null {
   if (off) {
     off.l.enabled = true;
     off.l.visible = true;
-    return `${off.l.label} eingeschaltet – die Bodenplatte liegt jetzt darauf.`;
+    return tr("{0} eingeschaltet – die Bodenplatte liegt jetzt darauf.", tr(off.l.label));
   }
   // aktive Dämmung direkt darunter: Latten in die Dämmebene setzen
   const ins = [...below].reverse().find((x) => x.l.enabled && x.l.battens === undefined && isInsulation(mats.get(x.l.materialId)));
   if (ins) {
     ins.l.battens = { ...DEFAULT_BATTENS };
     ins.l.label = battenLabel(ins.l.thickness, DEFAULT_BATTENS.width, shortName(mats.get(ins.l.materialId)));
-    return `Unterkonstruktion ergänzt: Latten ${Math.round(ins.l.thickness)} × ${DEFAULT_BATTENS.width} mm mit Dämmung dazwischen.`;
+    return tr("Unterkonstruktion ergänzt: Latten {0} × {1} mm mit Dämmung dazwischen.", Math.round(ins.l.thickness), DEFAULT_BATTENS.width);
   }
   // nichts darunter: Lattung mit Armaflex neu einfügen
   const matId = mats.has("armaflex") ? "armaflex" : "foam";
@@ -57,7 +58,7 @@ export function ensureFloorSupport(d: Project): string | null {
     battens: { ...DEFAULT_BATTENS },
   };
   d.layers.splice(plate.i, 0, layer);
-  return "Unterkonstruktion ergänzt: Latten 20 × 40 mm, Armaflex dazwischen – die Bodenplatte liegt darauf (fertiger Boden 20 mm höher).";
+  return tr("Unterkonstruktion ergänzt: Latten 20 × 40 mm, Armaflex dazwischen – die Bodenplatte liegt darauf (fertiger Boden 20 mm höher).");
 }
 
 function uniqueId(d: Project, base: string): string {

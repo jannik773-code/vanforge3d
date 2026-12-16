@@ -8,6 +8,11 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **English user interface.** A language switch in the toolbar (Deutsch/English) translates the whole app: menus,
+  dialogs, library, materials, presets and their concepts, bill of materials, cut list, build instructions, planning
+  tabs and PDFs. German stays the default; the choice is remembered, and switching reloads the app with the current
+  state restored. `?lang=en` in the URL also works. Saved project files are unchanged (part names stay German and are
+  translated on display).
 - **Six storage presets (7–12)** that use every small gap as storage and plan Mika's (the collie's) place by day and
   by night: slim lockers in the roof taper, a roof shelf above the passage to the cab, a luggage net in the cab, felt
   wall pockets, a tall pharmacy pull-out behind the driver's seat (8), a roll-up slatted base instead of a pull-out

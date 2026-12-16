@@ -20,6 +20,7 @@ import { FastenerBar, SketchPalette, VehicleControls } from "../ui/ViewportOverl
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
+import { tr } from "../core/i18n";
 
 /**
  * Studio ohne Natur-Szenerie: heller Himmelsverlauf und Boden mit sichtbarem Horizont,
@@ -333,7 +334,7 @@ function SelectionGizmo() {
         const grid = st.project.settings.snapEnabled ? st.project.settings.gridMm : 0;
         const pos = { x: roundTo(snap(obj.position.x, grid), 4), y: roundTo(snap(obj.position.y, grid), 4), z: roundTo(snap(obj.position.z, grid), 4) };
         const rot = { x: roundTo(obj.rotation.x * RAD2DEG, 4), y: roundTo(obj.rotation.y * RAD2DEG, 4), z: roundTo(obj.rotation.z * RAD2DEG, 4) };
-        st.commit("Drehen", (d) => {
+        st.commit(tr("Drehen"), (d) => {
           const dn = findNode(d, node.id);
           if (dn) dn.transform = { position: pos, rotation: rot };
         });
@@ -438,7 +439,7 @@ export function Viewport() {
   const [software, setSoftware] = useState(false);
   return (
     <div className="viewport" data-testid="viewport" onContextMenu={(e) => e.preventDefault()}>
-      {geometryError && <div className="viewport-error">Fahrzeuggeometrie konnte nicht erzeugt werden: {geometryError}</div>}
+      {geometryError && <div className="viewport-error">{tr("Fahrzeuggeometrie konnte nicht erzeugt werden: {0}", geometryError)}</div>}
       <Canvas
         shadows
         dpr={software ? 0.6 : [1, maxDpr]}
@@ -504,7 +505,7 @@ export function Viewport() {
       <FastenerBar />
       <VehicleControls />
       <div className="axis-legend">
-        X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte
+        {tr("X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte")}
       </div>
     </div>
   );

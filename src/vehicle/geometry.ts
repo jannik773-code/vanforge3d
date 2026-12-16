@@ -3,6 +3,7 @@ import type { BuildLayer, Project, Vec3, VerificationStatus } from "../core/mode
 import { need } from "./resolve";
 import type { ResolvedMeasurement } from "./types";
 import { worstStatus } from "./types";
+import { tr } from "../core/i18n";
 
 export type VehicleSolidKind = "body" | "wheelarch" | "seat" | "opening" | "layer";
 export type VehicleZone = "floor" | "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers";
@@ -120,10 +121,10 @@ export function floorOutline(o: { hw: number; L: number; rDepth: number; rearHal
   };
   const yA = Math.min(o.L, Math.max(o.rDepth, o.ay0));
   const yB = Math.min(o.L, Math.max(yA, o.ay1));
-  add("vorne", "vor den Radkästen", -o.hw, o.hw, yB, o.L);
-  add("mitte", "zwischen den Radkästen", -Math.min(o.hw, o.archHalf), Math.min(o.hw, o.archHalf), yA, yB);
-  add("hinten", "hinter den Radkästen", -o.hw, o.hw, o.rDepth, yA);
-  add("heck", "zwischen den Heckpfosten", -Math.min(o.hw, o.rearHalf), Math.min(o.hw, o.rearHalf), 0, o.rDepth);
+  add("vorne", tr("vor den Radkästen"), -o.hw, o.hw, yB, o.L);
+  add("mitte", tr("zwischen den Radkästen"), -Math.min(o.hw, o.archHalf), Math.min(o.hw, o.archHalf), yA, yB);
+  add("hinten", tr("hinter den Radkästen"), -o.hw, o.hw, o.rDepth, yA);
+  add("heck", tr("zwischen den Heckpfosten"), -Math.min(o.hw, o.rearHalf), Math.min(o.hw, o.rearHalf), 0, o.rDepth);
   return out;
 }
 
@@ -181,26 +182,26 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const s: VehicleSolid[] = [];
 
   // Boden (Z=0 per Definition; Sicken/Bodenwellen UNBEKANNT)
-  s.push({ ...box("floor", "Laderaumboden (eben vereinfacht)", "body", "floor", { x: -hw - SHELL, y: -SHELL, z: -SHELL }, { x: hw + SHELL, y: cabEnd, z: 0 }, worstStatus(W.s, L.s, "ABGELEITET"), 0), support: true });
+  s.push({ ...box("floor", tr("Laderaumboden (eben vereinfacht)"), "body", "floor", { x: -hw - SHELL, y: -SHELL, z: -SHELL }, { x: hw + SHELL, y: cabEnd, z: 0 }, worstStatus(W.s, L.s, "ABGELEITET"), 0), support: true });
 
   // Dach
-  s.push(box("roof", "Dach (Innenhöhe max.)", "body", "roof", { x: -hw - SHELL, y: -SHELL, z: H.v }, { x: hw + SHELL, y: cabEnd, z: H.v + SHELL }, H.s, H.tol));
+  s.push(box("roof", tr("Dach (Innenhöhe max.)"), "body", "roof", { x: -hw - SHELL, y: -SHELL, z: H.v }, { x: hw + SHELL, y: cabEnd, z: H.v + SHELL }, H.s, H.tol));
 
   // Linke Wand (geschlossen) bis Beginn Dacheinzug, durchgehend bis zur Kabine (keine Trennwand)
   const wallStatus = worstStatus(W.s, "ABGELEITET");
-  s.push(box("wall-left", "Seitenwand links", "body", "wallLeft", { x: -hw - SHELL, y: 0, z: 0 }, { x: -hw, y: L.v, z: zTaper }, wallStatus, 30));
+  s.push(box("wall-left", tr("Seitenwand links"), "body", "wallLeft", { x: -hw - SHELL, y: 0, z: 0 }, { x: -hw, y: L.v, z: zTaper }, wallStatus, 30));
 
   // Rechte Wand mit Schiebetüröffnung
   const d1 = Math.min(dFront.v, L.v);
   const d0 = Math.max(0, d1 - dW.v);
   const doorStatus = worstStatus(dW.s, dFront.s);
   const doorTol = Math.max(dW.tol, dFront.tol);
-  if (d0 > 0) s.push(box("wall-right-rear", "Seitenwand rechts (hinter Schiebetür)", "body", "wallRight", { x: hw, y: 0, z: 0 }, { x: hw + SHELL, y: d0, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
-  if (dH.v < zTaper) s.push(box("wall-right-top", "Seitenwand rechts (über Schiebetür)", "body", "wallRight", { x: hw, y: d0, z: dH.v }, { x: hw + SHELL, y: d1, z: zTaper }, worstStatus(wallStatus, dH.s, doorStatus), doorTol));
-  if (d1 < L.v) s.push(box("wall-right-front", "Seitenwand rechts (vor Schiebetür)", "body", "wallRight", { x: hw, y: d1, z: 0 }, { x: hw + SHELL, y: L.v, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
+  if (d0 > 0) s.push(box("wall-right-rear", tr("Seitenwand rechts (hinter Schiebetür)"), "body", "wallRight", { x: hw, y: 0, z: 0 }, { x: hw + SHELL, y: d0, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
+  if (dH.v < zTaper) s.push(box("wall-right-top", tr("Seitenwand rechts (über Schiebetür)"), "body", "wallRight", { x: hw, y: d0, z: dH.v }, { x: hw + SHELL, y: d1, z: zTaper }, worstStatus(wallStatus, dH.s, doorStatus), doorTol));
+  if (d1 < L.v) s.push(box("wall-right-front", tr("Seitenwand rechts (vor Schiebetür)"), "body", "wallRight", { x: hw, y: d1, z: 0 }, { x: hw + SHELL, y: L.v, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
 
   // Freihaltezone Schiebetür (Einstieg)
-  s.push(box("opening-side", "Freihaltezone Schiebetür rechts", "opening", "wallRight", { x: hw - 300, y: d0, z: 0 }, { x: hw, y: d1, z: dH.v }, doorStatus, doorTol));
+  s.push(box("opening-side", tr("Freihaltezone Schiebetür rechts"), "opening", "wallRight", { x: hw - 300, y: d0, z: 0 }, { x: hw, y: d1, z: dH.v }, doorStatus, doorTol));
 
   // Dacheinzug (schräge Wandabschnitte) beidseitig
   const inset = Math.max(0, (W.v - roofW.v) / 2);
@@ -212,10 +213,10 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     // rechts: Normale nach außen (+x/+z), Richtung nach oben/innen
     const nR = new Vector3(rise, 0, inset).divideScalar(slope);
     const dR = new Vector3(-inset, 0, rise).divideScalar(slope);
-    s.push(basisBox("taper-right", "Dacheinzug rechts", "wallRight", { x: hw, y: 0, z: zTaper }, nR, new Vector3(0, 1, 0), dR, { x: SHELL, y: L.v, z: slope }, taperStatus, taperTol));
+    s.push(basisBox("taper-right", tr("Dacheinzug rechts"), "wallRight", { x: hw, y: 0, z: zTaper }, nR, new Vector3(0, 1, 0), dR, { x: SHELL, y: L.v, z: slope }, taperStatus, taperTol));
     const nL = new Vector3(-rise, 0, inset).divideScalar(slope);
     const dL = new Vector3(inset, 0, rise).divideScalar(slope);
-    s.push(basisBox("taper-left", "Dacheinzug links", "wallLeft", { x: -hw, y: L.v, z: zTaper }, nL, new Vector3(0, -1, 0), dL, { x: SHELL, y: L.v, z: slope }, taperStatus, taperTol));
+    s.push(basisBox("taper-left", tr("Dacheinzug links"), "wallLeft", { x: -hw, y: L.v, z: zTaper }, nL, new Vector3(0, -1, 0), dL, { x: SHELL, y: L.v, z: slope }, taperStatus, taperTol));
   }
 
   // Radkästen
@@ -223,32 +224,32 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const archTol = Math.max(aLen.tol, aH.tol, aC.tol);
   const ay0 = aC.v - aLen.v / 2;
   const ay1 = aC.v + aLen.v / 2;
-  s.push(box("arch-left", "Radkasten links", "wheelarch", "arches", { x: -hw, y: ay0, z: 0 }, { x: -Wa.v / 2, y: ay1, z: aH.v }, archStatus, archTol));
-  s.push(box("arch-right", "Radkasten rechts", "wheelarch", "arches", { x: Wa.v / 2, y: ay0, z: 0 }, { x: hw, y: ay1, z: aH.v }, archStatus, archTol));
+  s.push(box("arch-left", tr("Radkasten links"), "wheelarch", "arches", { x: -hw, y: ay0, z: 0 }, { x: -Wa.v / 2, y: ay1, z: aH.v }, archStatus, archTol));
+  s.push(box("arch-right", tr("Radkasten rechts"), "wheelarch", "arches", { x: Wa.v / 2, y: ay0, z: 0 }, { x: hw, y: ay1, z: aH.v }, archStatus, archTol));
 
   // Heck: Pfosten ragen in den Laderaum, da Öffnung schmaler als Laderaum
   const rearStatus = worstStatus(rWb.s, rDepth.s);
-  s.push(box("rear-pillar-left", "Heckpfosten links", "body", "rear", { x: -hw, y: 0, z: 0 }, { x: -rWb.v / 2, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
-  s.push(box("rear-pillar-right", "Heckpfosten rechts", "body", "rear", { x: rWb.v / 2, y: 0, z: 0 }, { x: hw, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
-  if (rH.v < H.v) s.push(box("rear-header", "Heckquerträger oben", "body", "rear", { x: -hw, y: 0, z: rH.v }, { x: hw, y: rDepth.v, z: H.v }, worstStatus(rH.s, rDepth.s), rDepth.tol));
-  s.push(box("opening-rear", "Hecköffnung (Möbel dürfen nicht über Y=0 hinausragen)", "opening", "rear", { x: -rWb.v / 2, y: -400, z: 0 }, { x: rWb.v / 2, y: 0, z: rH.v }, worstStatus(rWb.s, rWt.s, rH.s), 0));
+  s.push(box("rear-pillar-left", tr("Heckpfosten links"), "body", "rear", { x: -hw, y: 0, z: 0 }, { x: -rWb.v / 2, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
+  s.push(box("rear-pillar-right", tr("Heckpfosten rechts"), "body", "rear", { x: rWb.v / 2, y: 0, z: 0 }, { x: hw, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
+  if (rH.v < H.v) s.push(box("rear-header", tr("Heckquerträger oben"), "body", "rear", { x: -hw, y: 0, z: rH.v }, { x: hw, y: rDepth.v, z: H.v }, worstStatus(rH.s, rDepth.s), rDepth.tol));
+  s.push(box("opening-rear", tr("Hecköffnung (Möbel dürfen nicht über Y=0 hinausragen)"), "opening", "rear", { x: -rWb.v / 2, y: -400, z: 0 }, { x: rWb.v / 2, y: 0, z: rH.v }, worstStatus(rWb.s, rWt.s, rH.s), 0));
 
   // Verbleibende Struktur nach entfernter Trennwand: B-Säule links (rechts ist sie Teil des Türrahmens)
-  s.push(box("b-pillar-left", "B-Säule links (verbleibend)", "body", "wallLeft", { x: -hw, y: L.v - 20, z: 0 }, { x: -hw + 70, y: L.v - 20 + bP.v, z: H.v }, bP.s, bP.tol));
+  s.push(box("b-pillar-left", tr("B-Säule links (verbleibend)"), "body", "wallLeft", { x: -hw, y: L.v - 20, z: 0 }, { x: -hw + 70, y: L.v - 20 + bP.v, z: H.v }, bP.s, bP.tol));
 
   // Kabine: Wände, Sitze, Armaturentafel (alles GESCHÄTZT)
-  s.push(box("cab-wall-left", "Kabine Seitenwand links", "body", "cab", { x: -hw - SHELL, y: L.v, z: 0 }, { x: -hw, y: cabEnd, z: H.v }, "GESCHAETZT", 50));
-  s.push(box("cab-wall-right", "Kabine Seitenwand rechts", "body", "cab", { x: hw, y: L.v, z: 0 }, { x: hw + SHELL, y: cabEnd, z: H.v }, "GESCHAETZT", 50));
+  s.push(box("cab-wall-left", tr("Kabine Seitenwand links"), "body", "cab", { x: -hw - SHELL, y: L.v, z: 0 }, { x: -hw, y: cabEnd, z: H.v }, "GESCHAETZT", 50));
+  s.push(box("cab-wall-right", tr("Kabine Seitenwand rechts"), "body", "cab", { x: hw, y: L.v, z: 0 }, { x: hw + SHELL, y: cabEnd, z: H.v }, "GESCHAETZT", 50));
   const seatY = L.v + seatOff.v;
   const seatStatus = worstStatus(seatOff.s, seatW.s, seatH.s);
   const seatTol = Math.max(seatOff.tol, seatW.tol, seatH.tol);
   const seatX = Math.min(hw - 60, 420);
-  s.push(box("seat-driver", "Fahrersitz (Lehne, hinterste Stellung)", "seat", "cab", { x: -seatX - seatW.v / 2, y: seatY, z: 0 }, { x: -seatX + seatW.v / 2, y: seatY + 650, z: seatH.v }, seatStatus, seatTol));
+  s.push(box("seat-driver", tr("Fahrersitz (Lehne, hinterste Stellung)"), "seat", "cab", { x: -seatX - seatW.v / 2, y: seatY, z: 0 }, { x: -seatX + seatW.v / 2, y: seatY + 650, z: seatH.v }, seatStatus, seatTol));
   // Doppel-Beifahrersitzbank (Fahrzeug des Nutzers): von der rechten Wand nach innen
   const benchX1 = hw - 40;
   const benchX0 = Math.max(-seatX + seatW.v / 2 + 40, benchX1 - benchW.v);
-  s.push(box("seat-passenger", "Doppel-Beifahrersitzbank (Lehne)", "seat", "cab", { x: benchX0, y: seatY, z: 0 }, { x: benchX1, y: seatY + 650, z: seatH.v }, worstStatus(seatStatus, benchW.s), Math.max(seatTol, benchW.tol)));
-  s.push(box("dashboard", "Armaturentafel (Lage aus Smart-Cargo-Länge abgeleitet)", "body", "cab", { x: -hw, y: Lsc.v, z: 350 }, { x: hw, y: cabEnd, z: 950 }, worstStatus(Lsc.s, "GESCHAETZT"), 100));
+  s.push(box("seat-passenger", tr("Doppel-Beifahrersitzbank (Lehne)"), "seat", "cab", { x: benchX0, y: seatY, z: 0 }, { x: benchX1, y: seatY + 650, z: seatH.v }, worstStatus(seatStatus, benchW.s), Math.max(seatTol, benchW.tol)));
+  s.push(box("dashboard", tr("Armaturentafel (Lage aus Smart-Cargo-Länge abgeleitet)"), "body", "cab", { x: -hw, y: Lsc.v, z: 350 }, { x: hw, y: cabEnd, z: 950 }, worstStatus(Lsc.s, "GESCHAETZT"), 100));
 
   // Ausbauschichten (vereinfachte Aufbauannahme: konstante Stärke an ebenen Ersatzflächen)
   const floorT = layerThickness(layers, "floor");
@@ -262,7 +263,7 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     const bt = l.battens && l.thickness > 0 ? l.battens : null;
     floorRects.forEach((r, i) => {
       const id = i === 0 ? `layer-${l.id}` : `layer-${l.id}-${r.key}`;
-      const label = `Schicht: ${l.label}${i === 0 ? "" : ` (${r.label})`}`;
+      const label = tr("Schicht: {0}{1}", tr(l.label), i === 0 ? "" : ` (${r.label})`);
       // Mit Lattung: ein unsichtbarer Hüllquader für Kollision/Auflage, gezeichnet werden Latten + Dämmung
       s.push({ ...box(id, label, "layer", "layers", { x: r.x0, y: r.y0, z }, { x: r.x1, y: r.y1, z: z + l.thickness }, "ABGELEITET", 0), layerId: l.id, support: true, ...(bt ? { proxy: true } : {}) });
       if (!bt) return;
@@ -271,11 +272,11 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
       const rect = (a0: number, a1: number) => (along === "x" ? { x0: r.x0, x1: r.x1, y0: a0, y1: a1 } : { x0: a0, x1: a1, y0: r.y0, y1: r.y1 });
       lay.battens.forEach(([a0, a1], k) => {
         const q = rect(a0, a1);
-        s.push({ ...box(`${id}-latte-${k}`, `Latte ${fmtMm(q.x1 - q.x0)} × ${fmtMm(q.y1 - q.y0)} mm: ${l.label}`, "layer", "layers", { x: q.x0, y: q.y0, z }, { x: q.x1, y: q.y1, z: z + l.thickness }, "ABGELEITET", 0, false), layerId: l.id, layerPart: "batten", grain: along === "x" ? 0 : 1 });
+        s.push({ ...box(`${id}-latte-${k}`, tr("Latte {0} × {1} mm: {2}", fmtMm(q.x1 - q.x0), fmtMm(q.y1 - q.y0), tr(l.label)), "layer", "layers", { x: q.x0, y: q.y0, z }, { x: q.x1, y: q.y1, z: z + l.thickness }, "ABGELEITET", 0, false), layerId: l.id, layerPart: "batten", grain: along === "x" ? 0 : 1 });
       });
       lay.gaps.forEach(([a0, a1], k) => {
         const q = rect(a0, a1);
-        s.push({ ...box(`${id}-fuell-${k}`, `Dämmung zwischen Latten: ${l.label}`, "layer", "layers", { x: q.x0, y: q.y0, z }, { x: q.x1, y: q.y1, z: z + l.thickness }, "ABGELEITET", 0, false), layerId: l.id, layerPart: "infill" });
+        s.push({ ...box(`${id}-fuell-${k}`, tr("Dämmung zwischen Latten: {0}", tr(l.label)), "layer", "layers", { x: q.x0, y: q.y0, z }, { x: q.x1, y: q.y1, z: z + l.thickness }, "ABGELEITET", 0, false), layerId: l.id, layerPart: "infill" });
       });
     });
     z += l.thickness;
@@ -292,36 +293,36 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
         s.push({ ...box(`layer-${l.id}-up-${key}`, `${label} oben: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: split }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, layerUpper: true });
       } else s.push({ ...box(`layer-${l.id}-${key}`, `${label}: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, ...(split !== null && z0 >= split - 1 ? { layerUpper: true } : {}) });
     };
-    wallPanel("L", "Schicht links", -hw + w, -hw + w + t, rDepth.v, L.v - 20, floorT, zTaper);
+    wallPanel("L", tr("Schicht links"), -hw + w, -hw + w + t, rDepth.v, L.v - 20, floorT, zTaper);
     // rechts: hinter der Schiebetür, über der Türöffnung und davor
-    wallPanel("R", "Schicht rechts", hw - w - t, hw - w, rDepth.v, Math.max(rDepth.v, d0), floorT, zTaper);
-    if (dH.v < zTaper) wallPanel("top-R", "Schicht rechts über Schiebetür", hw - w - t, hw - w, Math.max(rDepth.v, d0), d1, dH.v, zTaper);
-    if (d1 < L.v - 20) wallPanel("front-R", "Schicht rechts vor Schiebetür", hw - w - t, hw - w, d1, L.v - 20, floorT, zTaper);
+    wallPanel("R", tr("Schicht rechts"), hw - w - t, hw - w, rDepth.v, Math.max(rDepth.v, d0), floorT, zTaper);
+    if (dH.v < zTaper) wallPanel("top-R", tr("Schicht rechts über Schiebetür"), hw - w - t, hw - w, Math.max(rDepth.v, d0), d1, dH.v, zTaper);
+    if (d1 < L.v - 20) wallPanel("front-R", tr("Schicht rechts vor Schiebetür"), hw - w - t, hw - w, d1, L.v - 20, floorT, zTaper);
     // Dacheinzug (Schräge zwischen Wand und Decke) ebenfalls verkleiden
     if (slope > 1) {
       const upper = split !== null ? { layerUpper: true } : {};
       const nR = new Vector3(rise, 0, inset).divideScalar(slope);
       const dR = new Vector3(-inset, 0, rise).divideScalar(slope);
       const oR = new Vector3(hw, rDepth.v, zTaper).addScaledVector(nR, -(w + t));
-      s.push({ ...basisBox(`layer-${l.id}-taper-R`, `Schicht rechts Dacheinzug: ${l.label}`, "layers", { x: oR.x, y: oR.y, z: oR.z }, nR, new Vector3(0, 1, 0), dR, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
+      s.push({ ...basisBox(`layer-${l.id}-taper-R`, tr("Schicht rechts Dacheinzug: {0}", tr(l.label)), "layers", { x: oR.x, y: oR.y, z: oR.z }, nR, new Vector3(0, 1, 0), dR, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
       const nL = new Vector3(-rise, 0, inset).divideScalar(slope);
       const dL = new Vector3(inset, 0, rise).divideScalar(slope);
       const oL = new Vector3(-hw, L.v - 20, zTaper).addScaledVector(nL, -(w + t));
-      s.push({ ...basisBox(`layer-${l.id}-taper-L`, `Schicht links Dacheinzug: ${l.label}`, "layers", { x: oL.x, y: oL.y, z: oL.z }, nL, new Vector3(0, -1, 0), dL, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
+      s.push({ ...basisBox(`layer-${l.id}-taper-L`, tr("Schicht links Dacheinzug: {0}", tr(l.label)), "layers", { x: oL.x, y: oL.y, z: oL.z }, nL, new Vector3(0, -1, 0), dL, { x: t, y: L.v - 20 - rDepth.v, z: slope }, "ABGELEITET", 0), kind: "layer", layerId: l.id, ...upper });
     }
     w += t;
   }
   let c = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "ceiling")) {
-    s.push({ ...box(`layer-${l.id}`, `Schicht: ${l.label}`, "layer", "layers", { x: -roofW.v / 2, y: rDepth.v, z: H.v - c - l.thickness }, { x: roofW.v / 2, y: L.v, z: H.v - c }, "ABGELEITET", 0), layerId: l.id });
+    s.push({ ...box(`layer-${l.id}`, tr("Schicht: {0}", tr(l.label)), "layer", "layers", { x: -roofW.v / 2, y: rDepth.v, z: H.v - c - l.thickness }, { x: roofW.v / 2, y: L.v, z: H.v - c }, "ABGELEITET", 0), layerId: l.id });
     c += l.thickness;
   }
   if (archT > 0) {
     // Oberfläche = zuletzt aufgebrachte Radkastenschicht (bestimmt Material/Optik)
     const archLayer = layers.filter((x) => x.enabled && x.zone === "wheelarch").at(-1);
     const lid = archLayer ? { layerId: archLayer.id } : {};
-    s.push({ ...box("layer-arch-L", "Radkastenverkleidung links", "layer", "layers", { x: -Wa.v / 2, y: ay0 - archT, z: floorT }, { x: -Wa.v / 2 + archT, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
-    s.push({ ...box("layer-arch-R", "Radkastenverkleidung rechts", "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
+    s.push({ ...box("layer-arch-L", tr("Radkastenverkleidung links"), "layer", "layers", { x: -Wa.v / 2, y: ay0 - archT, z: floorT }, { x: -Wa.v / 2 + archT, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
+    s.push({ ...box("layer-arch-R", tr("Radkastenverkleidung rechts"), "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
   }
 
   const usable: UsableSpace = {
@@ -343,13 +344,13 @@ export const DEFAULT_BATTENS = { width: 40, spacing: 400, materialId: "spruce" }
 
 export function defaultLayers(): BuildLayer[] {
   return [
-    { id: "ins-wall", label: "Dämmung Wand", zone: "wall", thickness: 19, materialId: "felt", enabled: false, visible: true },
-    { id: "lining-wall", label: "Wandverkleidung", zone: "wall", thickness: 4, materialId: "poplar", enabled: false, visible: true },
-    { id: "subfloor", label: "Unterkonstruktion: Latten 20 × 40 mm + Armaflex dazwischen", zone: "floor", thickness: 20, materialId: "armaflex", battens: { ...DEFAULT_BATTENS }, enabled: false, visible: true },
-    { id: "floorboard", label: "Bodenplatte", zone: "floor", thickness: 12, materialId: "poplar", enabled: false, visible: true },
-    { id: "vinyl", label: "Vinylboden", zone: "floor", thickness: 3, materialId: "vinyl", enabled: false, visible: true },
-    { id: "ceiling", label: "Deckenverkleidung inkl. Dämmung", zone: "ceiling", thickness: 25, materialId: "poplar", enabled: false, visible: true },
-    { id: "arch-lining", label: "Radkastenverkleidung", zone: "wheelarch", thickness: 10, materialId: "felt", enabled: false, visible: true },
+    { id: "ins-wall", label: tr("Dämmung Wand"), zone: "wall", thickness: 19, materialId: "felt", enabled: false, visible: true },
+    { id: "lining-wall", label: tr("Wandverkleidung"), zone: "wall", thickness: 4, materialId: "poplar", enabled: false, visible: true },
+    { id: "subfloor", label: tr("Unterkonstruktion: Latten 20 × 40 mm + Armaflex dazwischen"), zone: "floor", thickness: 20, materialId: "armaflex", battens: { ...DEFAULT_BATTENS }, enabled: false, visible: true },
+    { id: "floorboard", label: tr("Bodenplatte"), zone: "floor", thickness: 12, materialId: "poplar", enabled: false, visible: true },
+    { id: "vinyl", label: tr("Vinylboden"), zone: "floor", thickness: 3, materialId: "vinyl", enabled: false, visible: true },
+    { id: "ceiling", label: tr("Deckenverkleidung inkl. Dämmung"), zone: "ceiling", thickness: 25, materialId: "poplar", enabled: false, visible: true },
+    { id: "arch-lining", label: tr("Radkastenverkleidung"), zone: "wheelarch", thickness: 10, materialId: "felt", enabled: false, visible: true },
   ];
 }
 

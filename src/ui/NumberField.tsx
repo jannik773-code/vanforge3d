@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
+import { getLang, numberLocale, tr } from "../core/i18n";
 
 /** Parst deutsche und englische Dezimalschreibweise ("12,5" / "12.5"). Tausenderpunkte werden nur bei eindeutigem Format entfernt. */
 export function parseNumber(text: string): number | null {
   const t = text.trim().replace(/\s|mm|°/g, "");
   if (t === "") return null;
   let norm = t;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) norm = t.replace(/\./g, "").replace(",", ".");
+  if (getLang() === "de" && /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) norm = t.replace(/\./g, "").replace(",", ".");
   else norm = t.replace(",", ".");
   const v = Number(norm);
   return Number.isFinite(v) ? v : null;
 }
 
 export function fmtNum(v: number, digits = 2): string {
-  return v.toLocaleString("de-DE", { maximumFractionDigits: digits, useGrouping: false });
+  return v.toLocaleString(numberLocale(), { maximumFractionDigits: digits, useGrouping: false });
 }
 
 interface Props {
@@ -46,7 +47,7 @@ export function NumberField({ label, value, onCommit, unit = "mm", min, max, ste
     if (v !== value) onCommit(v);
   };
   return (
-    <label className={`field ${error ? "invalid" : ""}`} title={title ?? (min !== undefined || max !== undefined ? `Bereich ${min ?? "−∞"} … ${max ?? "∞"} ${unit}` : undefined)}>
+    <label className={`field ${error ? "invalid" : ""}`} title={title ?? (min !== undefined || max !== undefined ? tr("Bereich {0} … {1} {2}", min ?? "−∞", max ?? "∞", unit) : undefined)}>
       <span className="field-label">{label}</span>
       <span className="field-input">
         <input
