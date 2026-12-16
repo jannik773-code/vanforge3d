@@ -6,6 +6,7 @@ import { applyMode, isActiveInMode } from "./modes";
 import { findProduct } from "./products";
 import { indexNodes, worldMatrix } from "./transforms";
 import { computeWeight } from "./weight";
+import { numberLocale, tr } from "./i18n";
 
 /**
  * Wohnmobil-Zulassungs-Check (Fahrzeugklasse M1, Aufbau „Wohnmobil“ – in Deutschland Einzelabnahme nach § 21 StVZO).
@@ -28,7 +29,7 @@ export interface RegCheck {
   manual?: boolean;
 }
 
-const fmt = (v: number, d = 0) => v.toLocaleString("de-DE", { maximumFractionDigits: d });
+const fmt = (v: number, d = 0) => v.toLocaleString(numberLocale(), { maximumFractionDigits: d });
 
 interface WBox {
   node: PartNode;
@@ -94,10 +95,10 @@ export function seatingGroup(project: Project): { seatZ: number; tableZ: number;
 }
 
 export const MANUAL_CHECKS = {
-  fixed: "Alle Möbel, Kochfeld und Tisch sind fest mit der Karosserie verbunden (verschraubt, Zurrpunkte/Nutensteine) – Ladungssicherung nach DIN 75410-1/-3 empfohlen",
-  electrics: "Elektroinstallation fachgerecht (Sicherungen, Querschnitte, 230-V-Teil nach VDE 0100-721) – Nachweis/Rechnung bereithalten",
-  seatsBelts: "Sitzplätze laut Fahrzeugschein bleiben unverändert (keine zusätzlichen Sitzplätze ohne Gurt-/Sitzgutachten)",
-  weighed: "Fahrzeug nach dem Ausbau gewogen (Achslasten einzeln) und Werte im Reiter Gewicht eingetragen",
+  fixed: tr("Alle Möbel, Kochfeld und Tisch sind fest mit der Karosserie verbunden (verschraubt, Zurrpunkte/Nutensteine) – Ladungssicherung nach DIN 75410-1/-3 empfohlen"),
+  electrics: tr("Elektroinstallation fachgerecht (Sicherungen, Querschnitte, 230-V-Teil nach VDE 0100-721) – Nachweis/Rechnung bereithalten"),
+  seatsBelts: tr("Sitzplätze laut Fahrzeugschein bleiben unverändert (keine zusätzlichen Sitzplätze ohne Gurt-/Sitzgutachten)"),
+  weighed: tr("Fahrzeug nach dem Ausbau gewogen (Achslasten einzeln) und Werte im Reiter Gewicht eingetragen"),
 } as const;
 
 export function computeRegistration(project: Project, ms: Map<string, ResolvedMeasurement>, geom: VehicleGeometry | null): RegCheck[] {
@@ -107,23 +108,23 @@ export function computeRegistration(project: Project, ms: Map<string, ResolvedMe
   const sg = seatingGroup(project);
   checks.push({
     id: "seating",
-    title: "Sitzgruppe mit Tisch",
+    title: tr("Sitzgruppe mit Tisch"),
     required: true,
     status: sg && sg.distance <= 700 ? "ok" : sg ? "check" : "fail",
     detail: sg
-      ? `Sitzpolster Oberkante ${fmt(sg.seatZ)} mm, „${sg.tableName}“ Oberkante ${fmt(sg.tableZ)} mm, Abstand ${fmt(sg.distance)} mm${sg.distance > 700 ? " – Tisch ist vom Sitz aus kaum erreichbar" : ""}. Der Tisch darf abnehmbar sein, muss aber im Fahrzeug eine feste Halterung haben.`
-      : "Im Tagmodus wurde kein Sitzpolster (Oberkante 38–62 cm) mit einem Tisch (Bauteilname „Tisch“, Oberkante 60–90 cm) gefunden.",
+      ? tr("Sitzpolster Oberkante {0} mm, „{1}“ Oberkante {2} mm, Abstand {3} mm{4}. Der Tisch darf abnehmbar sein, muss aber im Fahrzeug eine feste Halterung haben.", fmt(sg.seatZ), sg.tableName, fmt(sg.tableZ), fmt(sg.distance), sg.distance > 700 ? tr(" – Tisch ist vom Sitz aus kaum erreichbar") : "")
+      : tr("Im Tagmodus wurde kein Sitzpolster (Oberkante 38–62 cm) mit einem Tisch (Bauteilname „Tisch“, Oberkante 60–90 cm) gefunden."),
   });
 
   const bed = bedSurface(project);
   checks.push({
     id: "bed",
-    title: "Schlafgelegenheit",
+    title: tr("Schlafgelegenheit"),
     required: true,
     status: bed && bed.length >= 1800 && bed.width >= 600 ? "ok" : bed ? "check" : "fail",
     detail: bed
-      ? `Liegefläche im Nachtmodus ca. ${fmt(bed.length)} × ${fmt(bed.width)} mm (Oberkante ${fmt(bed.topZ)} mm). Darf aus Sitzen umgebaut werden. Empfehlung der Prüfer: mind. 1.800 × 600 mm je Person.`
-      : "Keine Liegefläche aus Polstern/Matratze im Nachtmodus gefunden.",
+      ? tr("Liegefläche im Nachtmodus ca. {0} × {1} mm (Oberkante {2} mm). Darf aus Sitzen umgebaut werden. Empfehlung der Prüfer: mind. 1.800 × 600 mm je Person.", fmt(bed.length), fmt(bed.width), fmt(bed.topZ))
+      : tr("Keine Liegefläche aus Polstern/Matratze im Nachtmodus gefunden."),
   });
 
   const cook =
@@ -131,60 +132,60 @@ export function computeRegistration(project: Project, ms: Map<string, ResolvedMe
     project.nodes.find((n) => n.type === "part" && n.category !== "hardware" && /kochfeld|kocher|induktion/i.test(n.name) && !/auszug|front|zarge|boden/i.test(n.name));
   checks.push({
     id: "cooking",
-    title: "Kochgelegenheit",
+    title: tr("Kochgelegenheit"),
     required: true,
     status: cook ? "ok" : "fail",
-    detail: cook ? `„${cook.name}“ – muss fest eingebaut sein (auch auf einem Auszug). Ein loser Gaskocher zählt nicht.` : "Kein Kochfeld/Kocher im Ausbau.",
+    detail: cook ? tr("„{0}“ – muss fest eingebaut sein (auch auf einem Auszug). Ein loser Gaskocher zählt nicht.", tr(cook.name)) : tr("Kein Kochfeld/Kocher im Ausbau."),
   });
 
   const storage = project.nodes.filter((n) => n.type === "group" && (n.generator || (n.joint && n.joint.type === "prismatic" && /auszug|schublade/i.test(`${n.joint.label ?? ""} ${n.name}`))));
   checks.push({
     id: "storage",
-    title: "Stauraum",
+    title: tr("Stauraum"),
     required: true,
     status: storage.length > 0 ? "ok" : "fail",
-    detail: storage.length > 0 ? `${storage.length} Schubladen/Auszüge bzw. Schränke.` : "Keine Schränke oder Schubladen gefunden.",
+    detail: storage.length > 0 ? tr("{0} Schubladen/Auszüge bzw. Schränke.", storage.length) : tr("Keine Schränke oder Schubladen gefunden."),
   });
 
-  checks.push({ id: "fixed", title: "Feste Verbindung mit dem Fahrzeug", required: true, status: manual.fixed ? "ok" : "check", detail: MANUAL_CHECKS.fixed, manual: true });
+  checks.push({ id: "fixed", title: tr("Feste Verbindung mit dem Fahrzeug"), required: true, status: manual.fixed ? "ok" : "check", detail: MANUAL_CHECKS.fixed, manual: true });
 
   const w = computeWeight(project, ms, geom);
   if (w.gvwKg != null && w.emptyKg != null) {
     const pm = w.gvwKg - w.emptyKg - w.buildKg - w.layersKg - Math.max(0, w.seats - 1) * 75;
     checks.push({
       id: "payload",
-      title: "Mindestzuladung 10 · (n + L)",
+      title: tr("Mindestzuladung 10 · (n + L)"),
       required: true,
       status: pm >= w.minPayloadKg ? "ok" : "fail",
-      detail: `Nach Ausbau und ${w.seats} Personen à 75 kg (Fahrer in G enthalten) bleiben ${fmt(pm)} kg; nötig sind mindestens ${fmt(w.minPayloadKg)} kg (n = ${w.seats}, L = ${fmt(w.minPayloadKg / 10 - w.seats, 2)} m).${w.emptyKg ? " Grundlage Leermasse G " + fmt(w.emptyKg) + " kg – Fahrzeug wiegen!" : ""}`,
+      detail: tr("Nach Ausbau und {0} Personen à 75 kg (Fahrer in G enthalten) bleiben {1} kg; nötig sind mindestens {2} kg (n = {3}, L = {4} m).{5}", w.seats, fmt(pm), fmt(w.minPayloadKg), w.seats, fmt(w.minPayloadKg / 10 - w.seats, 2), w.emptyKg ? tr(" Grundlage Leermasse G ") + fmt(w.emptyKg) + tr(" kg – Fahrzeug wiegen!") : ""),
     });
-  } else checks.push({ id: "payload", title: "Mindestzuladung 10 · (n + L)", required: true, status: "check", detail: "F.2 und G fehlen (Reiter Fahrzeug → Gewicht)." });
+  } else checks.push({ id: "payload", title: tr("Mindestzuladung 10 · (n + L)"), required: true, status: "check", detail: tr("F.2 und G fehlen (Reiter Fahrzeug → Gewicht).") });
 
   if (w.frontSharePct != null) {
     checks.push({
       id: "frontaxle",
-      title: "Vorderachslast ≥ 30 %",
+      title: tr("Vorderachslast ≥ 30 %"),
       required: true,
       status: w.frontSharePct >= 30 ? "ok" : "fail",
-      detail: `Vorderachse trägt ca. ${fmt(w.frontSharePct, 1)} % (mit Beladung)${w.emptyFrontEstimated ? " – Achslastverteilung des leeren Fahrzeugs GESCHÄTZT" : ""}.`,
+      detail: tr("Vorderachse trägt ca. {0} % (mit Beladung){1}.", fmt(w.frontSharePct, 1), w.emptyFrontEstimated ? tr(" – Achslastverteilung des leeren Fahrzeugs GESCHÄTZT") : ""),
     });
     const over = [w.front, w.rear].some((a) => a.pct != null && a.pct > 100);
     checks.push({
       id: "axles",
-      title: "Achslasten eingehalten",
+      title: tr("Achslasten eingehalten"),
       required: true,
       status: over ? "fail" : "ok",
-      detail: `Vorne ${fmt(w.front.kg)} / ${fmt(w.front.maxKg ?? 0)} kg, hinten ${fmt(w.rear.kg)} / ${fmt(w.rear.maxKg ?? 0)} kg (mit Beladung)${w.emptyFrontEstimated ? " – Achslastverteilung des leeren Fahrzeugs GESCHÄTZT, nach dem Wiegen eintragen" : ""}.`,
+      detail: tr("Vorne {0} / {1} kg, hinten {2} / {3} kg (mit Beladung){4}.", fmt(w.front.kg), fmt(w.front.maxKg ?? 0), fmt(w.rear.kg), fmt(w.rear.maxKg ?? 0), w.emptyFrontEstimated ? tr(" – Achslastverteilung des leeren Fahrzeugs GESCHÄTZT, nach dem Wiegen eintragen") : ""),
     });
   }
 
-  checks.push({ id: "seatsBelts", title: "Sitzplätze unverändert", required: true, status: manual.seatsBelts ? "ok" : "check", detail: MANUAL_CHECKS.seatsBelts, manual: true });
-  checks.push({ id: "electrics", title: "Elektrik", required: false, status: manual.electrics ? "ok" : "check", detail: MANUAL_CHECKS.electrics, manual: true });
-  checks.push({ id: "weighed", title: "Gewogen", required: false, status: manual.weighed ? "ok" : "check", detail: MANUAL_CHECKS.weighed, manual: true });
+  checks.push({ id: "seatsBelts", title: tr("Sitzplätze unverändert"), required: true, status: manual.seatsBelts ? "ok" : "check", detail: MANUAL_CHECKS.seatsBelts, manual: true });
+  checks.push({ id: "electrics", title: tr("Elektrik"), required: false, status: manual.electrics ? "ok" : "check", detail: MANUAL_CHECKS.electrics, manual: true });
+  checks.push({ id: "weighed", title: tr("Gewogen"), required: false, status: manual.weighed ? "ok" : "check", detail: MANUAL_CHECKS.weighed, manual: true });
 
   const has = (kind: string) => project.nodes.some((n) => n.type === "part" && findProduct(n.productId)?.kind === kind);
-  checks.push({ id: "window", title: "Fenster im Wohnteil", required: false, status: has("window") ? "ok" : "check", detail: has("window") ? "Fenster vorhanden." : "Kein Fenster – manche Prüfer verlangen Tageslicht und Lüftung im Wohnteil." });
-  checks.push({ id: "vent", title: "Lüftung", required: false, status: has("vent") || has("window") ? "ok" : "check", detail: has("vent") ? "Dachhaube vorhanden." : "Dachhaube oder Zwangslüftung empfohlen, besonders beim Kochen." });
-  checks.push({ id: "water", title: "Wasser/Spüle", required: false, status: has("sink") || has("water") ? "ok" : "check", detail: has("sink") ? "Spüle vorhanden." : "Keine Spüle – nicht vorgeschrieben, aber üblich." });
+  checks.push({ id: "window", title: tr("Fenster im Wohnteil"), required: false, status: has("window") ? "ok" : "check", detail: has("window") ? tr("Fenster vorhanden.") : tr("Kein Fenster – manche Prüfer verlangen Tageslicht und Lüftung im Wohnteil.") });
+  checks.push({ id: "vent", title: tr("Lüftung"), required: false, status: has("vent") || has("window") ? "ok" : "check", detail: has("vent") ? tr("Dachhaube vorhanden.") : tr("Dachhaube oder Zwangslüftung empfohlen, besonders beim Kochen.") });
+  checks.push({ id: "water", title: tr("Wasser/Spüle"), required: false, status: has("sink") || has("water") ? "ok" : "check", detail: has("sink") ? tr("Spüle vorhanden.") : tr("Keine Spüle – nicht vorgeschrieben, aber üblich.") });
   return checks;
 }

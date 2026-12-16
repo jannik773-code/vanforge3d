@@ -1,4 +1,5 @@
 import type { Axis, PanelCut, PanelCutHole, PanelCutPoint, PartNode, Vec3 } from "./model";
+import { tr } from "./i18n";
 
 /**
  * Freier Zuschnitt von Platten: Kontur (Polygon mit Eckradien) und Ausschnitte in der Plattenebene.
@@ -254,24 +255,24 @@ export function pointInPolygon(p: UV, poly: UV[]): boolean {
 /** Prüft die Form und liefert verständliche Hinweise (leer = in Ordnung) */
 export function validateCut(cut: PanelCut): string[] {
   const msgs: string[] = [];
-  if (cut.outline.length < 3) msgs.push("Die Kontur braucht mindestens 3 Ecken.");
+  if (cut.outline.length < 3) msgs.push(tr("Die Kontur braucht mindestens 3 Ecken."));
   const flat = flattenOutline(cut.outline);
-  if (selfIntersects(cut.outline) || selfIntersects(flat)) msgs.push("Die Kontur überkreuzt sich – Ecken anders anordnen.");
+  if (selfIntersects(cut.outline) || selfIntersects(flat)) msgs.push(tr("Die Kontur überkreuzt sich – Ecken anders anordnen."));
   for (const h of cut.holes ?? []) {
     const poly = holePolygon(h);
-    if (!poly.every((q) => pointInPolygon(q, flat))) msgs.push(`Ausschnitt ${h.kind === "circle" ? `Ø ${Math.round(h.w)} mm` : `${Math.round(h.w)} × ${Math.round(h.h)} mm`} liegt nicht ganz in der Platte.`);
+    if (!poly.every((q) => pointInPolygon(q, flat))) msgs.push(tr("Ausschnitt {0} liegt nicht ganz in der Platte.", h.kind === "circle" ? `Ø ${Math.round(h.w)} mm` : `${Math.round(h.w)} × ${Math.round(h.h)} mm`));
   }
   return msgs;
 }
 
 /** Kurzbeschreibung für Stückliste/Zuschnitt, z. B. „Kontur 6 Ecken, R 80, 1 Ausschnitt“ */
 export function describeCut(cut: PanelCut | undefined): string {
-  if (!cut) return "Rechteck";
-  const parts = [`Kontur ${cut.outline.length} Ecken`];
+  if (!cut) return tr("Rechteck");
+  const parts = [tr("Kontur {0} Ecken", cut.outline.length)];
   const radii = [...new Set(cut.outline.map((p) => Math.round(p.r ?? 0)).filter((r) => r > 0))].sort((a, b) => a - b);
   if (radii.length) parts.push(`R ${radii.join("/")}`);
   const nh = cut.holes?.length ?? 0;
-  if (nh) parts.push(`${nh} Ausschnitt${nh > 1 ? "e" : ""}`);
+  if (nh) parts.push(tr("{0} Ausschnitt{1}", nh, nh > 1 ? "e" : ""));
   return parts.join(", ");
 }
 
@@ -280,12 +281,12 @@ export function describeCut(cut: PanelCut | undefined): string {
 export type CutTemplateId = "rect" | "rounded" | "chamfer" | "notch" | "slope" | "field";
 
 export const CUT_TEMPLATES: { id: CutTemplateId; label: string; hint: string }[] = [
-  { id: "rect", label: "Rechteck", hint: "volle Platte" },
-  { id: "rounded", label: "Ecken rund", hint: "alle Ecken mit Radius" },
-  { id: "chamfer", label: "Ecke schräg", hint: "eine Ecke abgeschrägt" },
-  { id: "notch", label: "Ausklinkung", hint: "L-Form, z. B. um Radkasten oder Säule" },
-  { id: "slope", label: "Schräge oben", hint: "Trapez, z. B. Dacheinzug" },
-  { id: "field", label: "Wandfeld", hint: "Rechteck mit großen Radien wie die Prägung im Blech" },
+  { id: "rect", label: tr("Rechteck"), hint: tr("volle Platte") },
+  { id: "rounded", label: tr("Ecken rund"), hint: tr("alle Ecken mit Radius") },
+  { id: "chamfer", label: tr("Ecke schräg"), hint: tr("eine Ecke abgeschrägt") },
+  { id: "notch", label: tr("Ausklinkung"), hint: tr("L-Form, z. B. um Radkasten oder Säule") },
+  { id: "slope", label: tr("Schräge oben"), hint: tr("Trapez, z. B. Dacheinzug") },
+  { id: "field", label: tr("Wandfeld"), hint: tr("Rechteck mit großen Radien wie die Prägung im Blech") },
 ];
 
 export function templateCut(id: CutTemplateId, w: number, h: number, opt: { r?: number; a?: number; b?: number } = {}): PanelCut {

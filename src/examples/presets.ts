@@ -3,6 +3,7 @@ import { applyMode } from "../core/modes";
 import { generateModeAnimation } from "../core/modeAnimation";
 import type { BuildLayer, GroupNode, Joint, LivingMode, PartCategory, PartNode, Project } from "../core/model";
 import { createProject, nextPartNo } from "../core/project";
+import { numberLocale, tr } from "../core/i18n";
 
 /**
  * Complete build-out presets for the Toyota Proace City L2 (panel van).
@@ -57,24 +58,24 @@ export interface PresetInfo {
 }
 
 export const PRESETS: PresetInfo[] = [
-  { id: "klappsofa", label: "Preset 1 – Sofa quer + Kamm-Bettauszug", short: "Sofa in Fahrtrichtung, Bett zieht nachts nach vorne, Hund tagsüber vorne frei, nachts darunter" },
-  { id: "laengssofa", label: "Preset 2 – Längssofa links + Querauszug", short: "Sofa an der linken Wand, Bett zieht nachts zur Seite, Hund rechts vorne an der Schiebetür" },
-  { id: "rocknroll", label: "Preset 3 – Rückbank mit Hundehöhle", short: "Bank mit Klapplehne und Tisch, Hund hat eine feste Höhle vorne, Bett entsteht durch Umklappen" },
-  { id: "festbett", label: "Preset 4 – Sommer-Festbett für zwei", short: "Bett 1,80 m bleibt immer gebaut, Sofa zur offenen Schiebetür, Heckküche und Garage für Stühle, Collie schläft im Fahrerhaus" },
-  { id: "boxen", label: "Preset 5 – Modulboxen ohne Löcher im Blech", short: "Zwei Boxen und ein Klappbett, alles in 15 Minuten heraus, kein Fenster/Dach-Ausschnitt – günstigstes Preset" },
-  { id: "baenke", label: "Preset 6 – Zwei Längsbänke + Hundegasse", short: "Vier Sitzplätze gegenüber, Tischplatte wird nachts Einlegeplatte, Hund schläft im Gang unter dem Bett" },
-  { id: "querstau", label: "Preset 7 – Stauraum: Quersofa + Dachkantenschränke", short: "Preset 1 mit Schränken im Dacheinzug, Dachstaufach vorne, Wandtaschen; Mika tagsüber vorne frei, nachts auf der Brücke im Fahrerhaus" },
-  { id: "laengsstau", label: "Preset 8 – Stauraum: Längssofa + Apothekerauszug", short: "Hochschrank hinter dem Fahrersitz mit Auszug über die volle Höhe, Dachkantenschränke; Mika tagsüber im Gang, nachts im Fahrerhaus" },
-  { id: "baenkestau", label: "Preset 9 – Stauraum: Zwei Bänke + Dachstaufach", short: "Vier Sitzplätze, Schränke über dem Heckbett, Dachstaufach und Gepäcknetz; Mika tagsüber vorne zwischen den Bänken, nachts im Fahrerhaus" },
-  { id: "rollrost", label: "Preset 10 – Lange Bank + Rollrost", short: "Bank für drei an der linken Wand, Rollrost wird nachts über den Gang gerollt; Mika hat tagsüber den Gang, nachts das Fahrerhaus" },
-  { id: "boxenstau", label: "Preset 11 – Modulboxen + Stauraum ohne Löcher", short: "Preset 5 ohne Blechausschnitt, dazu Faltkisten hinter den Radkästen, Kletttaschen, Gepäcknetz; Mika-Brücke im Fahrerhaus" },
-  { id: "dinette", label: "Preset 12 – Dinette mit Stauraum-Podest", short: "Rückbank mit Klapplehne, vorne ein Podest mit zwei Querschubladen zur Schiebetür; Mika liegt tagsüber unter dem Tisch, nachts im Fahrerhaus" },
-  { id: "hochbett", label: "Preset 13 – Hochbett mit Garage + Mika-Höhle", short: "Bett auf 56 cm bleibt gebaut, darunter Küche, Kühlbox und Powerstation auf Auszügen; abends nur das Fußteil einlegen, Mika schläft in der Höhle darunter" },
-  { id: "tuerkueche", label: "Preset 14 – Türküche + Hochklapp-Fußteil", short: "Küche fährt aus der Schiebetür, gekocht wird draußen; das Fußteil klappt tagsüber hoch und ist die Lehne, hinten Kleiderschubladen" },
-  { id: "dachzelt", label: "Preset 15 – Dachzelt + Laderaum als Lager", short: "Ihr schlaft im Hartschalen-Dachzelt (1 Minute auf), innen Küche, Regal, Sitzkiste und nachts der ganze Boden für Mika – über 4.000 €" },
-  { id: "transportbox", label: "Preset 16 – Mika-Transportbox + Kisten", short: "Mika fährt tagsüber in einer Alu-Klappbox, nachts liegt sie flach unter dem Fußteil; Euroboxen und Powerstation im Alu-Gestell unter dem Bett" },
-  { id: "draussen", label: "Preset 17 – Draußen wohnen: Küchenkiste + Markise", short: "Küchenkiste steht tagsüber draußen unter der Markise, nachts unter dem Fußteil; Außendusche, Kleiderschubladen im Heck" },
-  { id: "sofaklapp", label: "Preset 18 – Klappsofa zur Schiebetür + Mika-Gasse", short: "Die linke Betthälfte klappt tagsüber hoch und wird zur Sofalehne mit Blick aus der Schiebetür; an der linken Wand bleibt eine Gasse für Mika" },
+  { id: "klappsofa", label: tr("Preset 1 – Sofa quer + Kamm-Bettauszug"), short: tr("Sofa in Fahrtrichtung, Bett zieht nachts nach vorne, Hund tagsüber vorne frei, nachts darunter") },
+  { id: "laengssofa", label: tr("Preset 2 – Längssofa links + Querauszug"), short: tr("Sofa an der linken Wand, Bett zieht nachts zur Seite, Hund rechts vorne an der Schiebetür") },
+  { id: "rocknroll", label: tr("Preset 3 – Rückbank mit Hundehöhle"), short: tr("Bank mit Klapplehne und Tisch, Hund hat eine feste Höhle vorne, Bett entsteht durch Umklappen") },
+  { id: "festbett", label: tr("Preset 4 – Sommer-Festbett für zwei"), short: tr("Bett 1,80 m bleibt immer gebaut, Sofa zur offenen Schiebetür, Heckküche und Garage für Stühle, Collie schläft im Fahrerhaus") },
+  { id: "boxen", label: tr("Preset 5 – Modulboxen ohne Löcher im Blech"), short: tr("Zwei Boxen und ein Klappbett, alles in 15 Minuten heraus, kein Fenster/Dach-Ausschnitt – günstigstes Preset") },
+  { id: "baenke", label: tr("Preset 6 – Zwei Längsbänke + Hundegasse"), short: tr("Vier Sitzplätze gegenüber, Tischplatte wird nachts Einlegeplatte, Hund schläft im Gang unter dem Bett") },
+  { id: "querstau", label: tr("Preset 7 – Stauraum: Quersofa + Dachkantenschränke"), short: tr("Preset 1 mit Schränken im Dacheinzug, Dachstaufach vorne, Wandtaschen; Mika tagsüber vorne frei, nachts auf der Brücke im Fahrerhaus") },
+  { id: "laengsstau", label: tr("Preset 8 – Stauraum: Längssofa + Apothekerauszug"), short: tr("Hochschrank hinter dem Fahrersitz mit Auszug über die volle Höhe, Dachkantenschränke; Mika tagsüber im Gang, nachts im Fahrerhaus") },
+  { id: "baenkestau", label: tr("Preset 9 – Stauraum: Zwei Bänke + Dachstaufach"), short: tr("Vier Sitzplätze, Schränke über dem Heckbett, Dachstaufach und Gepäcknetz; Mika tagsüber vorne zwischen den Bänken, nachts im Fahrerhaus") },
+  { id: "rollrost", label: tr("Preset 10 – Lange Bank + Rollrost"), short: tr("Bank für drei an der linken Wand, Rollrost wird nachts über den Gang gerollt; Mika hat tagsüber den Gang, nachts das Fahrerhaus") },
+  { id: "boxenstau", label: tr("Preset 11 – Modulboxen + Stauraum ohne Löcher"), short: tr("Preset 5 ohne Blechausschnitt, dazu Faltkisten hinter den Radkästen, Kletttaschen, Gepäcknetz; Mika-Brücke im Fahrerhaus") },
+  { id: "dinette", label: tr("Preset 12 – Dinette mit Stauraum-Podest"), short: tr("Rückbank mit Klapplehne, vorne ein Podest mit zwei Querschubladen zur Schiebetür; Mika liegt tagsüber unter dem Tisch, nachts im Fahrerhaus") },
+  { id: "hochbett", label: tr("Preset 13 – Hochbett mit Garage + Mika-Höhle"), short: tr("Bett auf 56 cm bleibt gebaut, darunter Küche, Kühlbox und Powerstation auf Auszügen; abends nur das Fußteil einlegen, Mika schläft in der Höhle darunter") },
+  { id: "tuerkueche", label: tr("Preset 14 – Türküche + Hochklapp-Fußteil"), short: tr("Küche fährt aus der Schiebetür, gekocht wird draußen; das Fußteil klappt tagsüber hoch und ist die Lehne, hinten Kleiderschubladen") },
+  { id: "dachzelt", label: tr("Preset 15 – Dachzelt + Laderaum als Lager"), short: tr("Ihr schlaft im Hartschalen-Dachzelt (1 Minute auf), innen Küche, Regal, Sitzkiste und nachts der ganze Boden für Mika – über 4.000 €") },
+  { id: "transportbox", label: tr("Preset 16 – Mika-Transportbox + Kisten"), short: tr("Mika fährt tagsüber in einer Alu-Klappbox, nachts liegt sie flach unter dem Fußteil; Euroboxen und Powerstation im Alu-Gestell unter dem Bett") },
+  { id: "draussen", label: tr("Preset 17 – Draußen wohnen: Küchenkiste + Markise"), short: tr("Küchenkiste steht tagsüber draußen unter der Markise, nachts unter dem Fußteil; Außendusche, Kleiderschubladen im Heck") },
+  { id: "sofaklapp", label: tr("Preset 18 – Klappsofa zur Schiebetür + Mika-Gasse"), short: tr("Die linke Betthälfte klappt tagsüber hoch und wird zur Sofalehne mit Blick aus der Schiebetür; an der linken Wand bleibt eine Gasse für Mika") },
 ];
 
 /** Presets without any cut-out in the body (no roof vent, no windows). */
@@ -245,17 +246,17 @@ function drawer(
 
 function presetLayers(): BuildLayer[] {
   return [
-    { id: "butyl-floor", label: "Alubutyl Boden (Teilflächen)", zone: "floor", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
-    { id: "ins-floor", label: "Unterkonstruktion: Latten 10 × 40 mm + Armaflex AF 10 mm dazwischen", zone: "floor", thickness: 10, materialId: "armaflex", battens: { width: 40, spacing: 400, materialId: "spruce" }, enabled: true, visible: true },
-    { id: "floorboard", label: "Bodenplatte Pappel 12 mm", zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true },
-    { id: "felt-floor", label: "Bodenfilz hell 4 mm", zone: "floor", thickness: 4, materialId: "felt-light", enabled: true, visible: true },
-    { id: "butyl-wall", label: "Alubutyl Wand (Teilflächen)", zone: "wall", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
-    { id: "ins-wall", label: "Armaflex AF 19 mm Wand", zone: "wall", thickness: 19, materialId: "armaflex", enabled: true, visible: true },
-    { id: "lining-wall", label: "Wandverkleidung Pappel 4 mm", zone: "wall", thickness: 4, materialId: "poplar", enabled: true, visible: true },
-    { id: "felt-wall", label: "Wandfilz hell 3 mm", zone: "wall", thickness: 3, materialId: "felt-light", enabled: true, visible: true },
-    { id: "butyl-roof", label: "Alubutyl Dach (Teilflächen)", zone: "ceiling", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
-    { id: "ins-roof", label: "Armaflex AF 19 mm Dach", zone: "ceiling", thickness: 19, materialId: "armaflex", enabled: true, visible: true },
-    { id: "arch-lining", label: "Radkasten: Alubutyl + Armaflex 10 + Filz", zone: "wheelarch", thickness: 15, materialId: "felt-light", enabled: true, visible: true },
+    { id: "butyl-floor", label: tr("Alubutyl Boden (Teilflächen)"), zone: "floor", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
+    { id: "ins-floor", label: tr("Unterkonstruktion: Latten 10 × 40 mm + Armaflex AF 10 mm dazwischen"), zone: "floor", thickness: 10, materialId: "armaflex", battens: { width: 40, spacing: 400, materialId: "spruce" }, enabled: true, visible: true },
+    { id: "floorboard", label: tr("Bodenplatte Pappel 12 mm"), zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true },
+    { id: "felt-floor", label: tr("Bodenfilz hell 4 mm"), zone: "floor", thickness: 4, materialId: "felt-light", enabled: true, visible: true },
+    { id: "butyl-wall", label: tr("Alubutyl Wand (Teilflächen)"), zone: "wall", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
+    { id: "ins-wall", label: tr("Armaflex AF 19 mm Wand"), zone: "wall", thickness: 19, materialId: "armaflex", enabled: true, visible: true },
+    { id: "lining-wall", label: tr("Wandverkleidung Pappel 4 mm"), zone: "wall", thickness: 4, materialId: "poplar", enabled: true, visible: true },
+    { id: "felt-wall", label: tr("Wandfilz hell 3 mm"), zone: "wall", thickness: 3, materialId: "felt-light", enabled: true, visible: true },
+    { id: "butyl-roof", label: tr("Alubutyl Dach (Teilflächen)"), zone: "ceiling", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
+    { id: "ins-roof", label: tr("Armaflex AF 19 mm Dach"), zone: "ceiling", thickness: 19, materialId: "armaflex", enabled: true, visible: true },
+    { id: "arch-lining", label: tr("Radkasten: Alubutyl + Armaflex 10 + Filz"), zone: "wheelarch", thickness: 15, materialId: "felt-light", enabled: true, visible: true },
   ];
 }
 
@@ -1389,142 +1390,146 @@ interface CostItem {
   note?: string;
 }
 
+/** Roof-mounted items; preset 15 drops them because the tent takes the roof. */
+const ROOF_SOLAR: CostItem = { label: tr("Solarmodul 200 W (semiflexibel) + Halter, Dachdurchführung, Kabel"), eur: 260 };
+const ROOF_VENT: CostItem = { label: tr("Dachhaube Berger Plus Fan 40 × 40 (Lüfter, LED, Rollo)"), eur: 219, note: tr("Fritz Berger") };
+
 const COMMON_COSTS: CostItem[] = [
-  { label: "Powerstation Berger BEPS 1200 (1.024 Wh, 1.200 W)", eur: 469, note: "Fritz Berger" },
-  { label: "Solarmodul 200 W (semiflexibel) + Halter, Dachdurchführung, Kabel", eur: 260 },
-  { label: "Landstrom: CEE-Einspeisung, FI/LS, Kabel", eur: 140 },
-  { label: "12-V-Verteilung: Sicherungsblock, Hauptschalter, XT60-Schnellkupplung, Kabel", eur: 120 },
-  { label: "Licht: 2 LED-Bänder in den Deckenfugen, Dimmer, 2 Leselampen", eur: 110 },
-  { label: "USB-C-PD-Ladebuchsen (2×)", eur: 50 },
-  { label: "Dachhaube Berger Plus Fan 40 × 40 (Lüfter, LED, Rollo)", eur: 219, note: "Fritz Berger" },
-  { label: "2 × Aufstellfenster Reimo RW Style 500 × 300", eur: 338, note: "Reimo, je 169 €" },
-  { label: "2 × Innenrahmen mit Plissee + Fliegengitter, Holzrahmen", eur: 210 },
-  { label: "Induktion 1 Zone (auf ≤ 1.000 W begrenzbar)", eur: 120 },
-  { label: "Spüle Ø 260 + Klapphahn + 12-V-Pumpe", eur: 110 },
-  { label: "Kanister 10 l Frisch- + 5 l Grauwasser", eur: 30 },
-  { label: "Alubutyl 2 mm (ca. 3 m², Teilflächen)", eur: 70 },
-  { label: "Armaflex AF 19 mm Wand/Dach + 10 mm Boden (ca. 10 m²)", eur: 290 },
-  { label: "Filz hell Boden + Wände (ca. 10 m²) + Kontaktkleber", eur: 220 },
-  { label: "Deckenlamellen Eiche 90 × 12 + Lattung", eur: 190 },
-  { label: "Boden: Pappel 12 mm + Unterbau", eur: 90 },
-  { label: "Kleinteile: Schrauben, Winkel, Kanten, Griffe, Push-Locks", eur: 160 },
+  { label: tr("Powerstation Berger BEPS 1200 (1.024 Wh, 1.200 W)"), eur: 469, note: tr("Fritz Berger") },
+  ROOF_SOLAR,
+  { label: tr("Landstrom: CEE-Einspeisung, FI/LS, Kabel"), eur: 140 },
+  { label: tr("12-V-Verteilung: Sicherungsblock, Hauptschalter, XT60-Schnellkupplung, Kabel"), eur: 120 },
+  { label: tr("Licht: 2 LED-Bänder in den Deckenfugen, Dimmer, 2 Leselampen"), eur: 110 },
+  { label: tr("USB-C-PD-Ladebuchsen (2×)"), eur: 50 },
+  ROOF_VENT,
+  { label: tr("2 × Aufstellfenster Reimo RW Style 500 × 300"), eur: 338, note: tr("Reimo, je 169 €") },
+  { label: tr("2 × Innenrahmen mit Plissee + Fliegengitter, Holzrahmen"), eur: 210 },
+  { label: tr("Induktion 1 Zone (auf ≤ 1.000 W begrenzbar)"), eur: 120 },
+  { label: tr("Spüle Ø 260 + Klapphahn + 12-V-Pumpe"), eur: 110 },
+  { label: tr("Kanister 10 l Frisch- + 5 l Grauwasser"), eur: 30 },
+  { label: tr("Alubutyl 2 mm (ca. 3 m², Teilflächen)"), eur: 70 },
+  { label: tr("Armaflex AF 19 mm Wand/Dach + 10 mm Boden (ca. 10 m²)"), eur: 290 },
+  { label: tr("Filz hell Boden + Wände (ca. 10 m²) + Kontaktkleber"), eur: 220 },
+  { label: tr("Deckenlamellen Eiche 90 × 12 + Lattung"), eur: 190 },
+  { label: tr("Boden: Pappel 12 mm + Unterbau"), eur: 90 },
+  { label: tr("Kleinteile: Schrauben, Winkel, Kanten, Griffe, Push-Locks"), eur: 160 },
 ];
 
 const BASE_COSTS = {
   klappsofa: [
-    { label: "Möbelholz Pappel/Birke 15 mm (ca. 3 Platten)", eur: 270 },
-    { label: "7 Paar Vollauszüge (Küche, Vorrat, Powerstation, Hundeschublade)", eur: 230 },
-    { label: "Schwerlast-Auszugsschienen 800 mm für den Bettauszug (2 Paar)", eur: 140 },
-    { label: "Matratze Kaltschaum 10 cm, 6 Teile, Bezug", eur: 420 },
-    { label: "Tischschiene + Eichenplatte", eur: 90 },
+    { label: tr("Möbelholz Pappel/Birke 15 mm (ca. 3 Platten)"), eur: 270 },
+    { label: tr("7 Paar Vollauszüge (Küche, Vorrat, Powerstation, Hundeschublade)"), eur: 230 },
+    { label: tr("Schwerlast-Auszugsschienen 800 mm für den Bettauszug (2 Paar)"), eur: 140 },
+    { label: tr("Matratze Kaltschaum 10 cm, 6 Teile, Bezug"), eur: 420 },
+    { label: tr("Tischschiene + Eichenplatte"), eur: 90 },
   ],
   laengssofa: [
-    { label: "Möbelholz Pappel/Birke 15 mm (ca. 3,5 Platten)", eur: 310 },
-    { label: "8 Paar Vollauszüge (Küche, Vorrat, Sofa, Powerstation)", eur: 260 },
-    { label: "Schwerlast-Auszugsschienen 600 mm für den Querauszug (2 Paar)", eur: 110 },
-    { label: "Matratze/Polster Kaltschaum 10 cm, Bezug", eur: 440 },
-    { label: "Tischschiene + Eichenplatte", eur: 90 },
+    { label: tr("Möbelholz Pappel/Birke 15 mm (ca. 3,5 Platten)"), eur: 310 },
+    { label: tr("8 Paar Vollauszüge (Küche, Vorrat, Sofa, Powerstation)"), eur: 260 },
+    { label: tr("Schwerlast-Auszugsschienen 600 mm für den Querauszug (2 Paar)"), eur: 110 },
+    { label: tr("Matratze/Polster Kaltschaum 10 cm, Bezug"), eur: 440 },
+    { label: tr("Tischschiene + Eichenplatte"), eur: 90 },
   ],
   rocknroll: [
-    { label: "Möbelholz Pappel/Birke 15 mm (ca. 3,5 Platten)", eur: 310 },
-    { label: "8 Paar Vollauszüge (Küche, Vorrat, Bank, Powerstation)", eur: 260 },
-    { label: "Klappbeschläge Lehne (2 Stück) + 4 Tischschienen", eur: 120 },
-    { label: "Polster Kaltschaum 10 cm, Bezug", eur: 420 },
-    { label: "Eichenplatte Tisch/Bettfeld", eur: 70 },
+    { label: tr("Möbelholz Pappel/Birke 15 mm (ca. 3,5 Platten)"), eur: 310 },
+    { label: tr("8 Paar Vollauszüge (Küche, Vorrat, Bank, Powerstation)"), eur: 260 },
+    { label: tr("Klappbeschläge Lehne (2 Stück) + 4 Tischschienen"), eur: 120 },
+    { label: tr("Polster Kaltschaum 10 cm, Bezug"), eur: 420 },
+    { label: tr("Eichenplatte Tisch/Bettfeld"), eur: 70 },
   ],
   festbett: [
-    { label: "Möbelholz Pappel/Birke 15 mm (ca. 2,8 Platten)", eur: 250 },
-    { label: "8 Paar Vollauszüge (Küche 5, vorne 3), 2 Gasdruckfedern Bettklappe", eur: 260 },
-    { label: "Matratze Kaltschaum 12 cm, 2 Teile, Bezug abnehmbar/waschbar", eur: 380 },
-    { label: "Klapptisch an Wandschiene", eur: 60 },
-    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
+    { label: tr("Möbelholz Pappel/Birke 15 mm (ca. 2,8 Platten)"), eur: 250 },
+    { label: tr("8 Paar Vollauszüge (Küche 5, vorne 3), 2 Gasdruckfedern Bettklappe"), eur: 260 },
+    { label: tr("Matratze Kaltschaum 12 cm, 2 Teile, Bezug abnehmbar/waschbar"), eur: 380 },
+    { label: tr("Klapptisch an Wandschiene"), eur: 60 },
+    { label: tr("Kompressor-Kühlbox Dometic CFF 12 (13 l)"), eur: 349, note: tr("Dometic") },
   ],
   boxen: [],
   baenke: [
-    { label: "Möbelholz Pappel/Birke 15 mm (ca. 3,5 Platten)", eur: 310 },
-    { label: "9 Paar Vollauszüge (Küche 5, Bänke 4)", eur: 290 },
-    { label: "Einlegeplatten, Fußteil, Steckbein mit Bodenhülse, Klappbein", eur: 80 },
-    { label: "Polster: 2 Bankmatratzen, Füllpolster, Fußteil, 2 Rückenkissen, Bezug", eur: 460 },
+    { label: tr("Möbelholz Pappel/Birke 15 mm (ca. 3,5 Platten)"), eur: 310 },
+    { label: tr("9 Paar Vollauszüge (Küche 5, Bänke 4)"), eur: 290 },
+    { label: tr("Einlegeplatten, Fußteil, Steckbein mit Bodenhülse, Klappbein"), eur: 80 },
+    { label: tr("Polster: 2 Bankmatratzen, Füllpolster, Fußteil, 2 Rückenkissen, Bezug"), eur: 460 },
   ],
 } satisfies Record<string, CostItem[]>;
 
 /** Extras shared by the storage presets 7–10 and 12 (built mostly from offcuts of the furniture sheets). */
 const STORAGE_COSTS: CostItem[] = [
-  { label: "Dachkantenschränke: Pappel 12 mm (ca. ½ Platte), Klavierband, Push-Locks", eur: 90 },
-  { label: "Dachstaufach vorne + Stoffboxen", eur: 35 },
-  { label: "Gepäcknetz Fahrerhaus-Dachhimmel", eur: 20 },
-  { label: "Tür-Organizer: 2 × Hecktür, 1 × Schiebetür (Stofftaschen an den Türverkleidungen)", eur: 40 },
+  { label: tr("Dachkantenschränke: Pappel 12 mm (ca. ½ Platte), Klavierband, Push-Locks"), eur: 90 },
+  { label: tr("Dachstaufach vorne + Stoffboxen"), eur: 35 },
+  { label: tr("Gepäcknetz Fahrerhaus-Dachhimmel"), eur: 20 },
+  { label: tr("Tür-Organizer: 2 × Hecktür, 1 × Schiebetür (Stofftaschen an den Türverkleidungen)"), eur: 40 },
 ];
 
 /** Mika's places: bridge in the cab with dog bed, washable day mat. */
 const MIKA_COSTS: CostItem[] = [
-  { label: "Mika-Brücke: Birke 18 mm, 2 Klappbeine, waschbares Hundebett 76 × 46 cm", eur: 85 },
-  { label: "Mika-Tagesmatte abwaschbar", eur: 25 },
+  { label: tr("Mika-Brücke: Birke 18 mm, 2 Klappbeine, waschbares Hundebett 76 × 46 cm"), eur: 85 },
+  { label: tr("Mika-Tagesmatte abwaschbar"), eur: 25 },
 ];
 
 const PRESET_COSTS: Record<PresetId, CostItem[]> = {
   ...BASE_COSTS,
-  querstau: [...BASE_COSTS.klappsofa, ...STORAGE_COSTS, { label: "Filz-Wandtaschen mit Klettband", eur: 15 }, ...MIKA_COSTS],
-  laengsstau: [...BASE_COSTS.laengssofa, ...STORAGE_COSTS, { label: "Hochschrank: Schwerlast-Auszug 450 mm (1 Paar), Pappel ½ Platte, Fachböden", eur: 120 }, ...MIKA_COSTS],
+  querstau: [...BASE_COSTS.klappsofa, ...STORAGE_COSTS, { label: tr("Filz-Wandtaschen mit Klettband"), eur: 15 }, ...MIKA_COSTS],
+  laengsstau: [...BASE_COSTS.laengssofa, ...STORAGE_COSTS, { label: tr("Hochschrank: Schwerlast-Auszug 450 mm (1 Paar), Pappel ½ Platte, Fachböden"), eur: 120 }, ...MIKA_COSTS],
   baenkestau: [...BASE_COSTS.baenke, ...STORAGE_COSTS, ...MIKA_COSTS],
   rollrost: [
-    { label: "Möbelholz Pappel/Birke 15 mm (ca. 3 Platten)", eur: 270 },
-    { label: "7 Paar Vollauszüge (Küche 5, Bank 2)", eur: 230 },
-    { label: "Rollrost 2 Stück (Latten auf Gurtband) + Auflageleisten, Klappbein", eur: 90 },
-    { label: "Polster: Bankmatratze, Rückenkissen, Gang- und Fußteilmatratze, Bezug", eur: 400 },
-    { label: "Tischschiene + Eichenplatte", eur: 90 },
+    { label: tr("Möbelholz Pappel/Birke 15 mm (ca. 3 Platten)"), eur: 270 },
+    { label: tr("7 Paar Vollauszüge (Küche 5, Bank 2)"), eur: 230 },
+    { label: tr("Rollrost 2 Stück (Latten auf Gurtband) + Auflageleisten, Klappbein"), eur: 90 },
+    { label: tr("Polster: Bankmatratze, Rückenkissen, Gang- und Fußteilmatratze, Bezug"), eur: 400 },
+    { label: tr("Tischschiene + Eichenplatte"), eur: 90 },
     ...STORAGE_COSTS,
     ...MIKA_COSTS,
   ],
   boxenstau: [],
-  dinette: [...BASE_COSTS.rocknroll, ...STORAGE_COSTS, { label: "Podest: 2 Paar Schwerlast-Vollauszüge 450 mm, Pappel ½ Platte", eur: 110 }, ...MIKA_COSTS],
+  dinette: [...BASE_COSTS.rocknroll, ...STORAGE_COSTS, { label: tr("Podest: 2 Paar Schwerlast-Vollauszüge 450 mm, Pappel ½ Platte"), eur: 110 }, ...MIKA_COSTS],
   hochbett: [
-    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)", eur: 270 },
-    { label: "5 Paar Vollauszüge Küche + 2 Paar Schwerlast-Vollauszüge (Kühlbox, Powerstation)", eur: 250 },
-    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
-    { label: "Matratze Kaltschaum 10 cm, 2 Teile, Bezug waschbar", eur: 360 },
-    { label: "Fußteil: 2 Klappbeine, Wandleiste", eur: 40 },
-    { label: "Dachstaufach vorne + Gepäcknetz Fahrerhaus", eur: 55 },
-    { label: "Mika: Hundebett für die Höhle (Bezug waschbar) + Tagesmatte", eur: 70 },
+    { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)"), eur: 270 },
+    { label: tr("5 Paar Vollauszüge Küche + 2 Paar Schwerlast-Vollauszüge (Kühlbox, Powerstation)"), eur: 250 },
+    { label: tr("Kompressor-Kühlbox Dometic CFF 12 (13 l)"), eur: 349, note: tr("Dometic") },
+    { label: tr("Matratze Kaltschaum 10 cm, 2 Teile, Bezug waschbar"), eur: 360 },
+    { label: tr("Fußteil: 2 Klappbeine, Wandleiste"), eur: 40 },
+    { label: tr("Dachstaufach vorne + Gepäcknetz Fahrerhaus"), eur: 55 },
+    { label: tr("Mika: Hundebett für die Höhle (Bezug waschbar) + Tagesmatte"), eur: 70 },
   ],
   tuerkueche: [
-    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
-    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)", eur: 270 },
-    { label: "4 Paar Vollauszüge (Heck 3, Schuhschublade) + 1 Paar Schwerlast 700 mm (Türküche)", eur: 190 },
-    { label: "Klappteil: Klavierband 1,3 m, 2 Klappbeine, Haltegurt", eur: 60 },
-    { label: "Matratze Kaltschaum 10 cm, 2 Teile, Bezug waschbar", eur: 360 },
+    { label: tr("Kompressor-Kühlbox Dometic CFF 12 (13 l)"), eur: 349, note: tr("Dometic") },
+    { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)"), eur: 270 },
+    { label: tr("4 Paar Vollauszüge (Heck 3, Schuhschublade) + 1 Paar Schwerlast 700 mm (Türküche)"), eur: 190 },
+    { label: tr("Klappteil: Klavierband 1,3 m, 2 Klappbeine, Haltegurt"), eur: 60 },
+    { label: tr("Matratze Kaltschaum 10 cm, 2 Teile, Bezug waschbar"), eur: 360 },
     ...STORAGE_COSTS,
     ...MIKA_COSTS,
   ],
   dachzelt: [],
   transportbox: [
-    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
-    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 2,5 Platten)", eur: 230 },
-    { label: "6 Paar Vollauszüge (Küche 5, Powerstation 1)", eur: 200 },
-    { label: "Alu-Profilgestell 40 × 40 mit Verbindern, Gleitboden", eur: 160 },
-    { label: "Euroboxen mit Deckel", eur: 30 },
-    { label: "Mika-Transportbox Alu klappbar (ca. 90 × 63 × 70 cm)", eur: 320 },
-    { label: "Fußteil: 2 Platten, 2 Klappbeine; Matratze Kaltschaum 10 cm, 2 Teile, Bezug", eur: 400 },
-    { label: "Dachstaufach vorne + Gepäcknetz Fahrerhaus", eur: 55 },
-    { label: "Mika-Brücke: Birke 18 mm, 2 Klappbeine, waschbares Hundebett 76 × 46 cm", eur: 85 },
+    { label: tr("Kompressor-Kühlbox Dometic CFF 12 (13 l)"), eur: 349, note: tr("Dometic") },
+    { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 2,5 Platten)"), eur: 230 },
+    { label: tr("6 Paar Vollauszüge (Küche 5, Powerstation 1)"), eur: 200 },
+    { label: tr("Alu-Profilgestell 40 × 40 mit Verbindern, Gleitboden"), eur: 160 },
+    { label: tr("Euroboxen mit Deckel"), eur: 30 },
+    { label: tr("Mika-Transportbox Alu klappbar (ca. 90 × 63 × 70 cm)"), eur: 320 },
+    { label: tr("Fußteil: 2 Platten, 2 Klappbeine; Matratze Kaltschaum 10 cm, 2 Teile, Bezug"), eur: 400 },
+    { label: tr("Dachstaufach vorne + Gepäcknetz Fahrerhaus"), eur: 55 },
+    { label: tr("Mika-Brücke: Birke 18 mm, 2 Klappbeine, waschbares Hundebett 76 × 46 cm"), eur: 85 },
   ],
   draussen: [
-    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
-    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 2,5 Platten)", eur: 230 },
-    { label: "4 Paar Vollauszüge (Heck 3, Schuhschublade)", eur: 130 },
-    { label: "Küchenkiste Pappel mit Griffen + Campingtisch", eur: 110 },
-    { label: "Markise 2,6 m mit Adaptern für die Dachreling", eur: 650, note: "Richtpreis" },
-    { label: "Außendusche: 12-V-Duschpumpe, Brause, Zweitkanister 10 l", eur: 70 },
-    { label: "Fußteil: 2 Platten, 2 Klappbeine; Matratze Kaltschaum 10 cm, 2 Teile, Bezug", eur: 400 },
-    { label: "Dachkantenschränke + Dachstaufach + Gepäcknetz", eur: 145 },
+    { label: tr("Kompressor-Kühlbox Dometic CFF 12 (13 l)"), eur: 349, note: tr("Dometic") },
+    { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 2,5 Platten)"), eur: 230 },
+    { label: tr("4 Paar Vollauszüge (Heck 3, Schuhschublade)"), eur: 130 },
+    { label: tr("Küchenkiste Pappel mit Griffen + Campingtisch"), eur: 110 },
+    { label: tr("Markise 2,6 m mit Adaptern für die Dachreling"), eur: 650, note: tr("Richtpreis") },
+    { label: tr("Außendusche: 12-V-Duschpumpe, Brause, Zweitkanister 10 l"), eur: 70 },
+    { label: tr("Fußteil: 2 Platten, 2 Klappbeine; Matratze Kaltschaum 10 cm, 2 Teile, Bezug"), eur: 400 },
+    { label: tr("Dachkantenschränke + Dachstaufach + Gepäcknetz"), eur: 145 },
     ...MIKA_COSTS,
   ],
   sofaklapp: [
-    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
-    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)", eur: 270 },
-    { label: "8 Paar Vollauszüge (Küche 5, Gasse 2, Powerstation 1)", eur: 260 },
-    { label: "Klappbeschlag: Klavierband 1,8 m, 2 Klappbeine, Haltegurt", eur: 60 },
-    { label: "Polster: Tagesbett, Klappmatratze, rechts hinten, Füllpolster, Bezug waschbar", eur: 420 },
+    { label: tr("Kompressor-Kühlbox Dometic CFF 12 (13 l)"), eur: 349, note: tr("Dometic") },
+    { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)"), eur: 270 },
+    { label: tr("8 Paar Vollauszüge (Küche 5, Gasse 2, Powerstation 1)"), eur: 260 },
+    { label: tr("Klappbeschlag: Klavierband 1,8 m, 2 Klappbeine, Haltegurt"), eur: 60 },
+    { label: tr("Polster: Tagesbett, Klappmatratze, rechts hinten, Füllpolster, Bezug waschbar"), eur: 420 },
     ...STORAGE_COSTS,
     ...MIKA_COSTS,
   ],
@@ -1532,50 +1537,50 @@ const PRESET_COSTS: Record<PresetId, CostItem[]> = {
 
 /** Preset 15: no roof vent and no roof solar (the tent takes the roof), plus the tent and roof bars. */
 const DACHZELT_COSTS: CostItem[] = [
-  ...COMMON_COSTS.filter((c) => !/Dachhaube|Solarmodul/.test(c.label)),
-  { label: "Solarkoffer 200 W faltbar (das Dach trägt das Zelt)", eur: 260 },
-  { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
-  { label: "Hartschalen-Dachzelt 2 Personen (ca. 60–70 kg, Liegefläche ca. 2,1 × 1,35 m)", eur: 2300, note: "Richtpreis" },
-  { label: "Dachträger (2 Querstreben, für Dachlast ≥ 100 kg)", eur: 250 },
-  { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 2 Platten)", eur: 180 },
-  { label: "6 Paar Vollauszüge (Küche 5, Powerstation 1)", eur: 200 },
-  { label: "Euroboxen + Sitzkissen/Rückenkissen Sitzkiste", eur: 160 },
-  { label: "Dachstaufach vorne + Gepäcknetz Fahrerhaus", eur: 55 },
-  { label: "Mika: Hundebett für den Laderaum + Tagesmatte", eur: 70 },
+  ...COMMON_COSTS.filter((c) => c !== ROOF_SOLAR && c !== ROOF_VENT),
+  { label: tr("Solarkoffer 200 W faltbar (das Dach trägt das Zelt)"), eur: 260 },
+  { label: tr("Kompressor-Kühlbox Dometic CFF 12 (13 l)"), eur: 349, note: tr("Dometic") },
+  { label: tr("Hartschalen-Dachzelt 2 Personen (ca. 60–70 kg, Liegefläche ca. 2,1 × 1,35 m)"), eur: 2300, note: tr("Richtpreis") },
+  { label: tr("Dachträger (2 Querstreben, für Dachlast ≥ 100 kg)"), eur: 250 },
+  { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 2 Platten)"), eur: 180 },
+  { label: tr("6 Paar Vollauszüge (Küche 5, Powerstation 1)"), eur: 200 },
+  { label: tr("Euroboxen + Sitzkissen/Rückenkissen Sitzkiste"), eur: 160 },
+  { label: tr("Dachstaufach vorne + Gepäcknetz Fahrerhaus"), eur: 55 },
+  { label: tr("Mika: Hundebett für den Laderaum + Tagesmatte"), eur: 70 },
 ];
 
 /** Preset 5 has its own complete list (no cut-out in the body, no fixed shore power, solar case). */
 const BOXEN_COSTS: CostItem[] = [
-  { label: "Powerstation Berger BEPS 1200 (1.024 Wh, 1.200 W)", eur: 469, note: "Fritz Berger" },
-  { label: "Solarkoffer 200 W faltbar (direkt an die Powerstation)", eur: 260 },
-  { label: "Landstrom-Ladekabel (Schuko, durch den Türspalt)", eur: 40 },
-  { label: "12-V-Verteilung: XT60-Schnellkupplung, Sicherungsverteiler, Kabel", eur: 60 },
-  { label: "Licht: 2 LED-Bänder in den Deckenfugen, Dimmer, Leselampe", eur: 80 },
-  { label: "Lüftung: 2 Fensterlüftungsgitter Fahrerhaus + 12-V-Lüfter", eur: 70 },
-  { label: "Moskitonetze für Schiebetür und Hecktüren (magnetisch)", eur: 70 },
-  { label: "Induktion 1 Zone (auf ≤ 1.000 W begrenzbar)", eur: 120 },
-  { label: "Spüle Ø 260 + Klapphahn + 12-V-Pumpe", eur: 110 },
-  { label: "Kanister 10 l Frisch- + 5 l Grauwasser", eur: 30 },
-  { label: "Alubutyl 2 mm (ca. 3 m², Teilflächen)", eur: 70 },
-  { label: "Armaflex AF 19 mm Wand/Dach + 10 mm Boden (geklebt, ca. 10 m²)", eur: 290 },
-  { label: "Filz hell Boden + Wände (ca. 10 m²) + Kontaktkleber", eur: 220 },
-  { label: "Deckenlamellen Eiche 90 × 12 + Lattung (geklebt/geklemmt)", eur: 190 },
-  { label: "Boden: Pappel 12 mm (lose verlegt, an den Zurrösen gehalten)", eur: 90 },
-  { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)", eur: 270 },
-  { label: "4 Paar Vollauszüge (Küche 3, Powerstation 1)", eur: 130 },
-  { label: "Klappbeine, Klavierband, Spanngurte mit Zurrösen-Adaptern", eur: 90 },
-  { label: "Klappmatratze Kaltschaum 10 cm, 4 Teile, Bezug", eur: 380 },
-  { label: "Campingtisch (drinnen und draußen)", eur: 60 },
-  { label: "Kleinteile: Schrauben, Winkel, Kanten, Griffe, Push-Locks", eur: 120 },
+  { label: tr("Powerstation Berger BEPS 1200 (1.024 Wh, 1.200 W)"), eur: 469, note: tr("Fritz Berger") },
+  { label: tr("Solarkoffer 200 W faltbar (direkt an die Powerstation)"), eur: 260 },
+  { label: tr("Landstrom-Ladekabel (Schuko, durch den Türspalt)"), eur: 40 },
+  { label: tr("12-V-Verteilung: XT60-Schnellkupplung, Sicherungsverteiler, Kabel"), eur: 60 },
+  { label: tr("Licht: 2 LED-Bänder in den Deckenfugen, Dimmer, Leselampe"), eur: 80 },
+  { label: tr("Lüftung: 2 Fensterlüftungsgitter Fahrerhaus + 12-V-Lüfter"), eur: 70 },
+  { label: tr("Moskitonetze für Schiebetür und Hecktüren (magnetisch)"), eur: 70 },
+  { label: tr("Induktion 1 Zone (auf ≤ 1.000 W begrenzbar)"), eur: 120 },
+  { label: tr("Spüle Ø 260 + Klapphahn + 12-V-Pumpe"), eur: 110 },
+  { label: tr("Kanister 10 l Frisch- + 5 l Grauwasser"), eur: 30 },
+  { label: tr("Alubutyl 2 mm (ca. 3 m², Teilflächen)"), eur: 70 },
+  { label: tr("Armaflex AF 19 mm Wand/Dach + 10 mm Boden (geklebt, ca. 10 m²)"), eur: 290 },
+  { label: tr("Filz hell Boden + Wände (ca. 10 m²) + Kontaktkleber"), eur: 220 },
+  { label: tr("Deckenlamellen Eiche 90 × 12 + Lattung (geklebt/geklemmt)"), eur: 190 },
+  { label: tr("Boden: Pappel 12 mm (lose verlegt, an den Zurrösen gehalten)"), eur: 90 },
+  { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)"), eur: 270 },
+  { label: tr("4 Paar Vollauszüge (Küche 3, Powerstation 1)"), eur: 130 },
+  { label: tr("Klappbeine, Klavierband, Spanngurte mit Zurrösen-Adaptern"), eur: 90 },
+  { label: tr("Klappmatratze Kaltschaum 10 cm, 4 Teile, Bezug"), eur: 380 },
+  { label: tr("Campingtisch (drinnen und draußen)"), eur: 60 },
+  { label: tr("Kleinteile: Schrauben, Winkel, Kanten, Griffe, Push-Locks"), eur: 120 },
 ];
 
 /** Preset 11 = preset 5 plus storage extras that need no holes in the body. */
 const BOXENSTAU_COSTS: CostItem[] = [
   ...BOXEN_COSTS,
-  { label: "2 Faltkisten hinter den Radkästen", eur: 30 },
-  { label: "Filz-Wandtaschen mit Klettband (auf den Filz geklettet)", eur: 20 },
-  { label: "Gepäcknetz Fahrerhaus (an den Haltegriffen)", eur: 20 },
-  { label: "Tür-Organizer: 2 × Hecktür, 1 × Schiebetür", eur: 40 },
+  { label: tr("2 Faltkisten hinter den Radkästen"), eur: 30 },
+  { label: tr("Filz-Wandtaschen mit Klettband (auf den Filz geklettet)"), eur: 20 },
+  { label: tr("Gepäcknetz Fahrerhaus (an den Haltegriffen)"), eur: 20 },
+  { label: tr("Tür-Organizer: 2 × Hecktür, 1 × Schiebetür"), eur: 40 },
   ...MIKA_COSTS,
 ];
 
@@ -1584,169 +1589,46 @@ export function presetCosts(id: PresetId): { items: CostItem[]; total: number } 
   return { items, total: items.reduce((s, i) => s + i.eur, 0) };
 }
 
-const STAU_TEXT = `Stauraum oben: schmale Dachkantenschränke im Dacheinzug (17 cm tief, 19 cm hoch, ca. 30 l je Meter, Klappen mit Push-Lock) – dort, wo die Wand ab 95 cm nach innen läuft, ist sonst nur Luft. Vorne über dem Durchgang zum Fahrerhaus ein Dachstaufach (1,2 m breit, 19 cm tief) mit Stoffboxen, im Fahrerhaus ein Gepäcknetz unter dem Dachhimmel (Jacken, Schlafsäcke). An den Hecktüren und der Schiebetür Stoff-Organizer an der Türverkleidung (nicht im 3D-Modell).`;
+const STAU_TEXT = tr("Stauraum oben: schmale Dachkantenschränke im Dacheinzug (17 cm tief, 19 cm hoch, ca. 30 l je Meter, Klappen mit Push-Lock) – dort, wo die Wand ab 95 cm nach innen läuft, ist sonst nur Luft. Vorne über dem Durchgang zum Fahrerhaus ein Dachstaufach (1,2 m breit, 19 cm tief) mit Stoffboxen, im Fahrerhaus ein Gepäcknetz unter dem Dachhimmel (Jacken, Schlafsäcke). An den Hecktüren und der Schiebetür Stoff-Organizer an der Türverkleidung (nicht im 3D-Modell).");
 
-const COOLER_TEXT = `Kühlbox: Kompressor Dometic CFF 12 (13 l) steht vorne hinter den Sitzen vor dem Fußende, mit Spanngurt an den Zurrösen. Über ihr liegt weder tags noch nachts etwas – der Deckel geht immer auf, auch wenn das Bett gebaut ist.`;
+const COOLER_TEXT = tr("Kühlbox: Kompressor Dometic CFF 12 (13 l) steht vorne hinter den Sitzen vor dem Fußende, mit Spanngurt an den Zurrösen. Über ihr liegt weder tags noch nachts etwas – der Deckel geht immer auf, auch wenn das Bett gebaut ist.");
 
-const MIKA_BRIDGE_TEXT = `Mika nachts: im Fahrerhaus auf der Mika-Brücke – eine Birkenplatte liegt hinten auf der Beifahrer-Doppelbank auf und steht vorne auf zwei Klappbeinen über dem Fußraum. Mit der Sitzfläche dahinter sind das ca. 0,78 × 0,98 m mit voller Kopfhöhe, kühler als unter dem Bett, und die Langhaare bleiben aus dem Bett. Tagsüber fährt die Platte flach im Stauraum mit; während der Fahrt gehört Mika gesichert in den Laderaum (Geschirr an der Zurröse) oder in eine Box.`;
+const MIKA_BRIDGE_TEXT = tr("Mika nachts: im Fahrerhaus auf der Mika-Brücke – eine Birkenplatte liegt hinten auf der Beifahrer-Doppelbank auf und steht vorne auf zwei Klappbeinen über dem Fußraum. Mit der Sitzfläche dahinter sind das ca. 0,78 × 0,98 m mit voller Kopfhöhe, kühler als unter dem Bett, und die Langhaare bleiben aus dem Bett. Tagsüber fährt die Platte flach im Stauraum mit; während der Fahrt gehört Mika gesichert in den Laderaum (Geschirr an der Zurröse) oder in eine Box.");
+
+const MIKA_BRIDGE_BOX_TEXT = tr("Mika nachts: im Fahrerhaus auf der Mika-Brücke – eine Birkenplatte liegt hinten auf der Beifahrer-Doppelbank auf und steht vorne auf zwei Klappbeinen über dem Fußraum. Mit der Sitzfläche dahinter sind das ca. 0,78 × 0,98 m mit voller Kopfhöhe, kühler als unter dem Bett, und die Langhaare bleiben aus dem Bett. Tagsüber fährt die Platte flach im Stauraum mit; während der Fahrt sitzt Mika in seiner Transportbox.");
 
 const DESCRIPTIONS: Record<PresetId, string> = {
-  klappsofa: `KONZEPT
-Tag: Sofa quer in Fahrtrichtung (Sitzhöhe ca. 50 cm), Boden vorne komplett frei für den Hund (ca. 1,1 × 1,56 m bis zur Sitzreihe).
-Nacht: Kamm-Bettauszug fährt 800 mm nach vorne (die Lamellen laufen zwischen den festen Lamellen), Polster umlegen → Bett 1,81 × 1,56 m über die ganze Breite. Der Hund liegt nachts unter dem Auszug (lichte Höhe ca. 35 cm, Seiten offen) oder vorne im Fußraum.
-Heck (Hecktüren auf): Küche mit Doppelauszug links (oben Induktion, unten Töpfe), Spülenauszug Mitte (Spüle, 10 l Frisch-, 5 l Grauwasser, Pumpe), zwei Vorratsschubladen rechts. Kochfeld ca. 88 cm über der Straße.
-Powerstation: vorne im Heckmodul auf einem Vollauszug, Zugang vom Wohnraum bzw. durch die Schiebetür; mit XT60-Schnellkupplung abstecken und am Griff herausheben.
-Tisch: an einer Wandschiene links, nachts nach oben eingehängt.`,
-  laengssofa: `KONZEPT
-Tag: Längssofa an der linken Wand (Sitztiefe ca. 50 cm), Tisch an der Wandschiene rechts. Hund liegt rechts vorne an der Schiebetür (Boden frei ca. 0,7 × 1,4 m plus Einstieg).
-Nacht: Querauszug fährt 600 mm aus dem Sofa zur Fahrzeugmitte, dazu Liegefläche auf dem Technikschrank rechts → Bett 1,80 m lang, hinten volle Breite 1,56 m; am Fußende rechts 36 cm schmaler, weil der Einstieg an der Schiebetür frei bleibt. Hund schläft unter dem Auszug (ca. 35 cm) oder im Einstieg.
-Heck: gleiche Heckküche wie Preset 1 (Doppelauszug Kochen, Spülenauszug, Vorratsschubladen), darüber eine feste Liegefläche.
-Powerstation: im Technikschrank rechts auf einem Auszug, der direkt in die Schiebetüröffnung fährt – am leichtesten erreichbar von außen; Landstrom-FI und Sicherungen dahinter.
-Sofa: zwei große Schubladen zur Fahrzeugmitte.`,
-  rocknroll: `KONZEPT
-Tag: Sitzbank mit Blick nach hinten (Sitzhöhe ca. 50 cm) und breiter Tisch zwischen Bank und Heckküche – eine echte Sitzgruppe. Der Hund hat vorne eine eigene Hundehöhle (ca. 1,28 × 0,45 m überdacht, lichte Höhe ca. 35 cm, davor bis zur Sitzreihe weitere ca. 18 cm frei).
-Nacht: Tisch auf Betthöhe absenken, Lehne nach vorne auf die Hundehöhle klappen, Füllpolster einlegen → Bett über die Hundehöhle, ca. 2,0 m lang; hinten und am Tisch volle Breite 1,56 m, ab der Bank 1,29 m (Einstieg an der Schiebetür bleibt frei). Der Hund bleibt nachts an seinem Platz.
-Heck: gleiche Heckküche wie Preset 1.
-Powerstation: in der Bank auf einem Auszug zur Schiebetür hin.`,
-  festbett: `KONZEPT – Bett bleibt immer gebaut, gelebt wird draußen
-Für zwei, die im Sommer unterwegs sind: abends kein Umbau, keine Polster schieben. Das Bett ist fest: 1,80 m lang, vom Kopfende bis zur Schiebetür 1,56 m breit, am Fußende 1,29 m (die Schiebetür bleibt frei).
-Tag: Rückenrolle an die Bettkante, Schiebetür auf → Sofa mit Blick nach draußen, Füße im Einstieg. Klapptisch an der Wandschiene rechts. Bei schönem Wetter sitzt ihr draußen: zwei Campingstühle und ein Tisch liegen in der Garage unter der Bettklappe (Gasdruckfedern).
-Heck: Küche wie Preset 1 (Doppelauszug mit Induktion, Spülenauszug mit 10 l frisch / 5 l grau, Vorrat) – gekocht wird unter der offenen Hecktür.
-Unter dem Bett an der Schiebetür: die Powerstation auf einem Auszug direkt in den Einstieg (auch von draußen erreichbar, mit XT60 abstecken und herausheben), daneben ein Schuh-/Kleinkramauszug. Kleidung in Packwürfeln unter der großen Bettklappe – dort ist Platz für zwei Taschen plus Campingstühle und Tisch.
-Kühlbox: Kompressor Dometic CFF 12 hinter dem Fahrersitz, Deckel nach oben frei.
-Collie: schläft im Fahrerhaus auf der Beifahrer-Doppelsitzbank (Schondecke, ca. 0,9 × 0,5 m) oder im Fußraum davor – kühler und luftiger als unter einem Bett, und die Langhaare bleiben aus dem Bett. Vorne vor dem Bett steht der Napfplatz auf einer abwaschbaren Gummimatte. Tagsüber ist er mit euch draußen.
-Grenze: Bei Dauerregen gibt es drinnen nur das Bett als Sitzplatz.`,
-  boxen: `KONZEPT – reversibel, keine Löcher im Blech, günstigstes Preset
-Zwei frei stehende Boxen, mit Spanngurten an den vorhandenen Zurrösen gehalten (für die Wohnmobil-Zulassung zusätzlich mit je 4 Schrauben in die Zurrösen-Gewinde – kein Bohren). In ca. 15 Minuten ist alles draußen und der Wagen wieder ein Transporter.
-Küchenbox hinten (84 × 65 cm): Spülenauszug mit 10 l frisch, 5 l grau, Pumpe; daneben Kochauszug mit Induktion und darunter Vorrat. Kochen unter der offenen Hecktür.
-Sitzbox vorne links (56 × 60 cm): Sitz mit Rückenkissen, darunter Powerstation auf Auszug zum Gang.
-Klappbett: Die hintere Bettplatte liegt lose auf der Küchenbox und zwei Böcken auf den Radkästen. Tagsüber liegen die beiden Klappteile gestapelt darauf, die gefaltete Klappmatratze ist die Rückenlehne → Sofa hinten mit Blick nach vorne, dazu ein frei stehender Campingtisch (den man auch draußen nutzt). Nachts: Klappteil 1 über die Radkästen, Klappteil 2 mit vier Klappbeinen nach vorne, Matratze auslegen → 1,80 m lang, hinten 1,56 m breit, vorne 1,29 m (Schiebetür bleibt frei).
-Collie: tagsüber der ganze Gang und Boden vorne. Nachts schläft er im Fahrerhaus auf der Beifahrerbank (Schondecke) oder unter Klappteil 2 (35 cm hoch, vorne offen – zum Liegen reicht es, aufsetzen kann er sich dort nicht).
-Ohne Blechausschnitt: keine Dachhaube, keine Aufstellfenster. Im Sommer schlaft ihr mit offener Schiebetür bzw. angelehnten Hecktüren hinter magnetischen Moskitonetzen, dazu Lüftungsgitter in den Fahrerhaus-Seitenscheiben und ein 12-V-Lüfter. Strom über einen 200-W-Solarkoffer, der im Schatten des Autos nicht mitbrät. Nachteil: Bei Regen oder auf unsicheren Stellplätzen bleiben die Türen zu, dann wird es zu dritt schnell warm und stickig – das ist die ehrliche Schwäche dieses Presets.`,
-  baenke: `KONZEPT – vier Sitzplätze, der Hund schläft unter dem Bett
-Tag: zwei Längsbänke gegenüber (Sitzhöhe ca. 50 cm), links 1,10 m lang, rechts 0,71 m (endet vor der Schiebetür). Dazwischen ein 44 cm Gang mit Tisch 52 × 55 cm auf einem Steckbein. Mit Besuch sitzt man zu viert, versetzt gegenüber.
-Nacht: Tischplatte auf Betthöhe legen (sie ist Einlegeplatte 1), Einlegeplatte 2 und Fußteil rechts einstecken, Füllpolster rein → Bett 1,80 m lang, hinten und in der Mitte 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei).
-Collie: tagsüber liegt er im Gang und vorne vor den Sitzen. Nachts wird der Gang zur Höhle unter den Einlegeplatten (44 cm breit, 35 cm hoch, nach vorne offen). Für einen ausgewachsenen Collie ist das eng – wenn es ihm dort zu warm oder zu knapp ist, schläft er im Fahrerhaus auf der Beifahrerbank.
-Heck: gleiche Heckküche wie Preset 1 (Doppelauszug Kochen, Spülenauszug mit 10 l, Vorrat), darüber feste Liegefläche.
-Powerstation: in der linken Bank vorne auf einem Vollauszug zum Gang, dahinter Sicherungen, XT60 und Landstrom-FI. Rechte Bank: Hundeschublade und Schuhauszug zur Schiebetür.`,
-  querstau: `KONZEPT – Preset 1, aber jeder Winkel wird Stauraum
-Wohnen und Schlafen wie Preset 1: Sofa quer in Fahrtrichtung, nachts fährt der Kamm-Bettauszug 800 mm nach vorne → Bett 1,81 × 1,56 m.
-${STAU_TEXT}
-Dachkantenschränke: links 1,38 m (bis zum Dachstaufach), rechts 0,99 m (endet vor der Schiebetür). Über der Sofalehne bleibt der Dacheinzug frei, damit beim Sitzen niemand den Kopf anstößt.
-Filz-Wandtaschen: rechts über der Matratze zwischen Fenster und Schiebetür (Handy, Brille, Buch).
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: der ganze Boden vorne bis zur Sitzreihe ist frei, Liegematte 70 × 105 cm, darüber über 1 m Luft.`,
-  laengsstau: `KONZEPT – Preset 2 mit Hochschrank hinter dem Fahrersitz
-Wohnen und Schlafen wie Preset 2: Längssofa links, nachts fährt der Querauszug 600 mm zur Mitte → Bett 1,80 m lang.
-Neu: Hochschrank hinter dem Fahrersitz (48 × 27 cm, 1,12 m hoch) – der schmale Spalt zwischen Sofa-Ende und Fahrersitz wird zum Kleiderschrank. Unten ein Apothekerauszug über die volle Höhe mit drei Fachböden, der 40 cm in den Gang fährt (Kleidung für zwei in Packwürfeln, Jacken). Darüber im Dacheinzug ein Oberfach mit Klappe.
-${STAU_TEXT}
-Dachkantenschränke: links nur über dem Heckbett (0,69 m, über dem Sofa bleibt Kopffreiheit), rechts 1,41 m über Bett und Tisch bis vor die Schiebetür.
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: Gang vom Seitenkasten bis vor die Sitzreihe, Liegematte 59 × 89 cm, darüber nur der Tisch in 70 cm Höhe.`,
-  baenkestau: `KONZEPT – Preset 6 mit Stauraum oben und Mika im Fahrerhaus
-Wohnen und Schlafen wie Preset 6: zwei Längsbänke gegenüber, Tischplatte und Einlegeplatten werden nachts zum Bett 1,80 m.
-${STAU_TEXT}
-Dachkantenschränke nur über dem Heckbett (je 0,69 m) – über den Bänken lehnt ihr mit dem Kopf an der Wand, dort bleibt der Dacheinzug frei.
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: vorne zwischen Bank links und Schiebetür, Liegematte 71 × 66 cm, dazu der Gang zwischen den Bänken. Die enge Gasse unter den Einlegeplatten (Preset 6) braucht er nachts nicht mehr.`,
-  rollrost: `KONZEPT – eine lange Bank für drei, Rollrost statt Auszug
-Tag: Längsbank an der linken Wand (Sitzhöhe ca. 50 cm, 1,10 m lang, drei Plätze nebeneinander), gegenüber der Tisch an der Wandschiene rechts über dem Seitenkasten. Der Gang dazwischen (44 cm, vorne bis 72 cm) gehört Mika.
-Nacht: zwei Rollroste (Latten auf Gurtband) werden vom Seitenkasten abgerollt und auf zwei Leisten über den Gang gelegt, Gang- und Fußteilmatratze drauf → Bett 1,80 m lang, hinten und über dem Gang 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei). Kein Auszug, keine Schienen: billig, leicht und kaum etwas kann klemmen.
-Heck: gleiche Heckküche wie Preset 1.
-Powerstation: in der Bank vorne auf einem Vollauszug zum Gang. Seitenkasten rechts mit Schuhfach zur Schiebetür.
-${STAU_TEXT}
-Dachkantenschränke: links über dem Heckbett (0,69 m), rechts 1,41 m über Bett und Tisch.
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: der Gang zwischen Bank und Seitenkasten bis vor die Sitzreihe, Liegematte 60 × 90 cm.`,
-  boxenstau: `KONZEPT – Preset 5 (reversibel, keine Löcher im Blech) mit mehr Stauraum
-Küchenbox, Sitzbox und Klappbett wie Preset 5; alles bleibt in ca. 15 Minuten ausbaubar.
-Dazu ohne Bohren: zwei Faltkisten hinter den Radkästen unter der hinteren Bettplatte, Filz-Wandtaschen mit Klettband auf dem Wandfilz links und rechts über der Matratze, ein Gepäcknetz im Fahrerhaus an den Haltegriffen und Stoff-Organizer an den Türverkleidungen (Hecktüren und Schiebetür). Dachkantenschränke und Dachstaufach gibt es hier bewusst nicht – sie bräuchten Nietmuttern im Blech.
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: der ganze Gang und Boden vorne, Liegematte 70 × 90 cm. Der Platz unter Klappteil 2 bleibt als Ausweichplatz, falls es im Fahrerhaus zu warm wird.`,
-  dinette: `KONZEPT – Rock'n'Roll-Sitzgruppe, die Hundehöhle wird zum Stauraum-Podest
-Wohnen und Schlafen wie Preset 3: Bank mit Blick nach hinten und breiter Tisch, nachts Tisch absenken und Lehne nach vorne klappen → Bett ca. 2,0 m.
-Neu: Statt der Hundehöhle steht vorne ein Podest. Zwei Querschubladen (je 39 cm breit, 68 cm tief) fahren 45 cm in die Schiebetüröffnung – von draußen erreichbar (Schuhe, Werkzeug, Kleidung). Dahinter eine Tiefbox unter dem Deckel mit Mikas Futtertonne (15 l) und dem Reserve-Kanister (10 l). Nachts liegt die Lehne wie gehabt auf dem Podest.
-${STAU_TEXT}
-Dachkantenschränke: links und rechts nur über dem Kopfende hinten (je 0,49 m).
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: unter dem Tisch zwischen Küche und Bank, Liegematte 79 × 45 cm mit 66 cm Luft bis zur Tischplatte; das linke Tischbein steht dafür in Flucht der Radkasten-Blende.`,
-  hochbett: `KONZEPT – Hochbett, das gebaut bleibt, und darunter eine Garage
-Für Sommertage, an denen ihr draußen lebt: Das Bett liegt auf 56 cm (Matratzenoberkante ca. 68 cm) und bleibt gebaut. Das Fußteil besteht aus zwei Platten mit Matratzenstück: Die linke liegt tagsüber oben auf dem Bett, die rechte ist tagsüber eine Sitzbank (Sitzhöhe 50 cm, 43 × 50 cm) mit Einhängetisch an der linken Wand. Abends die Bank auf Betthöhe heben, die linke Platte daneben legen, zwei Klappbeine ausklappen – fertig. Bett 1,80 m lang, hinten 1,54 m breit, am Fußende 1,28 m (Schiebetür bleibt frei).
-Darunter: hinten die Heckküche wie Preset 1 (Induktion, Spüle, 10 l frisch / 5 l grau, Vorrat). Darüber ein 16 cm hohes Flachfach von der Hecktür aus für Campingstühle, Tisch und Packwürfel. Vorne eine Garage mit zwei Schwerlast-Auszügen nach vorne: Kompressor-Kühlbox Dometic CFF 12 (Deckel öffnet vor der Bettkante, Tag und Nacht – Mikas Höhle liegt daneben) und Powerstation (mit XT60 abstecken und herausheben).
-Mika nachts: in der Höhle unter dem Fußteil links – Hundebett 46 × 48 cm, 45 cm Luft bis zur Platte, nach vorne offen; zum Ausstrecken hat er den Boden bis zur Sitzreihe davor. Er liegt direkt neben euch, nur eine Etage tiefer.
-Mika tagsüber: vorne links bis zur Sitzreihe (Liegematte 50 × 76 cm, darüber nur der Tisch in 70 cm Höhe), daneben die Sitzbank.
-Grenze: Über der Matratze bleiben nur ca. 48 cm – aufsetzen im Bett geht nicht, Lesen nur liegend. Drinnen sitzt tagsüber nur eine Person bequem auf der Bank; das passt, wenn ihr wirklich draußen lebt.`,
-  tuerkueche: `KONZEPT – gekocht wird draußen an der Schiebetür
-Die Küche sitzt nicht im Heck, sondern als Block vorne rechts unter dem Fußteil. Ein Schwerlast-Auszug fährt 45 cm aus der Schiebetür: außen das Induktionsfeld, innen die Spüle, darunter 10 l frisch (liegend, mit Hahn) und 5 l grau. Ihr steht draußen auf der Bordsteinseite, Mika liegt daneben, die Hecktür bleibt zu.
-Tag: Das Fußteil (Platte mit festgeklettetem Matratzenstück, 0,63 × 1,20 m) ist am Bettkasten angeschlagen und steht hochgeklappt als Rückenlehne. Ihr sitzt auf dem Heckbett mit Blick aus der offenen Hecktür, davor ein Betttisch (60 × 38 cm, Klappfüße stehen auf der Matratze). Vorne bleibt der Boden frei.
-Nacht: Fußteil nach vorne klappen (liegt auf der Türküche und zwei Klappbeinen) – ein Handgriff, keine Polster schieben. Bett 1,80 m lang, hinten 1,56 m breit, am Fußende 1,20 m (das Klappteil muss beim Hochklappen unter dem Dacheinzug bleiben).
-Heck: statt Küche zwei große Kleiderschubladen (Packwürfel für zwei) und die Powerstation auf einem Auszug zur Hecktür. Im Bettkasten davor eine Schuhschublade und ein Reservekanister.
-${STAU_TEXT}
-Dachkantenschränke: links und rechts über dem Heckbett (je 1,11 m).
-${COOLER_TEXT}
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: vorne links neben der Türküche, Liegematte 55 × 65 cm, dazu der Gang zur Schiebetür.`,
-  dachzelt: `KONZEPT – geschlafen wird auf dem Dach, der Laderaum ist Lager und Mikas Zimmer
-Der einfachste Umbau überhaupt: Hartschalen-Dachzelt entriegeln, es stellt sich mit Gasdruckfedern in ca. 1 Minute auf, Bettzeug bleibt drin. Liegefläche ca. 2,08 × 1,36 m auf 6-cm-Matratze, Fenster mit Moskitonetz auf allen Seiten. Teleskopleiter nachts am Heck.
-Innen braucht es dann kein Bett: hinten die Heckküche wie Preset 1 mit einer Ablage darüber; auf der Ablage stehen eine Eurobox und die Kompressor-Kühlbox Dometic CFF 12 (13 l, Deckel oben frei – von der Hecktür und von innen erreichbar, Tag und Nacht), links hinter dem Fahrersitz ein Regal bis 93 cm mit Euroboxen und der Powerstation auf einem Auszug, rechts über dem Radkasten eine Sitzkiste für zwei (Sitztiefe 38 cm) mit Rückenkissen, Klapptisch und Schuhfach zur Schiebetür.
-Mika: tagsüber liegt er zwischen Radkasten und Sitzkiste (Matte 87 × 45 cm, über ihm nur der Klapptisch in 70 cm Höhe), nachts hat er den Boden vorne für sich (Hundebett 56 × 60 cm, Fenster offen mit Fliegengitter). Eine Leiter schafft er nicht – er schläft also eine Etage unter euch. Wenn er das nicht mag, ist dieses Preset nichts für euch.
-Grenzen: deutlich über Budget (Zelt ca. 2.300 €). Dachlast: Zelt ca. 60–70 kg plus Träger; zulässig sind beim Proace City laut Herstellerangaben ca. 100 kg bei der Fahrt – im Fahrzeugschein/Handbuch prüfen. Das Auto wird ca. 35 cm höher (Tiefgaragen!), braucht etwas mehr Sprit und ist bei Wind lauter. Keine Dachhaube und kein Dach-Solar möglich, deshalb Solarkoffer.`,
-  transportbox: `KONZEPT – Mika fährt gesichert, nachts verschwindet seine Box
-Tagsüber steht vorne links eine klappbare Alu-Transportbox (ca. 90 × 63 × 70 cm, innen Liegematte 60 × 85 cm), mit Gurten an den Zurrösen. Darin ist Mika bei der Fahrt gesichert und hat seinen Rückzugsort. Abends klappt ihr sie auf 10 cm zusammen, sie liegt dann flach unter dem Fußteil.
-Bett: hinten 1,17 m fest über Küche und Gestell. Das Fußteil (zwei Platten + Matratzenstück) liegt tagsüber gestapelt auf dem Heckbett und wird abends vorne auf zwei Klappbeine gelegt → 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m.
-Stauraum ohne Schreinerei: Zwischen den Radkästen ein Alu-Profilgestell mit Gleitboden. Links rutscht eine Eurobox (Kleidung) nach vorne heraus, rechts die Powerstation auf einem Vollauszug. Euroboxen packt ihr zu Hause und stellt sie nur noch hinein. Tagsüber steht vor dem Heckbett ein Stecktisch auf einem Bein in einer Bodenhülse.
-Heck: Küche wie Preset 1.
-${COOLER_TEXT}
-${MIKA_BRIDGE_TEXT.replace("während der Fahrt gehört Mika gesichert in den Laderaum (Geschirr an der Zurröse) oder in eine Box.", "während der Fahrt sitzt Mika in seiner Transportbox.")}
-Hinweis: Klappbare Alu-Boxen sind nicht crashgetestet. Eine geprüfte Box (z. B. nach ISO 27955 bzw. mit Crashtest des Herstellers) kostet ca. 700–1.000 € und lässt sich nicht falten – dann bleibt sie auch nachts stehen und das Fußteil wird schmaler.`,
-  draussen: `KONZEPT – Wohnzimmer unter der Markise, im Auto wird nur geschlafen
-Die Küche ist eine Kiste (60 × 40 × 33 cm: Induktion, Spüleneinsatz, 10 l frisch, 5 l grau, Pumpe). Tagsüber steht sie draußen auf dem Campingtisch unter der 2,6-m-Markise an der Schiebetür, nachts unter dem Fußteil. Kochdunst, Hitze und Krümel bleiben draußen.
-Außendusche: 12-V-Duschpumpe am Zweitkanister (in der Sonne warm), geduscht wird an der offenen Schiebetür unter der Markise – nach Strand oder See auch für Mika.
-Bett: hinten 1,17 m fest. Das Fußteil (zwei Platten + Matratzenstück) liegt tagsüber auf dem Heckbett und kommt abends vorne auf zwei Klappbeine → 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m.
-Heck: zwei große Kleiderschubladen und die Powerstation auf einem Auszug zur Hecktür. Im Bettkasten davor Schuhschublade und Reservekanister. Für Regentage ein Stecktisch vor dem Heckbett.
-${STAU_TEXT}
-Dachkantenschränke: links und rechts über dem Heckbett (je 1,11 m).
-${COOLER_TEXT}
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: vorne links bis zur Sitzreihe (Liegematte 59 × 66 cm, daneben steht die Kühlbox), draußen der Schatten unter der Markise.
-Grenze: Die Markise ist der Kostentreiber (ca. 650 €). Ein Tarp an der Dachreling (ca. 100 €) statt Markise spart ca. 550 €.`,
-  sofaklapp: `KONZEPT – die linke Betthälfte wird tagsüber zur Sofalehne
-Tag: Die linke Betthälfte (47 cm breit, 1,80 m lang, Matratze festgeklettet) ist an einem Klavierband angeschlagen und steht hochgeklappt in der Bettmitte. Davor ein 72 cm tiefes Tagesbett mit Blick aus der offenen Schiebetür – Lümmeln, Lesen, Füße hochlegen. An der linken Wand bleibt eine 45 cm breite Gasse bis zur Sitzreihe: Mikas Platz, und das linke Fenster bleibt frei.
-Nacht: Betthälfte herunterklappen (zwei Klappbeine), Füllpolster in die Mitte legen → Bett 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei). Ein Handgriff statt Polster-Puzzle.
-Unter dem Tagesbett: zwei Schubladen zur Gasse (Kleidung, Mikas Sachen) und die Powerstation auf einem Auszug in die Schiebetür. Tisch an einer Wandschiene rechts vor dem Tagesbett. Heck: Küche wie Preset 1.
-${STAU_TEXT}
-Dachkantenschränke: links über die volle Länge (über der Gasse), rechts 1,41 m bis vor die Schiebetür.
-${COOLER_TEXT}
-${MIKA_BRIDGE_TEXT}
-Mika tagsüber: in der Gasse an der linken Wand, Liegematte 45 × 90 cm, darüber volle Höhe.`,
+  klappsofa: tr("KONZEPT\nTag: Sofa quer in Fahrtrichtung (Sitzhöhe ca. 50 cm), Boden vorne komplett frei für den Hund (ca. 1,1 × 1,56 m bis zur Sitzreihe).\nNacht: Kamm-Bettauszug fährt 800 mm nach vorne (die Lamellen laufen zwischen den festen Lamellen), Polster umlegen → Bett 1,81 × 1,56 m über die ganze Breite. Der Hund liegt nachts unter dem Auszug (lichte Höhe ca. 35 cm, Seiten offen) oder vorne im Fußraum.\nHeck (Hecktüren auf): Küche mit Doppelauszug links (oben Induktion, unten Töpfe), Spülenauszug Mitte (Spüle, 10 l Frisch-, 5 l Grauwasser, Pumpe), zwei Vorratsschubladen rechts. Kochfeld ca. 88 cm über der Straße.\nPowerstation: vorne im Heckmodul auf einem Vollauszug, Zugang vom Wohnraum bzw. durch die Schiebetür; mit XT60-Schnellkupplung abstecken und am Griff herausheben.\nTisch: an einer Wandschiene links, nachts nach oben eingehängt."),
+  laengssofa: tr("KONZEPT\nTag: Längssofa an der linken Wand (Sitztiefe ca. 50 cm), Tisch an der Wandschiene rechts. Hund liegt rechts vorne an der Schiebetür (Boden frei ca. 0,7 × 1,4 m plus Einstieg).\nNacht: Querauszug fährt 600 mm aus dem Sofa zur Fahrzeugmitte, dazu Liegefläche auf dem Technikschrank rechts → Bett 1,80 m lang, hinten volle Breite 1,56 m; am Fußende rechts 36 cm schmaler, weil der Einstieg an der Schiebetür frei bleibt. Hund schläft unter dem Auszug (ca. 35 cm) oder im Einstieg.\nHeck: gleiche Heckküche wie Preset 1 (Doppelauszug Kochen, Spülenauszug, Vorratsschubladen), darüber eine feste Liegefläche.\nPowerstation: im Technikschrank rechts auf einem Auszug, der direkt in die Schiebetüröffnung fährt – am leichtesten erreichbar von außen; Landstrom-FI und Sicherungen dahinter.\nSofa: zwei große Schubladen zur Fahrzeugmitte."),
+  rocknroll: tr("KONZEPT\nTag: Sitzbank mit Blick nach hinten (Sitzhöhe ca. 50 cm) und breiter Tisch zwischen Bank und Heckküche – eine echte Sitzgruppe. Der Hund hat vorne eine eigene Hundehöhle (ca. 1,28 × 0,45 m überdacht, lichte Höhe ca. 35 cm, davor bis zur Sitzreihe weitere ca. 18 cm frei).\nNacht: Tisch auf Betthöhe absenken, Lehne nach vorne auf die Hundehöhle klappen, Füllpolster einlegen → Bett über die Hundehöhle, ca. 2,0 m lang; hinten und am Tisch volle Breite 1,56 m, ab der Bank 1,29 m (Einstieg an der Schiebetür bleibt frei). Der Hund bleibt nachts an seinem Platz.\nHeck: gleiche Heckküche wie Preset 1.\nPowerstation: in der Bank auf einem Auszug zur Schiebetür hin."),
+  festbett: tr("KONZEPT – Bett bleibt immer gebaut, gelebt wird draußen\nFür zwei, die im Sommer unterwegs sind: abends kein Umbau, keine Polster schieben. Das Bett ist fest: 1,80 m lang, vom Kopfende bis zur Schiebetür 1,56 m breit, am Fußende 1,29 m (die Schiebetür bleibt frei).\nTag: Rückenrolle an die Bettkante, Schiebetür auf → Sofa mit Blick nach draußen, Füße im Einstieg. Klapptisch an der Wandschiene rechts. Bei schönem Wetter sitzt ihr draußen: zwei Campingstühle und ein Tisch liegen in der Garage unter der Bettklappe (Gasdruckfedern).\nHeck: Küche wie Preset 1 (Doppelauszug mit Induktion, Spülenauszug mit 10 l frisch / 5 l grau, Vorrat) – gekocht wird unter der offenen Hecktür.\nUnter dem Bett an der Schiebetür: die Powerstation auf einem Auszug direkt in den Einstieg (auch von draußen erreichbar, mit XT60 abstecken und herausheben), daneben ein Schuh-/Kleinkramauszug. Kleidung in Packwürfeln unter der großen Bettklappe – dort ist Platz für zwei Taschen plus Campingstühle und Tisch.\nKühlbox: Kompressor Dometic CFF 12 hinter dem Fahrersitz, Deckel nach oben frei.\nCollie: schläft im Fahrerhaus auf der Beifahrer-Doppelsitzbank (Schondecke, ca. 0,9 × 0,5 m) oder im Fußraum davor – kühler und luftiger als unter einem Bett, und die Langhaare bleiben aus dem Bett. Vorne vor dem Bett steht der Napfplatz auf einer abwaschbaren Gummimatte. Tagsüber ist er mit euch draußen.\nGrenze: Bei Dauerregen gibt es drinnen nur das Bett als Sitzplatz."),
+  boxen: tr("KONZEPT – reversibel, keine Löcher im Blech, günstigstes Preset\nZwei frei stehende Boxen, mit Spanngurten an den vorhandenen Zurrösen gehalten (für die Wohnmobil-Zulassung zusätzlich mit je 4 Schrauben in die Zurrösen-Gewinde – kein Bohren). In ca. 15 Minuten ist alles draußen und der Wagen wieder ein Transporter.\nKüchenbox hinten (84 × 65 cm): Spülenauszug mit 10 l frisch, 5 l grau, Pumpe; daneben Kochauszug mit Induktion und darunter Vorrat. Kochen unter der offenen Hecktür.\nSitzbox vorne links (56 × 60 cm): Sitz mit Rückenkissen, darunter Powerstation auf Auszug zum Gang.\nKlappbett: Die hintere Bettplatte liegt lose auf der Küchenbox und zwei Böcken auf den Radkästen. Tagsüber liegen die beiden Klappteile gestapelt darauf, die gefaltete Klappmatratze ist die Rückenlehne → Sofa hinten mit Blick nach vorne, dazu ein frei stehender Campingtisch (den man auch draußen nutzt). Nachts: Klappteil 1 über die Radkästen, Klappteil 2 mit vier Klappbeinen nach vorne, Matratze auslegen → 1,80 m lang, hinten 1,56 m breit, vorne 1,29 m (Schiebetür bleibt frei).\nCollie: tagsüber der ganze Gang und Boden vorne. Nachts schläft er im Fahrerhaus auf der Beifahrerbank (Schondecke) oder unter Klappteil 2 (35 cm hoch, vorne offen – zum Liegen reicht es, aufsetzen kann er sich dort nicht).\nOhne Blechausschnitt: keine Dachhaube, keine Aufstellfenster. Im Sommer schlaft ihr mit offener Schiebetür bzw. angelehnten Hecktüren hinter magnetischen Moskitonetzen, dazu Lüftungsgitter in den Fahrerhaus-Seitenscheiben und ein 12-V-Lüfter. Strom über einen 200-W-Solarkoffer, der im Schatten des Autos nicht mitbrät. Nachteil: Bei Regen oder auf unsicheren Stellplätzen bleiben die Türen zu, dann wird es zu dritt schnell warm und stickig – das ist die ehrliche Schwäche dieses Presets."),
+  baenke: tr("KONZEPT – vier Sitzplätze, der Hund schläft unter dem Bett\nTag: zwei Längsbänke gegenüber (Sitzhöhe ca. 50 cm), links 1,10 m lang, rechts 0,71 m (endet vor der Schiebetür). Dazwischen ein 44 cm Gang mit Tisch 52 × 55 cm auf einem Steckbein. Mit Besuch sitzt man zu viert, versetzt gegenüber.\nNacht: Tischplatte auf Betthöhe legen (sie ist Einlegeplatte 1), Einlegeplatte 2 und Fußteil rechts einstecken, Füllpolster rein → Bett 1,80 m lang, hinten und in der Mitte 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei).\nCollie: tagsüber liegt er im Gang und vorne vor den Sitzen. Nachts wird der Gang zur Höhle unter den Einlegeplatten (44 cm breit, 35 cm hoch, nach vorne offen). Für einen ausgewachsenen Collie ist das eng – wenn es ihm dort zu warm oder zu knapp ist, schläft er im Fahrerhaus auf der Beifahrerbank.\nHeck: gleiche Heckküche wie Preset 1 (Doppelauszug Kochen, Spülenauszug mit 10 l, Vorrat), darüber feste Liegefläche.\nPowerstation: in der linken Bank vorne auf einem Vollauszug zum Gang, dahinter Sicherungen, XT60 und Landstrom-FI. Rechte Bank: Hundeschublade und Schuhauszug zur Schiebetür."),
+  querstau: tr("KONZEPT – Preset 1, aber jeder Winkel wird Stauraum\nWohnen und Schlafen wie Preset 1: Sofa quer in Fahrtrichtung, nachts fährt der Kamm-Bettauszug 800 mm nach vorne → Bett 1,81 × 1,56 m.\n{0}\nDachkantenschränke: links 1,38 m (bis zum Dachstaufach), rechts 0,99 m (endet vor der Schiebetür). Über der Sofalehne bleibt der Dacheinzug frei, damit beim Sitzen niemand den Kopf anstößt.\nFilz-Wandtaschen: rechts über der Matratze zwischen Fenster und Schiebetür (Handy, Brille, Buch).\n{1}\nMika tagsüber: der ganze Boden vorne bis zur Sitzreihe ist frei, Liegematte 70 × 105 cm, darüber über 1 m Luft.", STAU_TEXT, MIKA_BRIDGE_TEXT),
+  laengsstau: tr("KONZEPT – Preset 2 mit Hochschrank hinter dem Fahrersitz\nWohnen und Schlafen wie Preset 2: Längssofa links, nachts fährt der Querauszug 600 mm zur Mitte → Bett 1,80 m lang.\nNeu: Hochschrank hinter dem Fahrersitz (48 × 27 cm, 1,12 m hoch) – der schmale Spalt zwischen Sofa-Ende und Fahrersitz wird zum Kleiderschrank. Unten ein Apothekerauszug über die volle Höhe mit drei Fachböden, der 40 cm in den Gang fährt (Kleidung für zwei in Packwürfeln, Jacken). Darüber im Dacheinzug ein Oberfach mit Klappe.\n{0}\nDachkantenschränke: links nur über dem Heckbett (0,69 m, über dem Sofa bleibt Kopffreiheit), rechts 1,41 m über Bett und Tisch bis vor die Schiebetür.\n{1}\nMika tagsüber: Gang vom Seitenkasten bis vor die Sitzreihe, Liegematte 59 × 89 cm, darüber nur der Tisch in 70 cm Höhe.", STAU_TEXT, MIKA_BRIDGE_TEXT),
+  baenkestau: tr("KONZEPT – Preset 6 mit Stauraum oben und Mika im Fahrerhaus\nWohnen und Schlafen wie Preset 6: zwei Längsbänke gegenüber, Tischplatte und Einlegeplatten werden nachts zum Bett 1,80 m.\n{0}\nDachkantenschränke nur über dem Heckbett (je 0,69 m) – über den Bänken lehnt ihr mit dem Kopf an der Wand, dort bleibt der Dacheinzug frei.\n{1}\nMika tagsüber: vorne zwischen Bank links und Schiebetür, Liegematte 71 × 66 cm, dazu der Gang zwischen den Bänken. Die enge Gasse unter den Einlegeplatten (Preset 6) braucht er nachts nicht mehr.", STAU_TEXT, MIKA_BRIDGE_TEXT),
+  rollrost: tr("KONZEPT – eine lange Bank für drei, Rollrost statt Auszug\nTag: Längsbank an der linken Wand (Sitzhöhe ca. 50 cm, 1,10 m lang, drei Plätze nebeneinander), gegenüber der Tisch an der Wandschiene rechts über dem Seitenkasten. Der Gang dazwischen (44 cm, vorne bis 72 cm) gehört Mika.\nNacht: zwei Rollroste (Latten auf Gurtband) werden vom Seitenkasten abgerollt und auf zwei Leisten über den Gang gelegt, Gang- und Fußteilmatratze drauf → Bett 1,80 m lang, hinten und über dem Gang 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei). Kein Auszug, keine Schienen: billig, leicht und kaum etwas kann klemmen.\nHeck: gleiche Heckküche wie Preset 1.\nPowerstation: in der Bank vorne auf einem Vollauszug zum Gang. Seitenkasten rechts mit Schuhfach zur Schiebetür.\n{0}\nDachkantenschränke: links über dem Heckbett (0,69 m), rechts 1,41 m über Bett und Tisch.\n{1}\nMika tagsüber: der Gang zwischen Bank und Seitenkasten bis vor die Sitzreihe, Liegematte 60 × 90 cm.", STAU_TEXT, MIKA_BRIDGE_TEXT),
+  boxenstau: tr("KONZEPT – Preset 5 (reversibel, keine Löcher im Blech) mit mehr Stauraum\nKüchenbox, Sitzbox und Klappbett wie Preset 5; alles bleibt in ca. 15 Minuten ausbaubar.\nDazu ohne Bohren: zwei Faltkisten hinter den Radkästen unter der hinteren Bettplatte, Filz-Wandtaschen mit Klettband auf dem Wandfilz links und rechts über der Matratze, ein Gepäcknetz im Fahrerhaus an den Haltegriffen und Stoff-Organizer an den Türverkleidungen (Hecktüren und Schiebetür). Dachkantenschränke und Dachstaufach gibt es hier bewusst nicht – sie bräuchten Nietmuttern im Blech.\n{0}\nMika tagsüber: der ganze Gang und Boden vorne, Liegematte 70 × 90 cm. Der Platz unter Klappteil 2 bleibt als Ausweichplatz, falls es im Fahrerhaus zu warm wird.", MIKA_BRIDGE_TEXT),
+  dinette: tr("KONZEPT – Rock'n'Roll-Sitzgruppe, die Hundehöhle wird zum Stauraum-Podest\nWohnen und Schlafen wie Preset 3: Bank mit Blick nach hinten und breiter Tisch, nachts Tisch absenken und Lehne nach vorne klappen → Bett ca. 2,0 m.\nNeu: Statt der Hundehöhle steht vorne ein Podest. Zwei Querschubladen (je 39 cm breit, 68 cm tief) fahren 45 cm in die Schiebetüröffnung – von draußen erreichbar (Schuhe, Werkzeug, Kleidung). Dahinter eine Tiefbox unter dem Deckel mit Mikas Futtertonne (15 l) und dem Reserve-Kanister (10 l). Nachts liegt die Lehne wie gehabt auf dem Podest.\n{0}\nDachkantenschränke: links und rechts nur über dem Kopfende hinten (je 0,49 m).\n{1}\nMika tagsüber: unter dem Tisch zwischen Küche und Bank, Liegematte 79 × 45 cm mit 66 cm Luft bis zur Tischplatte; das linke Tischbein steht dafür in Flucht der Radkasten-Blende.", STAU_TEXT, MIKA_BRIDGE_TEXT),
+  hochbett: tr("KONZEPT – Hochbett, das gebaut bleibt, und darunter eine Garage\nFür Sommertage, an denen ihr draußen lebt: Das Bett liegt auf 56 cm (Matratzenoberkante ca. 68 cm) und bleibt gebaut. Das Fußteil besteht aus zwei Platten mit Matratzenstück: Die linke liegt tagsüber oben auf dem Bett, die rechte ist tagsüber eine Sitzbank (Sitzhöhe 50 cm, 43 × 50 cm) mit Einhängetisch an der linken Wand. Abends die Bank auf Betthöhe heben, die linke Platte daneben legen, zwei Klappbeine ausklappen – fertig. Bett 1,80 m lang, hinten 1,54 m breit, am Fußende 1,28 m (Schiebetür bleibt frei).\nDarunter: hinten die Heckküche wie Preset 1 (Induktion, Spüle, 10 l frisch / 5 l grau, Vorrat). Darüber ein 16 cm hohes Flachfach von der Hecktür aus für Campingstühle, Tisch und Packwürfel. Vorne eine Garage mit zwei Schwerlast-Auszügen nach vorne: Kompressor-Kühlbox Dometic CFF 12 (Deckel öffnet vor der Bettkante, Tag und Nacht – Mikas Höhle liegt daneben) und Powerstation (mit XT60 abstecken und herausheben).\nMika nachts: in der Höhle unter dem Fußteil links – Hundebett 46 × 48 cm, 45 cm Luft bis zur Platte, nach vorne offen; zum Ausstrecken hat er den Boden bis zur Sitzreihe davor. Er liegt direkt neben euch, nur eine Etage tiefer.\nMika tagsüber: vorne links bis zur Sitzreihe (Liegematte 50 × 76 cm, darüber nur der Tisch in 70 cm Höhe), daneben die Sitzbank.\nGrenze: Über der Matratze bleiben nur ca. 48 cm – aufsetzen im Bett geht nicht, Lesen nur liegend. Drinnen sitzt tagsüber nur eine Person bequem auf der Bank; das passt, wenn ihr wirklich draußen lebt."),
+  tuerkueche: tr("KONZEPT – gekocht wird draußen an der Schiebetür\nDie Küche sitzt nicht im Heck, sondern als Block vorne rechts unter dem Fußteil. Ein Schwerlast-Auszug fährt 45 cm aus der Schiebetür: außen das Induktionsfeld, innen die Spüle, darunter 10 l frisch (liegend, mit Hahn) und 5 l grau. Ihr steht draußen auf der Bordsteinseite, Mika liegt daneben, die Hecktür bleibt zu.\nTag: Das Fußteil (Platte mit festgeklettetem Matratzenstück, 0,63 × 1,20 m) ist am Bettkasten angeschlagen und steht hochgeklappt als Rückenlehne. Ihr sitzt auf dem Heckbett mit Blick aus der offenen Hecktür, davor ein Betttisch (60 × 38 cm, Klappfüße stehen auf der Matratze). Vorne bleibt der Boden frei.\nNacht: Fußteil nach vorne klappen (liegt auf der Türküche und zwei Klappbeinen) – ein Handgriff, keine Polster schieben. Bett 1,80 m lang, hinten 1,56 m breit, am Fußende 1,20 m (das Klappteil muss beim Hochklappen unter dem Dacheinzug bleiben).\nHeck: statt Küche zwei große Kleiderschubladen (Packwürfel für zwei) und die Powerstation auf einem Auszug zur Hecktür. Im Bettkasten davor eine Schuhschublade und ein Reservekanister.\n{0}\nDachkantenschränke: links und rechts über dem Heckbett (je 1,11 m).\n{1}\n{2}\nMika tagsüber: vorne links neben der Türküche, Liegematte 55 × 65 cm, dazu der Gang zur Schiebetür.", STAU_TEXT, COOLER_TEXT, MIKA_BRIDGE_TEXT),
+  dachzelt: tr("KONZEPT – geschlafen wird auf dem Dach, der Laderaum ist Lager und Mikas Zimmer\nDer einfachste Umbau überhaupt: Hartschalen-Dachzelt entriegeln, es stellt sich mit Gasdruckfedern in ca. 1 Minute auf, Bettzeug bleibt drin. Liegefläche ca. 2,08 × 1,36 m auf 6-cm-Matratze, Fenster mit Moskitonetz auf allen Seiten. Teleskopleiter nachts am Heck.\nInnen braucht es dann kein Bett: hinten die Heckküche wie Preset 1 mit einer Ablage darüber; auf der Ablage stehen eine Eurobox und die Kompressor-Kühlbox Dometic CFF 12 (13 l, Deckel oben frei – von der Hecktür und von innen erreichbar, Tag und Nacht), links hinter dem Fahrersitz ein Regal bis 93 cm mit Euroboxen und der Powerstation auf einem Auszug, rechts über dem Radkasten eine Sitzkiste für zwei (Sitztiefe 38 cm) mit Rückenkissen, Klapptisch und Schuhfach zur Schiebetür.\nMika: tagsüber liegt er zwischen Radkasten und Sitzkiste (Matte 87 × 45 cm, über ihm nur der Klapptisch in 70 cm Höhe), nachts hat er den Boden vorne für sich (Hundebett 56 × 60 cm, Fenster offen mit Fliegengitter). Eine Leiter schafft er nicht – er schläft also eine Etage unter euch. Wenn er das nicht mag, ist dieses Preset nichts für euch.\nGrenzen: deutlich über Budget (Zelt ca. 2.300 €). Dachlast: Zelt ca. 60–70 kg plus Träger; zulässig sind beim Proace City laut Herstellerangaben ca. 100 kg bei der Fahrt – im Fahrzeugschein/Handbuch prüfen. Das Auto wird ca. 35 cm höher (Tiefgaragen!), braucht etwas mehr Sprit und ist bei Wind lauter. Keine Dachhaube und kein Dach-Solar möglich, deshalb Solarkoffer."),
+  transportbox: tr("KONZEPT – Mika fährt gesichert, nachts verschwindet seine Box\nTagsüber steht vorne links eine klappbare Alu-Transportbox (ca. 90 × 63 × 70 cm, innen Liegematte 60 × 85 cm), mit Gurten an den Zurrösen. Darin ist Mika bei der Fahrt gesichert und hat seinen Rückzugsort. Abends klappt ihr sie auf 10 cm zusammen, sie liegt dann flach unter dem Fußteil.\nBett: hinten 1,17 m fest über Küche und Gestell. Das Fußteil (zwei Platten + Matratzenstück) liegt tagsüber gestapelt auf dem Heckbett und wird abends vorne auf zwei Klappbeine gelegt → 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m.\nStauraum ohne Schreinerei: Zwischen den Radkästen ein Alu-Profilgestell mit Gleitboden. Links rutscht eine Eurobox (Kleidung) nach vorne heraus, rechts die Powerstation auf einem Vollauszug. Euroboxen packt ihr zu Hause und stellt sie nur noch hinein. Tagsüber steht vor dem Heckbett ein Stecktisch auf einem Bein in einer Bodenhülse.\nHeck: Küche wie Preset 1.\n{0}\n{1}\nHinweis: Klappbare Alu-Boxen sind nicht crashgetestet. Eine geprüfte Box (z. B. nach ISO 27955 bzw. mit Crashtest des Herstellers) kostet ca. 700–1.000 € und lässt sich nicht falten – dann bleibt sie auch nachts stehen und das Fußteil wird schmaler.", COOLER_TEXT, MIKA_BRIDGE_BOX_TEXT),
+  draussen: tr("KONZEPT – Wohnzimmer unter der Markise, im Auto wird nur geschlafen\nDie Küche ist eine Kiste (60 × 40 × 33 cm: Induktion, Spüleneinsatz, 10 l frisch, 5 l grau, Pumpe). Tagsüber steht sie draußen auf dem Campingtisch unter der 2,6-m-Markise an der Schiebetür, nachts unter dem Fußteil. Kochdunst, Hitze und Krümel bleiben draußen.\nAußendusche: 12-V-Duschpumpe am Zweitkanister (in der Sonne warm), geduscht wird an der offenen Schiebetür unter der Markise – nach Strand oder See auch für Mika.\nBett: hinten 1,17 m fest. Das Fußteil (zwei Platten + Matratzenstück) liegt tagsüber auf dem Heckbett und kommt abends vorne auf zwei Klappbeine → 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m.\nHeck: zwei große Kleiderschubladen und die Powerstation auf einem Auszug zur Hecktür. Im Bettkasten davor Schuhschublade und Reservekanister. Für Regentage ein Stecktisch vor dem Heckbett.\n{0}\nDachkantenschränke: links und rechts über dem Heckbett (je 1,11 m).\n{1}\n{2}\nMika tagsüber: vorne links bis zur Sitzreihe (Liegematte 59 × 66 cm, daneben steht die Kühlbox), draußen der Schatten unter der Markise.\nGrenze: Die Markise ist der Kostentreiber (ca. 650 €). Ein Tarp an der Dachreling (ca. 100 €) statt Markise spart ca. 550 €.", STAU_TEXT, COOLER_TEXT, MIKA_BRIDGE_TEXT),
+  sofaklapp: tr("KONZEPT – die linke Betthälfte wird tagsüber zur Sofalehne\nTag: Die linke Betthälfte (47 cm breit, 1,80 m lang, Matratze festgeklettet) ist an einem Klavierband angeschlagen und steht hochgeklappt in der Bettmitte. Davor ein 72 cm tiefes Tagesbett mit Blick aus der offenen Schiebetür – Lümmeln, Lesen, Füße hochlegen. An der linken Wand bleibt eine 45 cm breite Gasse bis zur Sitzreihe: Mikas Platz, und das linke Fenster bleibt frei.\nNacht: Betthälfte herunterklappen (zwei Klappbeine), Füllpolster in die Mitte legen → Bett 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei). Ein Handgriff statt Polster-Puzzle.\nUnter dem Tagesbett: zwei Schubladen zur Gasse (Kleidung, Mikas Sachen) und die Powerstation auf einem Auszug in die Schiebetür. Tisch an einer Wandschiene rechts vor dem Tagesbett. Heck: Küche wie Preset 1.\n{0}\nDachkantenschränke: links über die volle Länge (über der Gasse), rechts 1,41 m bis vor die Schiebetür.\n{1}\n{2}\nMika tagsüber: in der Gasse an der linken Wand, Liegematte 45 × 90 cm, darüber volle Höhe.", STAU_TEXT, COOLER_TEXT, MIKA_BRIDGE_TEXT),
 };
 
 function describe(id: PresetId): string {
   const c = presetCosts(id);
-  const fmt = (v: number) => v.toLocaleString("de-DE");
+  const fmt = (v: number) => v.toLocaleString(numberLocale());
   const lines = c.items.map((i) => `· ${i.label}: ${fmt(i.eur)} €${i.note ? ` (${i.note})` : ""}`);
   const noHoles = NO_BODY_HOLES.includes(id);
   const vent = !NO_ROOF_VENT.includes(id);
   const common =
     noHoles
-      ? `DÄMMUNG UND STROM
-Dämmung wie in den anderen Presets (Alubutyl-Teilflächen, Armaflex 19/10 mm, heller Filz, Eichenlamellen an der Decke) – nur geklebt und geklemmt, ohne Bohrung. Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W; 1 kWh reicht für ca. 1 Stunde Kochen.`
-      : `GEMEINSAM IN DEN PRESETS MIT FESTEM EINBAU
-Dämmung`;
-  return `${DESCRIPTIONS[id]}
-
-FÜR EUCH: 2 ERWACHSENE + LANGHAAR-COLLIE, APRIL BIS SEPTEMBER
-Keine Heizung eingeplant – das Geld geht in Luft, Schatten und Strom. Hitze ist für den Collie das größere Risiko als Kälte: nie im geschlossenen Auto lassen; Silber-Thermomatten für Front- und Seitenscheiben halten die Sonne draußen. Polster- und Hundedeckenbezüge abnehmbar und waschbar (Langhaar), Hundeplatz abwaschbar. 10 l Wasser reichen zu dritt im Sommer etwa einen Tag – einen zweiten 10-l-Kanister zum Nachfüllen mitnehmen.
-
-${common}${noHoles ? "" : `: Alubutyl (Teilflächen, ca. 30–50 % der Blechfelder), Armaflex 19 mm an Wand/Dach, 10 mm am Boden. Boden und Wände mit hellem Filz, Decke mit Eichenlamellen (mit LED-Bändern in zwei Fugen). ${vent ? "Dachhaube Berger Plus Fan 40 × 40 (mit Lüfter) zwischen den Dachträgern über dem vorderen Wohnbereich. " : ""}Aufstellfenster links und rechts über der Liegefläche (Wandbereich hinter der Schiebetür) – ${vent ? "zusammen mit dem Lüfter der Dachhaube zieht nachts Luft quer durchs Auto" : "gegenüber geöffnet zieht Luft quer durchs Auto"}, Fliegengitter sind in den Rahmen.
-Strom: Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W (ein 2.300-W-Feld würde die Powerstation überlasten); 1 kWh reicht für ca. 1 Stunde Kochen. Deshalb 200 W Solar${vent ? "" : " (als Koffer)"} + Landstrom eingeplant.`}
-
-KOSTEN (Richtpreise, Stand 12/2026, ohne Werkzeug)
-${lines.join("\n")}
-SUMME ca. ${fmt(c.total)} €
-
-HINWEISE
-Fahrzeugkonturen (Radkästen, Schiebetürlage, Wandkrümmung) sind GESCHÄTZT – vor dem Zuschnitt messen. Sitzende Kopffreiheit ca. 66 cm über dem Polster bei der konservativen Innenhöhe 1.200 mm (bis ca. 73 cm bei 1.271 mm).`;
+      ? tr("DÄMMUNG UND STROM\nDämmung wie in den anderen Presets (Alubutyl-Teilflächen, Armaflex 19/10 mm, heller Filz, Eichenlamellen an der Decke) – nur geklebt und geklemmt, ohne Bohrung. Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W; 1 kWh reicht für ca. 1 Stunde Kochen.")
+      : tr("GEMEINSAM IN DEN PRESETS MIT FESTEM EINBAU\nDämmung");
+  return tr("{0}\n\nFÜR EUCH: 2 ERWACHSENE + LANGHAAR-COLLIE, APRIL BIS SEPTEMBER\nKeine Heizung eingeplant – das Geld geht in Luft, Schatten und Strom. Hitze ist für den Collie das größere Risiko als Kälte: nie im geschlossenen Auto lassen; Silber-Thermomatten für Front- und Seitenscheiben halten die Sonne draußen. Polster- und Hundedeckenbezüge abnehmbar und waschbar (Langhaar), Hundeplatz abwaschbar. 10 l Wasser reichen zu dritt im Sommer etwa einen Tag – einen zweiten 10-l-Kanister zum Nachfüllen mitnehmen.\n\n{1}{2}\n\nKOSTEN (Richtpreise, Stand 12/2026, ohne Werkzeug)\n{3}\nSUMME ca. {4} €\n\nHINWEISE\nFahrzeugkonturen (Radkästen, Schiebetürlage, Wandkrümmung) sind GESCHÄTZT – vor dem Zuschnitt messen. Sitzende Kopffreiheit ca. 66 cm über dem Polster bei der konservativen Innenhöhe 1.200 mm (bis ca. 73 cm bei 1.271 mm).", DESCRIPTIONS[id], common, noHoles ? "" : vent ? tr(": Alubutyl (Teilflächen, ca. 30–50 % der Blechfelder), Armaflex 19 mm an Wand/Dach, 10 mm am Boden. Boden und Wände mit hellem Filz, Decke mit Eichenlamellen (mit LED-Bändern in zwei Fugen). Dachhaube Berger Plus Fan 40 × 40 (mit Lüfter) zwischen den Dachträgern über dem vorderen Wohnbereich. Aufstellfenster links und rechts über der Liegefläche (Wandbereich hinter der Schiebetür) – zusammen mit dem Lüfter der Dachhaube zieht nachts Luft quer durchs Auto, Fliegengitter sind in den Rahmen.\nStrom: Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W (ein 2.300-W-Feld würde die Powerstation überlasten); 1 kWh reicht für ca. 1 Stunde Kochen. Deshalb 200 W Solar + Landstrom eingeplant.") : tr(": Alubutyl (Teilflächen, ca. 30–50 % der Blechfelder), Armaflex 19 mm an Wand/Dach, 10 mm am Boden. Boden und Wände mit hellem Filz, Decke mit Eichenlamellen (mit LED-Bändern in zwei Fugen). Aufstellfenster links und rechts über der Liegefläche (Wandbereich hinter der Schiebetür) – gegenüber geöffnet zieht Luft quer durchs Auto, Fliegengitter sind in den Rahmen.\nStrom: Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W (ein 2.300-W-Feld würde die Powerstation überlasten); 1 kWh reicht für ca. 1 Stunde Kochen. Deshalb 200 W Solar (als Koffer) + Landstrom eingeplant."), lines.join("\n"), fmt(c.total));
 }
 
 export function buildPresetProject(id: PresetId, mode: LivingMode = "day"): Project {

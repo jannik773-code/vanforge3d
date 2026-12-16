@@ -13,6 +13,7 @@ import { WindowModel } from "./windowModel";
 import { FastenerModel } from "./fastenerModel";
 import { findFastener } from "../core/fasteners";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
+import { tr } from "../core/i18n";
 
 interface Ctx {
   byParent: Map<string | null, SceneNode[]>;
@@ -333,7 +334,7 @@ function usePartPointer(node: PartNode) {
           if (moveSetup && lastPos) {
             const target = moveSetup.id;
             const pos = lastPos;
-            useStore.getState().commit("Verschieben", (d) => {
+            useStore.getState().commit(tr("Verschieben"), (d) => {
               const dn = d.nodes.find((n) => n.id === target);
               if (dn) dn.transform.position = pos;
             });

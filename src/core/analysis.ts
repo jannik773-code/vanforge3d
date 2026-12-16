@@ -7,6 +7,7 @@ import { aabbOfObb, aabbOverlap, obbFromBox, satObb, type AABB, type OBB } from 
 import type { GroupNode, PartNode, Project } from "./model";
 import { isActiveInMode, projectMode } from "./modes";
 import { descendantIds, indexNodes, topLevelAncestor, worldMatrix, type NodeIndex } from "./transforms";
+import { numberLocale, tr } from "./i18n";
 
 export type IssueKind = "overlap" | "clearance" | "opening" | "uncertain" | "motion";
 
@@ -53,11 +54,11 @@ interface ObstacleBox {
   topId?: string;
 }
 
-const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const fmt = (v: number) => v.toLocaleString(numberLocale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 export function partLabel(node: PartNode, index: NodeIndex): string {
   const top = index.get(topLevelAncestor(node.id, index));
-  return top && top.id !== node.id ? `${node.name} (${top.name})` : node.name;
+  return top && top.id !== node.id ? `${tr(node.name)} (${tr(top.name)})` : tr(node.name);
 }
 
 function rigidBodyId(id: string, index: NodeIndex): string {
@@ -123,7 +124,7 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
   for (const p of parts) {
     const label = partLabel(p.node, index);
     const top = index.get(p.topId);
-    const groupLabel = top && top.id !== p.node.id ? top.name : label;
+    const groupLabel = top && top.id !== p.node.id ? tr(top.name) : label;
     const isMoving = p.bodyId !== p.topId && index.get(p.bodyId)?.type === "group";
     const isWindow = p.node.type === "part" && findProduct(p.node.productId)?.kind === "window";
     for (const s of solids) {
@@ -132,25 +133,25 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
       const m = sol.kind === "opening" ? 0 : margin;
       if (!aabbOverlap(p.aabb, s.aabb, m + tol)) continue;
       const r = satObb(p.obb, s.obb);
-      const unc = isUnconfirmed(sol.status) ? ` Fahrzeuggeometrie ${STATUS_LABEL[sol.status]} (±${fmt(sol.tolerance)} mm).` : "";
+      const unc = isUnconfirmed(sol.status) ? tr(" Fahrzeuggeometrie {0} (±{1} mm).", STATUS_LABEL[sol.status], fmt(sol.tolerance)) : "";
       if (sol.kind === "opening") {
         // Ausgezogene bewegliche Teile (z. B. Heckauszug bei geöffneter Tür) dürfen in Öffnungen ragen;
         // Fenster sitzen in der Tür selbst und fahren beim Öffnen mit
-        if (r.intersects && !isMoving && !isWindow) issues.push({ key: `${p.node.id}|${sol.id}`, kind: "opening", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ ragt um ${fmt(r.depth)} mm in die ${sol.label}.${unc}` });
+        if (r.intersects && !isMoving && !isWindow) issues.push({ key: `${p.node.id}|${sol.id}`, kind: "opening", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: tr("„{0}“ ragt um {1} mm in die {2}.{3}", label, fmt(r.depth), tr(sol.label), unc) });
         continue;
       }
       // Wandverkleidung u. ä. liegt bewusst am Blech an: Berühren ist gewollt, nur echtes Eindringen zählt
       const onBody = p.node.mount === "body" && sol.kind !== "layer";
       if (onBody && (!r.intersects || r.depth <= 2)) continue;
       if (r.intersects) {
-        issues.push({ key: `${p.node.id}|${sol.id}`, kind: "overlap", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: `„${label}“ überschneidet sich um ${fmt(r.depth)} mm mit ${sol.label}.${unc}` });
+        issues.push({ key: `${p.node.id}|${sol.id}`, kind: "overlap", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: tr("„{0}“ überschneidet sich um {1} mm mit {2}.{3}", label, fmt(r.depth), tr(sol.label), unc) });
       } else if (sol.support) {
         // Aufstehen auf dem Boden ist gewollt: kein Mindestabstand
         continue;
       } else if (r.gap < margin - 1e-6) {
-        addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "clearance", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: `„${groupLabel}“: Abstand zu ${sol.label} ${fmt(r.gap)} mm < Mindestabstand ${fmt(margin)} mm (engste Stelle: ${p.node.name}).${unc}` });
+        addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "clearance", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: tr("„{0}“: Abstand zu {1} {2} mm < Mindestabstand {3} mm (engste Stelle: {4}).{5}", groupLabel, tr(sol.label), fmt(r.gap), fmt(margin), tr(p.node.name), unc) });
       } else if (tol > 0 && r.gap < margin + tol) {
-        addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "uncertain", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: `„${groupLabel}“: möglicher Konflikt mit ${sol.label} – Abstand ${fmt(r.gap)} mm liegt innerhalb der Unsicherheit.${unc} Bitte am Fahrzeug messen.` });
+        addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "uncertain", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: tr("„{0}“: möglicher Konflikt mit {1} – Abstand {2} mm liegt innerhalb der Unsicherheit.{3} Bitte am Fahrzeug messen.", groupLabel, tr(sol.label), fmt(r.gap), unc) });
       }
     }
   }
@@ -168,9 +169,9 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
       const la = partLabel(a.node, index);
       const lb = partLabel(b.node, index);
       if (r.intersects) {
-        issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "overlap", severity: "error", nodeId: a.node.id, otherNodeId: b.node.id, depth: r.depth, message: `„${la}“ überschneidet sich um ${fmt(r.depth)} mm mit „${lb}“.` });
+        issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "overlap", severity: "error", nodeId: a.node.id, otherNodeId: b.node.id, depth: r.depth, message: tr("„{0}“ überschneidet sich um {1} mm mit „{2}“.", la, fmt(r.depth), lb) });
       } else if (!sameAssembly && r.gap < margin - 1e-6 && r.gap > 1e-3 && a.node.mount !== "body" && b.node.mount !== "body") {
-        issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "clearance", severity: "warning", nodeId: a.node.id, otherNodeId: b.node.id, gap: r.gap, message: `„${la}“ und „${lb}“: Abstand ${fmt(r.gap)} mm < Mindestabstand ${fmt(margin)} mm.` });
+        issues.push({ key: `${a.node.id}|${b.node.id}`, kind: "clearance", severity: "warning", nodeId: a.node.id, otherNodeId: b.node.id, gap: r.gap, message: tr("„{0}“ und „{1}“: Abstand {2} mm < Mindestabstand {3} mm.", la, lb, fmt(r.gap), fmt(margin)) });
       }
     }
   }
@@ -249,7 +250,7 @@ export function motionIssues(project: Project, geom: VehicleGeometry): { results
         jointId: n.id,
         jointValue: r.firstHit.value,
         depth: r.firstHit.depth,
-        message: `Bewegung „${n.name}“${top && top.id !== n.id ? ` (${top.name})` : ""} blockiert: bei ${fmt(r.firstHit.value)} ${unit} stößt „${r.firstHit.partName}“ an ${r.firstHit.otherLabel} (Eindringtiefe ${fmt(r.firstHit.depth)} mm). Frei bis ${fmt(r.freeUntil)} ${unit} von ${fmt(r.max)} ${unit}.`,
+        message: tr("Bewegung „{0}“{1} blockiert: bei {2} {3} stößt „{4}“ an {5} (Eindringtiefe {6} mm). Frei bis {7} {8} von {9} {10}.", tr(n.name), top && top.id !== n.id ? ` (${tr(top.name)})` : "", fmt(r.firstHit.value), unit, tr(r.firstHit.partName), r.firstHit.otherLabel, fmt(r.firstHit.depth), fmt(r.freeUntil), unit, fmt(r.max), unit),
       });
     }
   }

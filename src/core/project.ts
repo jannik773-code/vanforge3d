@@ -8,11 +8,12 @@ import { isPlainRect, normalizeCut, planeAxes, planeOffset, scaleCut } from "./p
 import { descendantIds, indexNodes, matrixToTransform, nodeLocalMatrix, transformToMatrix, worldMatrix } from "./transforms";
 import { fastenerEmbed, fastenerSize, findFastener, type FastenerSpec } from "./fasteners";
 import { Matrix4, Quaternion, Vector3 } from "three";
+import { tr } from "./i18n";
 
 export const APP_VERSION = "0.2.0";
 export const SCHEMA_VERSION = 1;
 
-export function createProject(name = "Neues Projekt"): Project {
+export function createProject(name = tr("Neues Projekt")): Project {
   const now = new Date().toISOString();
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -23,8 +24,8 @@ export function createProject(name = "Neues Projekt"): Project {
       // L2 laut Zulassungsbescheinigung Feld 18 (4.753 mm) des Nutzerfahrzeugs
       variant: "L2",
       overrides: {
-        "weight.gvw": { value: 2400, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: "Zulassungsbescheinigung Feld F.2" },
-        "weight.empty": { value: 1692, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: "Zulassungsbescheinigung Feld G: 1.505–1.692 kg; konservativ der Höchstwert (kleinste Zuladung). Tatsächliches Fahrzeug wiegen!" },
+        "weight.gvw": { value: 2400, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: tr("Zulassungsbescheinigung Feld F.2") },
+        "weight.empty": { value: 1692, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: tr("Zulassungsbescheinigung Feld G: 1.505–1.692 kg; konservativ der Höchstwert (kleinste Zuladung). Tatsächliches Fahrzeug wiegen!") },
       },
     },
     layers: defaultLayers(),
@@ -54,7 +55,7 @@ export function addPanel(project: Project, opts: { name?: string; size?: Vec3; p
   const node: PartNode = {
     id: newId("p"),
     type: "part",
-    name: opts.name ?? "Holzplatte",
+    name: opts.name ?? tr("Holzplatte"),
     parentId: opts.parentId ?? null,
     partNo: nextPartNo(project),
     category: "panel",
@@ -75,7 +76,7 @@ export function addPanel(project: Project, opts: { name?: string; size?: Vec3; p
 
 export function addSolid(project: Project, opts: { name?: string; size?: Vec3; position?: Vec3; materialId?: string; productId?: string } = {}): PartNode {
   const { productId, ...rest } = opts;
-  const n = addPanel(project, { ...rest, name: opts.name ?? "Quader", size: opts.size ?? { x: 300, y: 300, z: 300 }, materialId: opts.materialId ?? "plastic" });
+  const n = addPanel(project, { ...rest, name: opts.name ?? tr("Quader"), size: opts.size ?? { x: 300, y: 300, z: 300 }, materialId: opts.materialId ?? "plastic" });
   n.category = "solid";
   if (productId) n.productId = productId;
   return n;
@@ -91,7 +92,7 @@ export function addCabinet(project: Project, params: CabinetParams, opts: { name
   const group: GroupNode = {
     id: newId("g"),
     type: "group",
-    name: opts.name ?? (params.drawerCount > 0 ? "Schubladenschrank" : "Korpus"),
+    name: opts.name ?? (params.drawerCount > 0 ? tr("Schubladenschrank") : tr("Korpus")),
     parentId: null,
     generator: structuredClone(params),
     transform: { position: opts.position ?? { x: 0, y: 600, z: 0 }, rotation: { x: 0, y: 0, z: opts.rotationZ ?? 0 } },
@@ -175,11 +176,11 @@ export function duplicateNode(project: Project, id: string, offset: Vec3 = { x: 
 }
 
 /** Fasst Knoten mit gleichem Elternknoten zu einer Baugruppe zusammen; Weltlagen bleiben erhalten. */
-export function groupNodes(project: Project, ids: string[], name = "Baugruppe"): string | null {
+export function groupNodes(project: Project, ids: string[], name = tr("Baugruppe")): string | null {
   const nodes = ids.map((i) => findNode(project, i)).filter((n): n is SceneNode => !!n);
   if (nodes.length === 0) return null;
   const parentId = nodes[0]!.parentId;
-  if (nodes.some((n) => n.parentId !== parentId)) throw new Error("Nur Elemente derselben Ebene können gruppiert werden.");
+  if (nodes.some((n) => n.parentId !== parentId)) throw new Error(tr("Nur Elemente derselben Ebene können gruppiert werden."));
   const g: GroupNode = { id: newId("g"), type: "group", name, parentId, transform: { position: { ...nodes[0]!.transform.position }, rotation: { x: 0, y: 0, z: 0 } }, visible: true, locked: false };
   const gInv = transformToMatrix(g.transform).invert();
   for (const n of nodes) {

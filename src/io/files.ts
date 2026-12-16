@@ -1,6 +1,7 @@
 import { parseProjectFile, serializeProject } from "../core/serialization";
 import type { Project } from "../core/model";
 import { isEmbedded } from "../ui/confirm";
+import { tr } from "../core/i18n";
 
 /** Läuft die Oberfläche in der Tauri-Desktop-Shell? */
 export function isTauri(): boolean {
@@ -12,7 +13,7 @@ async function tauriInvoke<T>(cmd: string, args: Record<string, unknown>): Promi
   return invoke<T>(cmd, args);
 }
 
-const PROJECT_FILTER = { name: "VanForge-Projekt", extensions: ["vanforge", "json"] };
+const PROJECT_FILTER = { name: tr("VanForge-Projekt"), extensions: ["vanforge", "json"] };
 
 /** Speichert ein Projekt. Ohne Pfad (oder "Speichern unter") wird ein Dialog geöffnet. Liefert den Pfad bzw. Dateinamen oder null bei Abbruch. */
 export async function saveProjectFile(project: Project, path: string | null, saveAs: boolean): Promise<string | null> {
@@ -21,7 +22,7 @@ export async function saveProjectFile(project: Project, path: string | null, sav
     let target = path;
     if (!target || saveAs) {
       const { save } = await import("@tauri-apps/plugin-dialog");
-      target = await save({ title: "Projekt speichern", filters: [PROJECT_FILTER], defaultPath: `${sanitize(project.meta.name)}.vanforge` });
+      target = await save({ title: tr("Projekt speichern"), filters: [PROJECT_FILTER], defaultPath: `${sanitize(project.meta.name)}.vanforge` });
       if (!target) return null;
       if (!/\.(vanforge|json)$/i.test(target)) target += ".vanforge";
     }
@@ -56,7 +57,7 @@ export async function saveProjectFile(project: Project, path: string | null, sav
 export async function openProjectFile(): Promise<{ project: Project; path: string } | null> {
   if (isTauri()) {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const sel = await open({ title: "Projekt öffnen", multiple: false, directory: false, filters: [PROJECT_FILTER] });
+    const sel = await open({ title: tr("Projekt öffnen"), multiple: false, directory: false, filters: [PROJECT_FILTER] });
     if (!sel || Array.isArray(sel)) return null;
     const text = await tauriInvoke<string>("load_project", { path: sel });
     return { project: parseProjectFile(text), path: sel };
@@ -84,7 +85,7 @@ export async function openProjectFile(): Promise<{ project: Project; path: strin
 export async function exportFile(defaultName: string, content: string | Blob, filterName: string, ext: string): Promise<string | null> {
   if (isTauri()) {
     const { save } = await import("@tauri-apps/plugin-dialog");
-    const target = await save({ title: "Exportieren", defaultPath: defaultName, filters: [{ name: filterName, extensions: [ext] }] });
+    const target = await save({ title: tr("Exportieren"), defaultPath: defaultName, filters: [{ name: filterName, extensions: [ext] }] });
     if (!target) return null;
     if (typeof content === "string") {
       await tauriInvoke("write_text_file", { path: target, contents: content });
@@ -106,7 +107,7 @@ interface FsApi {
   showSaveFilePicker(o: unknown): Promise<FsHandle>;
   showOpenFilePicker(o: unknown): Promise<FsHandle[]>;
 }
-const FS_TYPE = { description: "VanForge-Projekt", accept: { "application/json": [".vanforge", ".json"] } };
+const FS_TYPE = { description: tr("VanForge-Projekt"), accept: { "application/json": [".vanforge", ".json"] } };
 let fileHandle: FsHandle | null = null;
 
 /** Datei-Dialoge des Browsers, falls vorhanden (nicht in eingebetteten Rahmen, dort sind sie gesperrt). */
@@ -149,7 +150,7 @@ export function clearAutosave(): void {
 }
 
 function sanitize(name: string): string {
-  return name.replace(/[\\/:*?"<>|]+/g, "_").trim() || "Projekt";
+  return name.replace(/[\\/:*?"<>|]+/g, "_").trim() || tr("Projekt");
 }
 
 function downloadText(name: string, text: string, mime: string): Promise<void> {

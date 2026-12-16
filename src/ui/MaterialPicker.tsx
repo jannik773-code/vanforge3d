@@ -3,8 +3,9 @@ import { createPortal } from "react-dom";
 import { MATERIAL_CATEGORIES } from "../core/materials";
 import type { Material } from "../core/model";
 import { lookOf, swatchUrl } from "../viewport/materialLook";
+import { tr } from "../core/i18n";
 
-const OTHER = "Eigene & Sonstige";
+const OTHER = tr("Eigene & Sonstige");
 
 /** Vorschaubild eines Materials; wird erst kurz nach dem Anzeigen erzeugt, damit die Oberfläche flüssig bleibt. */
 export function MaterialSwatch({ mat, size = 56 }: { mat: Material | undefined; size?: number }) {
@@ -63,17 +64,17 @@ export function MaterialGallery({
   const ql = q.trim().toLowerCase();
   const shown = groups
     .filter(([c]) => !cat || c === cat)
-    .map(([c, ms]) => [c, ql ? ms.filter((m) => `${m.name} ${c}`.toLowerCase().includes(ql)) : ms] as [string, Material[]])
+    .map(([c, ms]) => [c, ql ? ms.filter((m) => `${tr(m.name)} ${c}`.toLowerCase().includes(ql)) : ms] as [string, Material[]])
     .filter(([, ms]) => ms.length > 0);
   return (
     <div className="mat-gallery">
       <div className="mat-filter">
-        <input className="text" placeholder="Material suchen …" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus} data-testid={`${testIdPrefix}-search`} />
-        <select value={cat} onChange={(e) => setCat(e.target.value)} title="Rubrik">
-          <option value="">Alle Rubriken</option>
+        <input className="text" placeholder={tr("Material suchen …")} value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus} data-testid={`${testIdPrefix}-search`} />
+        <select value={cat} onChange={(e) => setCat(e.target.value)} title={tr("Rubrik")}>
+          <option value="">{tr("Alle Rubriken")}</option>
           {groups.map(([c]) => (
             <option key={c} value={c}>
-              {c}
+              {tr(c)}
             </option>
           ))}
         </select>
@@ -81,14 +82,14 @@ export function MaterialGallery({
       {categories && (
         <label className="chk mat-all">
           <input type="checkbox" checked={all} onChange={() => { setAll(!all); setCat(""); }} />
-          <span>Alle Materialien zeigen (nicht nur passende)</span>
+          <span>{tr("Alle Materialien zeigen (nicht nur passende)")}</span>
         </label>
       )}
-      {shown.length === 0 && <p className="hint">Kein Material gefunden.</p>}
+      {shown.length === 0 && <p className="hint">{tr("Kein Material gefunden.")}</p>}
       {shown.map(([c, ms]) => (
         <section key={c} className="mat-group">
           <h5>
-            {c} <small>{ms.length}</small>
+            {tr(c)} <small>{ms.length}</small>
           </h5>
           <div className="mat-grid">
             {ms.map((m) => (
@@ -96,12 +97,12 @@ export function MaterialGallery({
                 key={m.id}
                 type="button"
                 className={`mat-tile ${m.id === value ? "sel" : ""}`}
-                title={`${m.name}${m.defaultThickness ? ` · üblich ${m.defaultThickness} mm` : ""} · ${m.density} kg/m³ (Richtwert)`}
+                title={tr("{0}{1} · {2} kg/m³ (Richtwert)", tr(m.name), m.defaultThickness ? tr(" · üblich {0} mm", m.defaultThickness) : "", m.density)}
                 onClick={() => onPick(m.id)}
                 data-testid={`${testIdPrefix}-${m.id}`}
               >
                 <MaterialSwatch mat={m} />
-                <span className="mat-name">{m.name}</span>
+                <span className="mat-name">{tr(m.name)}</span>
               </button>
             ))}
           </div>
@@ -165,7 +166,7 @@ export function MaterialPicker({
   const host = typeof document !== "undefined" ? (document.querySelector(".app") ?? document.body) : null;
   return (
     <>
-      <button ref={btn} type="button" className="mat-picker" disabled={disabled} onClick={() => setOpen(!open)} data-testid={testId} data-value={value} title={mat?.name}>
+      <button ref={btn} type="button" className="mat-picker" disabled={disabled} onClick={() => setOpen(!open)} data-testid={testId} data-value={value} title={mat ? tr(mat.name) : undefined}>
         <MaterialSwatch mat={mat} size={22} />
         <span className="mat-name">{mat?.name ?? "—"}</span>
         <span className="mat-caret">▾</span>

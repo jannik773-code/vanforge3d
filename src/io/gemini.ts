@@ -1,3 +1,4 @@
+import { tr } from "../core/i18n";
 /**
  * Gemini-API (Google AI Studio) direkt aus der App: Der API-Schlüssel des Nutzers bleibt lokal (localStorage)
  * und wird nur an generativelanguage.googleapis.com geschickt.
@@ -29,17 +30,17 @@ async function errorFrom(res: Response): Promise<GeminiError> {
   } catch {
     /* kein JSON */
   }
-  if (res.status === 400 && /api key/i.test(msg)) return new GeminiError("Der API-Schlüssel ist ungültig. Bitte prüfen oder neu erstellen.", "key");
-  if (res.status === 401 || res.status === 403) return new GeminiError(`Zugriff verweigert (${msg}). Ist der Schlüssel richtig und die Gemini-API für das Projekt freigeschaltet?`, "key");
-  if (res.status === 404) return new GeminiError(`Modell nicht gefunden: ${msg}. Bitte ein anderes Modell wählen.`, "model");
-  if (res.status === 429) return new GeminiError("Kontingent erschöpft oder zu viele Anfragen – kurz warten und erneut senden (kostenloses Kontingent ist pro Minute/Tag begrenzt).", "quota");
-  return new GeminiError(`Gemini-Fehler: ${msg}`, "other");
+  if (res.status === 400 && /api key/i.test(msg)) return new GeminiError(tr("Der API-Schlüssel ist ungültig. Bitte prüfen oder neu erstellen."), "key");
+  if (res.status === 401 || res.status === 403) return new GeminiError(tr("Zugriff verweigert ({0}). Ist der Schlüssel richtig und die Gemini-API für das Projekt freigeschaltet?", msg), "key");
+  if (res.status === 404) return new GeminiError(tr("Modell nicht gefunden: {0}. Bitte ein anderes Modell wählen.", msg), "model");
+  if (res.status === 429) return new GeminiError(tr("Kontingent erschöpft oder zu viele Anfragen – kurz warten und erneut senden (kostenloses Kontingent ist pro Minute/Tag begrenzt)."), "quota");
+  return new GeminiError(tr("Gemini-Fehler: {0}", msg), "other");
 }
 
 function networkError(e: unknown): GeminiError {
-  if ((e as Error).name === "AbortError") return new GeminiError("Abgebrochen.", "other");
+  if ((e as Error).name === "AbortError") return new GeminiError(tr("Abgebrochen."), "other");
   return new GeminiError(
-    "Keine Verbindung zu Gemini. Entweder fehlt das Internet oder diese Umgebung blockiert externe Verbindungen (z. B. die Online-Version auf claude.ai). Die heruntergeladene Browser-Datei VanForge3D.html funktioniert.",
+    tr("Keine Verbindung zu Gemini. Entweder fehlt das Internet oder diese Umgebung blockiert externe Verbindungen (z. B. die Online-Version auf claude.ai). Die heruntergeladene Browser-Datei VanForge3D.html funktioniert."),
     "network",
   );
 }
@@ -130,6 +131,6 @@ export async function streamChat(opts: {
     if (full) return full;
     throw networkError(e);
   }
-  if (!full && blocked) throw new GeminiError(`Gemini hat die Antwort blockiert (${blocked}).`, "blocked");
+  if (!full && blocked) throw new GeminiError(tr("Gemini hat die Antwort blockiert ({0}).", blocked), "blocked");
   return full;
 }

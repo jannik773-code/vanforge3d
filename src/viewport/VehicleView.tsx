@@ -11,6 +11,7 @@ import { windowHolePatch } from "./windowModel";
 import { CargoInterior } from "./CargoInterior";
 import { CabInterior, VanExterior, vanDims } from "./VanModel";
 import { lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
+import { tr } from "../core/i18n";
 
 /** Ruhige, helle Fahrzeugdarstellung: Karosserie hellgrau, unbestätigte Teile warm getönt. */
 const COLORS = {
@@ -198,19 +199,19 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
       )}
       {(
         <group visible={showDims && !closedCar}>
-          <DimLine a={[-W / 2, -150, 2]} b={[W / 2, -150, 2]} text={`${W} mm max. Breite`} />
-          <DimLine a={[-Wa / 2, -60, 2]} b={[Wa / 2, -60, 2]} text={`${Wa} mm zw. Radkästen`} />
-          <DimLine a={[-W / 2 - 120, 0, 2]} b={[-W / 2 - 120, L, 2]} text={`${L} mm Bodenlänge bis Trennwandebene`} />
-          <DimLine a={[-W / 2 - 60, -40, 0]} b={[-W / 2 - 60, -40, H]} text={`${H} mm Höhe`} />
+          <DimLine a={[-W / 2, -150, 2]} b={[W / 2, -150, 2]} text={tr("{0} mm max. Breite", W)} />
+          <DimLine a={[-Wa / 2, -60, 2]} b={[Wa / 2, -60, 2]} text={tr("{0} mm zw. Radkästen", Wa)} />
+          <DimLine a={[-W / 2 - 120, 0, 2]} b={[-W / 2 - 120, L, 2]} text={tr("{0} mm Bodenlänge bis Trennwandebene", L)} />
+          <DimLine a={[-W / 2 - 60, -40, 0]} b={[-W / 2 - 60, -40, H]} text={tr("{0} mm Höhe", H)} />
           <Html position={[0, L, H + 60]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-            <div className="scene-label veh info">Trennwand entfernt – freier Durchgang</div>
+            <div className="scene-label veh info">{tr("Trennwand entfernt – freier Durchgang")}</div>
           </Html>
           {geometry.solids
             .filter((s) => (s.kind === "wheelarch" && !hidden.arches) || (s.id === "opening-side" && !hidden.openings))
             .map((s) => (
               <Html key={s.id} position={[s.matrix.elements[12]! + s.size.x / 2, s.matrix.elements[13]! + s.size.y / 2, s.size.z + s.matrix.elements[14]! + 40]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
                 <div className={`scene-label veh ${isUnconfirmed(s.status) ? "warn" : ""}`}>
-                  {s.label}
+                  {tr(s.label)}
                   <br />
                   {STATUS_LABEL[s.status]}
                   {isUnconfirmed(s.status) ? ` ±${s.tolerance} mm` : ""}

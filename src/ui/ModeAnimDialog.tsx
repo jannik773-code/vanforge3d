@@ -4,15 +4,16 @@ import { animationLength, generateModeAnimation, modeAnimationOutdated } from ".
 import { hasLivingModes } from "../core/modes";
 import { useStore } from "../state/store";
 import { Modal } from "./Dialogs";
+import { numberLocale, tr } from "../core/i18n";
 
 const KIND_LABEL: Record<ModeAnimStep["kind"], string> = {
-  out: "ausblenden",
-  in: "einblenden",
-  move: "umsetzen",
-  joint: "fahren/klappen",
+  out: tr("ausblenden"),
+  in: tr("einblenden"),
+  move: tr("umsetzen"),
+  joint: tr("fahren/klappen"),
 };
 
-const sec = (ms: number) => (ms / 1000).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const sec = (ms: number) => (ms / 1000).toLocaleString(numberLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function StepTable({ dir, steps }: { dir: "dayToNight" | "nightToDay"; steps: ModeAnimStep[] }) {
   const nodes = useStore((s) => s.project.nodes);
@@ -21,28 +22,28 @@ function StepTable({ dir, steps }: { dir: "dayToNight" | "nightToDay"; steps: Mo
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const order = steps.map((s, i) => ({ s, i })).sort((a, b) => a.s.start - b.s.start || a.i - b.i);
   const upd = (i: number, patch: Partial<ModeAnimStep>) =>
-    commit("Umbau-Animation anpassen", (d) => {
+    commit(tr("Umbau-Animation anpassen"), (d) => {
       const st = d.modeAnimation?.[dir][i];
       if (st) Object.assign(st, patch);
     });
-  if (!steps.length) return <p className="ma-muted">Keine Unterschiede in dieser Richtung.</p>;
+  if (!steps.length) return <p className="ma-muted">{tr("Keine Unterschiede in dieser Richtung.")}</p>;
   return (
     <table className="mode-anim-table" data-testid={`modeanim-${dir}`}>
       <thead>
         <tr>
-          <th>Teil</th>
-          <th>Aktion</th>
-          <th title="Start in Sekunden ab dem Umschalten">Start s</th>
-          <th title="Dauer in Sekunden">Dauer s</th>
-          <th title="Anheben über andere Teile hinweg (nur beim Umsetzen)">Hub mm</th>
+          <th>{tr("Teil")}</th>
+          <th>{tr("Aktion")}</th>
+          <th title={tr("Start in Sekunden ab dem Umschalten")}>{tr("Start s")}</th>
+          <th title={tr("Dauer in Sekunden")}>{tr("Dauer s")}</th>
+          <th title={tr("Anheben über andere Teile hinweg (nur beim Umsetzen)")}>{tr("Hub mm")}</th>
         </tr>
       </thead>
       <tbody>
         {order.map(({ s, i }) => (
           <tr key={`${s.nodeId}-${s.kind}`}>
             <td>
-              <button className="linkish" onClick={() => select([s.nodeId])} title="Auswählen">
-                {byId.get(s.nodeId)?.name ?? "(gelöscht)"}
+              <button className="linkish" onClick={() => select([s.nodeId])} title={tr("Auswählen")}>
+                {tr(byId.get(s.nodeId)?.name ?? "(gelöscht)")}
               </button>
             </td>
             <td>{KIND_LABEL[s.kind]}</td>
@@ -82,11 +83,11 @@ export function ModeAnimDialog() {
   const generate = () => {
     const a = generateModeAnimation(project);
     if (!a.dayToNight.length && !a.nightToDay.length) {
-      toast("info", "Tag und Nacht sind noch gleich aufgebaut – erst im Nachtmodus umbauen (Getrennt bearbeiten an).");
+      toast("info", tr("Tag und Nacht sind noch gleich aufgebaut – erst im Nachtmodus umbauen (Getrennt bearbeiten an)."));
       return;
     }
-    commit("Umbau-Animation erzeugen", (d) => void (d.modeAnimation = a));
-    toast("success", `Umbau-Animation erzeugt: ${a.dayToNight.length} Schritte Tag → Nacht, ${a.nightToDay.length} Schritte Nacht → Tag.`);
+    commit(tr("Umbau-Animation erzeugen"), (d) => void (d.modeAnimation = a));
+    toast("success", tr("Umbau-Animation erzeugt: {0} Schritte Tag → Nacht, {1} Schritte Nacht → Tag.", a.dayToNight.length, a.nightToDay.length));
   };
   const play = () => {
     const target: LivingMode = dir === "dayToNight" ? "night" : "day";
@@ -99,31 +100,29 @@ export function ModeAnimDialog() {
     } else setLivingMode(target);
   };
   return (
-    <Modal title="Tag/Nacht-Umbau" onClose={close} wide>
+    <Modal title={tr("Tag/Nacht-Umbau")} onClose={close} wide>
       <div className="mode-anim">
         <p className="hint">
-          So baust du einen eigenen Umbau: <b>Getrennt bearbeiten</b> einschalten, im Tagmodus (☀) den Sitzplatz aufbauen, mit <b>U</b> in den Nachtmodus (☾) wechseln und dort das Bett
-          aufbauen. Verschobene Teile behalten im anderen Modus ihre Lage, neue Teile gibt es nur im aktuellen Modus, gelöschte bleiben im anderen erhalten. Danach mit einem Klick die
-          Animation erzeugen.
+          {tr("So baust du einen eigenen Umbau:")} <b>{tr("Getrennt bearbeiten")}</b> {tr("einschalten, im Tagmodus (☀) den Sitzplatz aufbauen, mit")} <b>U</b> {tr("in den Nachtmodus (☾) wechseln und dort das Bett aufbauen. Verschobene Teile behalten im anderen Modus ihre Lage, neue Teile gibt es nur im aktuellen Modus, gelöschte bleiben im anderen erhalten. Danach mit einem Klick die Animation erzeugen.")}
         </p>
         <label className="ma-check">
-          <input type="checkbox" checked={modeSplit} onChange={(e) => setUi({ modeSplit: e.target.checked })} data-testid="modeanim-split" /> Tag und Nacht getrennt bearbeiten (gerade:{" "}
-          {mode === "day" ? "☀ Tagaufbau" : "☾ Nachtaufbau"})
+          <input type="checkbox" checked={modeSplit} onChange={(e) => setUi({ modeSplit: e.target.checked })} data-testid="modeanim-split" /> {tr("Tag und Nacht getrennt bearbeiten (gerade:")}{" "}
+          {mode === "day" ? tr("☀ Tagaufbau") : tr("☾ Nachtaufbau")})
         </label>
         <div className="row-btns">
           <button className="primary" onClick={generate} disabled={!hasLivingModes(project)} data-testid="modeanim-generate">
-            {anim ? "Animation neu erzeugen" : "Umbau-Animation erzeugen"}
+            {anim ? tr("Animation neu erzeugen") : tr("Umbau-Animation erzeugen")}
           </button>
           {anim && (
-            <button onClick={() => commit("Umbau-Animation entfernen", (d) => void delete d.modeAnimation)} data-testid="modeanim-remove">
-              Animation entfernen
+            <button onClick={() => commit(tr("Umbau-Animation entfernen"), (d) => void delete d.modeAnimation)} data-testid="modeanim-remove">
+              {tr("Animation entfernen")}
             </button>
           )}
         </div>
-        {!hasLivingModes(project) && <p className="ma-muted">Noch kein Unterschied zwischen Tag und Nacht. Schalte „Getrennt bearbeiten“ ein und baue im Nachtmodus um.</p>}
+        {!hasLivingModes(project) && <p className="ma-muted">{tr("Noch kein Unterschied zwischen Tag und Nacht. Schalte „Getrennt bearbeiten“ ein und baue im Nachtmodus um.")}</p>}
         {anim && outdated && (
           <p className="ma-warn" data-testid="modeanim-outdated">
-            Der Aufbau hat sich seit dem Erzeugen geändert (Teile dazu oder weg). Neu erzeugen, damit alle Teile mitfahren.
+            {tr("Der Aufbau hat sich seit dem Erzeugen geändert (Teile dazu oder weg). Neu erzeugen, damit alle Teile mitfahren.")}
           </p>
         )}
         {anim && (
@@ -138,7 +137,7 @@ export function ModeAnimDialog() {
                 </button>
               </div>
               <button onClick={play} data-testid="modeanim-play">
-                ▶ Abspielen
+                {tr("▶ Abspielen")}
               </button>
             </div>
             <StepTable dir={dir} steps={anim[dir]} />

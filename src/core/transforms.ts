@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { DEG2RAD, RAD2DEG, roundTo } from "./units";
 import type { Joint, SceneNode, Transform, Vec3 } from "./model";
+import { tr } from "./i18n";
 
 /** Matrix der Knotentransformation (ohne Gelenk). */
 export function transformToMatrix(t: Transform): Matrix4 {
@@ -74,7 +75,7 @@ export function worldMatrix(id: string, index: NodeIndex, jointOverrides?: Reado
   let cur = index.get(id);
   const seen = new Set<string>();
   while (cur) {
-    if (seen.has(cur.id)) throw new Error(`Zyklische Hierarchie bei Knoten ${cur.id}`);
+    if (seen.has(cur.id)) throw new Error(tr("Zyklische Hierarchie bei Knoten {0}", cur.id));
     seen.add(cur.id);
     chain.push(cur);
     cur = cur.parentId ? index.get(cur.parentId) : undefined;

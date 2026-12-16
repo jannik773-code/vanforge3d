@@ -1,4 +1,5 @@
 import type { VerificationStatus } from "./model";
+import { numberLocale, tr } from "./i18n";
 
 /**
  * Befestiger (Normteile): Schrauben, Nieten, Einnietmuttern, Muttern, Scheiben.
@@ -55,61 +56,61 @@ const DENSITY: Record<FastenerFinish, number> = { zinc: 7.85, "yellow-zinc": 7.8
 
 export const FINISH_LABEL: Record<FastenerFinish, string> = {
   zinc: "verzinkt",
-  "yellow-zinc": "gelb verzinkt",
-  stainless: "Edelstahl A2",
+  "yellow-zinc": tr("gelb verzinkt"),
+  stainless: tr("Edelstahl A2"),
   black: "schwarz",
-  alu: "Aluminium",
+  alu: tr("Aluminium"),
 };
 
 export const FASTENER_KIND_LABEL: Record<FastenerKind, string> = {
-  "wood-screw": "Holzschrauben",
-  "sheet-screw": "Blechschrauben",
-  "machine-screw": "Maschinenschrauben",
-  bolt: "Bolzen & Schlossschrauben",
-  rivet: "Blindnieten",
-  rivnut: "Einnietmuttern",
-  nut: "Muttern",
-  washer: "Unterlegscheiben",
+  "wood-screw": tr("Holzschrauben"),
+  "sheet-screw": tr("Blechschrauben"),
+  "machine-screw": tr("Maschinenschrauben"),
+  bolt: tr("Bolzen & Schlossschrauben"),
+  rivet: tr("Blindnieten"),
+  rivnut: tr("Einnietmuttern"),
+  nut: tr("Muttern"),
+  washer: tr("Unterlegscheiben"),
 };
 
 const S = "ABGELEITET" as const;
 
 export const FASTENERS: FastenerSpec[] = [
   // ---- Holzschrauben (Möbelbau, Platten auf Latten) ----
-  { id: "spax-3.5x16", kind: "wood-screw", label: "Spanplattenschraube 3,5 × 16", norm: "Senkkopf, Pozidriv PZ2", d: 3.5, length: 16, headD: 7, headH: 2.2, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.6, use: "Rückwände, Böden 6–9 mm, Scharniere, Schienen", priceEach: 0.02, pack: 200, status: S },
-  { id: "spax-4x16", kind: "wood-screw", label: "Spanplattenschraube 4 × 16", norm: "Senkkopf, Pozidriv PZ2", d: 4, length: 16, headD: 8, headH: 2.5, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.8, use: "Auszugsschienen, Beschläge auf 15–18 mm", priceEach: 0.03, pack: 200, status: S },
-  { id: "spax-4x30", kind: "wood-screw", label: "Spanplattenschraube 4 × 30", norm: "Senkkopf, Pozidriv PZ2", d: 4, length: 30, headD: 8, headH: 2.5, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.8, use: "Platte 12–15 mm auf Latte/Kante", priceEach: 0.03, pack: 200, status: S },
-  { id: "spax-4x35", kind: "wood-screw", label: "Spanplattenschraube 4 × 35", norm: "Senkkopf, Pozidriv PZ2", d: 4, length: 35, headD: 8, headH: 2.5, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.8, use: "Korpusverbindung 15–18 mm", priceEach: 0.04, pack: 200, status: S },
-  { id: "spax-4x40-a2", kind: "wood-screw", label: "Spanplattenschraube 4 × 40", norm: "Senkkopf, Torx TX20", d: 4, length: 40, headD: 8, headH: 2.5, head: "countersunk", drive: "tx", finish: "stainless", pitch: 1.8, use: "Bodenplatte auf Latten, feuchte Bereiche", priceEach: 0.09, pack: 100, status: S },
-  { id: "spax-5x50", kind: "wood-screw", label: "Spanplattenschraube 5 × 50", norm: "Senkkopf, Torx TX25", d: 5, length: 50, headD: 10, headH: 3.1, head: "countersunk", drive: "tx", finish: "yellow-zinc", pitch: 2.2, use: "Latten, Bettrahmen, Kanthölzer", priceEach: 0.06, pack: 100, status: S },
-  { id: "pan-4x20", kind: "wood-screw", label: "Linsenkopf-Holzschraube 4 × 20", norm: "Linsenkopf, Pozidriv PZ2", d: 4, length: 20, headD: 8, headH: 3, head: "pan", drive: "pz", finish: "zinc", pitch: 1.8, use: "Winkel, Lochbleche, Kabelschellen auf Holz", priceEach: 0.03, pack: 200, status: S },
+  { id: "spax-3.5x16", kind: "wood-screw", label: tr("Spanplattenschraube 3,5 × 16"), norm: tr("Senkkopf, Pozidriv PZ2"), d: 3.5, length: 16, headD: 7, headH: 2.2, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.6, use: tr("Rückwände, Böden 6–9 mm, Scharniere, Schienen"), priceEach: 0.02, pack: 200, status: S },
+  { id: "spax-4x16", kind: "wood-screw", label: tr("Spanplattenschraube 4 × 16"), norm: tr("Senkkopf, Pozidriv PZ2"), d: 4, length: 16, headD: 8, headH: 2.5, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.8, use: tr("Auszugsschienen, Beschläge auf 15–18 mm"), priceEach: 0.03, pack: 200, status: S },
+  { id: "spax-4x30", kind: "wood-screw", label: tr("Spanplattenschraube 4 × 30"), norm: tr("Senkkopf, Pozidriv PZ2"), d: 4, length: 30, headD: 8, headH: 2.5, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.8, use: tr("Platte 12–15 mm auf Latte/Kante"), priceEach: 0.03, pack: 200, status: S },
+  { id: "spax-4x35", kind: "wood-screw", label: tr("Spanplattenschraube 4 × 35"), norm: tr("Senkkopf, Pozidriv PZ2"), d: 4, length: 35, headD: 8, headH: 2.5, head: "countersunk", drive: "pz", finish: "yellow-zinc", pitch: 1.8, use: tr("Korpusverbindung 15–18 mm"), priceEach: 0.04, pack: 200, status: S },
+  { id: "spax-4x40-a2", kind: "wood-screw", label: tr("Spanplattenschraube 4 × 40"), norm: tr("Senkkopf, Torx TX20"), d: 4, length: 40, headD: 8, headH: 2.5, head: "countersunk", drive: "tx", finish: "stainless", pitch: 1.8, use: tr("Bodenplatte auf Latten, feuchte Bereiche"), priceEach: 0.09, pack: 100, status: S },
+  { id: "spax-5x50", kind: "wood-screw", label: tr("Spanplattenschraube 5 × 50"), norm: tr("Senkkopf, Torx TX25"), d: 5, length: 50, headD: 10, headH: 3.1, head: "countersunk", drive: "tx", finish: "yellow-zinc", pitch: 2.2, use: tr("Latten, Bettrahmen, Kanthölzer"), priceEach: 0.06, pack: 100, status: S },
+  { id: "pan-4x20", kind: "wood-screw", label: tr("Linsenkopf-Holzschraube 4 × 20"), norm: tr("Linsenkopf, Pozidriv PZ2"), d: 4, length: 20, headD: 8, headH: 3, head: "pan", drive: "pz", finish: "zinc", pitch: 1.8, use: tr("Winkel, Lochbleche, Kabelschellen auf Holz"), priceEach: 0.03, pack: 200, status: S },
   // ---- Blechschrauben ----
-  { id: "sheet-4.2x16", kind: "sheet-screw", label: "Bohrschraube 4,2 × 16", norm: "DIN 7504-N Linsenkopf, PH2", d: 4.2, length: 16, headD: 8.2, headH: 3.1, head: "pan", drive: "pz", finish: "zinc", pitch: 1.4, grip: "Blech bis 1,75 mm", use: "Latten/Halter direkt ins Karosserieblech (Rostschutz!)", priceEach: 0.05, pack: 100, status: S },
-  { id: "sheet-4.8x19-a2", kind: "sheet-screw", label: "Blechschraube 4,8 × 19", norm: "DIN 7981 Linsenkopf, PH2", d: 4.8, length: 19, headD: 9.5, headH: 3.5, head: "pan", drive: "pz", finish: "stainless", pitch: 1.6, use: "Lüftungsgitter, Abdeckungen außen", priceEach: 0.1, pack: 100, status: S },
+  { id: "sheet-4.2x16", kind: "sheet-screw", label: tr("Bohrschraube 4,2 × 16"), norm: tr("DIN 7504-N Linsenkopf, PH2"), d: 4.2, length: 16, headD: 8.2, headH: 3.1, head: "pan", drive: "pz", finish: "zinc", pitch: 1.4, grip: tr("Blech bis 1,75 mm"), use: tr("Latten/Halter direkt ins Karosserieblech (Rostschutz!)"), priceEach: 0.05, pack: 100, status: S },
+  { id: "sheet-4.8x19-a2", kind: "sheet-screw", label: tr("Blechschraube 4,8 × 19"), norm: tr("DIN 7981 Linsenkopf, PH2"), d: 4.8, length: 19, headD: 9.5, headH: 3.5, head: "pan", drive: "pz", finish: "stainless", pitch: 1.6, use: tr("Lüftungsgitter, Abdeckungen außen"), priceEach: 0.1, pack: 100, status: S },
   // ---- Maschinenschrauben (in Einnietmuttern) ----
-  { id: "iso7380-m5x16", kind: "machine-screw", label: "Linsenkopfschraube M5 × 16", norm: "ISO 7380, Innensechskant", d: 5, length: 16, headD: 9.5, headH: 2.75, head: "button", drive: "hex-socket", finish: "stainless", pitch: 0.8, use: "Halter, Kabelkanäle an M5-Nietmuttern", priceEach: 0.12, pack: 50, status: S },
-  { id: "iso7380-m6x20", kind: "machine-screw", label: "Linsenkopfschraube M6 × 20", norm: "ISO 7380, Innensechskant", d: 6, length: 20, headD: 10.5, headH: 3.3, head: "button", drive: "hex-socket", finish: "stainless", pitch: 1, use: "Möbel/Latten an M6-Nietmuttern in der Karosserie", priceEach: 0.15, pack: 50, status: S },
-  { id: "iso7380-m6x30", kind: "machine-screw", label: "Linsenkopfschraube M6 × 30", norm: "ISO 7380, Innensechskant", d: 6, length: 30, headD: 10.5, headH: 3.3, head: "button", drive: "hex-socket", finish: "black", pitch: 1, use: "Möbelbefestigung durch 18-mm-Platte in Nietmutter", priceEach: 0.18, pack: 50, status: S },
-  { id: "iso10642-m6x25", kind: "machine-screw", label: "Senkschraube M6 × 25", norm: "ISO 10642, Innensechskant", d: 6, length: 25, headD: 12, headH: 3.3, head: "countersunk", drive: "hex-socket", finish: "stainless", pitch: 1, use: "bündig versenkt, z. B. Bodenplatte in Nietmutter", priceEach: 0.16, pack: 50, status: S },
-  { id: "iso7380-m8x25", kind: "machine-screw", label: "Linsenkopfschraube M8 × 25", norm: "ISO 7380, Innensechskant", d: 8, length: 25, headD: 14, headH: 4.4, head: "button", drive: "hex-socket", finish: "stainless", pitch: 1.25, use: "schwere Möbel, Bettgestell an M8-Nietmuttern", priceEach: 0.3, pack: 25, status: S },
-  { id: "din933-m8x40", kind: "bolt", label: "Sechskantschraube M8 × 40", norm: "DIN 933 / ISO 4017, SW 13", d: 8, length: 40, headD: 13, headH: 5.3, head: "hex", drive: "none", finish: "zinc", pitch: 1.25, use: "Durchgangsverschraubung mit Karosseriescheibe + Mutter", priceEach: 0.18, pack: 50, status: S },
-  { id: "din603-m8x60", kind: "bolt", label: "Schlossschraube M8 × 60", norm: "DIN 603, Flachrundkopf mit Vierkant", d: 8, length: 60, headD: 20.5, headH: 4.4, head: "carriage", drive: "none", finish: "zinc", pitch: 1.25, use: "Sitzkonsole/Gurtpunkt durch den Boden (mit großer Gegenplatte!)", priceEach: 0.35, pack: 25, status: S },
+  { id: "iso7380-m5x16", kind: "machine-screw", label: tr("Linsenkopfschraube M5 × 16"), norm: tr("ISO 7380, Innensechskant"), d: 5, length: 16, headD: 9.5, headH: 2.75, head: "button", drive: "hex-socket", finish: "stainless", pitch: 0.8, use: tr("Halter, Kabelkanäle an M5-Nietmuttern"), priceEach: 0.12, pack: 50, status: S },
+  { id: "iso7380-m6x20", kind: "machine-screw", label: tr("Linsenkopfschraube M6 × 20"), norm: tr("ISO 7380, Innensechskant"), d: 6, length: 20, headD: 10.5, headH: 3.3, head: "button", drive: "hex-socket", finish: "stainless", pitch: 1, use: tr("Möbel/Latten an M6-Nietmuttern in der Karosserie"), priceEach: 0.15, pack: 50, status: S },
+  { id: "iso7380-m6x30", kind: "machine-screw", label: tr("Linsenkopfschraube M6 × 30"), norm: tr("ISO 7380, Innensechskant"), d: 6, length: 30, headD: 10.5, headH: 3.3, head: "button", drive: "hex-socket", finish: "black", pitch: 1, use: tr("Möbelbefestigung durch 18-mm-Platte in Nietmutter"), priceEach: 0.18, pack: 50, status: S },
+  { id: "iso10642-m6x25", kind: "machine-screw", label: tr("Senkschraube M6 × 25"), norm: tr("ISO 10642, Innensechskant"), d: 6, length: 25, headD: 12, headH: 3.3, head: "countersunk", drive: "hex-socket", finish: "stainless", pitch: 1, use: tr("bündig versenkt, z. B. Bodenplatte in Nietmutter"), priceEach: 0.16, pack: 50, status: S },
+  { id: "iso7380-m8x25", kind: "machine-screw", label: tr("Linsenkopfschraube M8 × 25"), norm: tr("ISO 7380, Innensechskant"), d: 8, length: 25, headD: 14, headH: 4.4, head: "button", drive: "hex-socket", finish: "stainless", pitch: 1.25, use: tr("schwere Möbel, Bettgestell an M8-Nietmuttern"), priceEach: 0.3, pack: 25, status: S },
+  { id: "din933-m8x40", kind: "bolt", label: tr("Sechskantschraube M8 × 40"), norm: tr("DIN 933 / ISO 4017, SW 13"), d: 8, length: 40, headD: 13, headH: 5.3, head: "hex", drive: "none", finish: "zinc", pitch: 1.25, use: tr("Durchgangsverschraubung mit Karosseriescheibe + Mutter"), priceEach: 0.18, pack: 50, status: S },
+  { id: "din603-m8x60", kind: "bolt", label: tr("Schlossschraube M8 × 60"), norm: tr("DIN 603, Flachrundkopf mit Vierkant"), d: 8, length: 60, headD: 20.5, headH: 4.4, head: "carriage", drive: "none", finish: "zinc", pitch: 1.25, use: tr("Sitzkonsole/Gurtpunkt durch den Boden (mit großer Gegenplatte!)"), priceEach: 0.35, pack: 25, status: S },
   // ---- Blindnieten ----
-  { id: "rivet-4x10-alu", kind: "rivet", label: "Blindniete 4,0 × 10", norm: "DIN 7337 Flachrundkopf, Alu/Stahl", d: 4, length: 10, headD: 8, headH: 1.3, head: "dome-rivet", drive: "none", finish: "alu", pitch: 0, drill: 4.1, grip: "Klemmbereich 4,5–6 mm", use: "Lochbleche, Halter, Kabelbinder-Sockel", priceEach: 0.03, pack: 200, status: S },
-  { id: "rivet-4.8x12-alu", kind: "rivet", label: "Blindniete 4,8 × 12", norm: "DIN 7337 Flachrundkopf, Alu/Stahl", d: 4.8, length: 12, headD: 9.5, headH: 1.6, head: "dome-rivet", drive: "none", finish: "alu", pitch: 0, drill: 4.9, grip: "Klemmbereich 5–8 mm", use: "Winkel/Schienen an Blech", priceEach: 0.04, pack: 200, status: S },
-  { id: "rivet-4.8x12-black", kind: "rivet", label: "Blindniete 4,8 × 12 schwarz", norm: "DIN 7337 Flachrundkopf, Alu lackiert", d: 4.8, length: 12, headD: 9.5, headH: 1.6, head: "dome-rivet", drive: "none", finish: "black", pitch: 0, drill: 4.9, grip: "Klemmbereich 5–8 mm", use: "sichtbar auf dunklen Flächen", priceEach: 0.06, pack: 100, status: S },
-  { id: "rivet-4x8-a2-flat", kind: "rivet", label: "Blindniete 4,0 × 8 Edelstahl", norm: "ISO 15983 Flachrundkopf, A2/A2", d: 4, length: 8, headD: 8, headH: 1.0, head: "flat-rivet", drive: "none", finish: "stainless", pitch: 0, drill: 4.1, grip: "Klemmbereich 3–4,5 mm", use: "außen: Dachträger-Abdeckungen, Lüfterblenden", priceEach: 0.08, pack: 100, status: S },
+  { id: "rivet-4x10-alu", kind: "rivet", label: tr("Blindniete 4,0 × 10"), norm: tr("DIN 7337 Flachrundkopf, Alu/Stahl"), d: 4, length: 10, headD: 8, headH: 1.3, head: "dome-rivet", drive: "none", finish: "alu", pitch: 0, drill: 4.1, grip: tr("Klemmbereich 4,5–6 mm"), use: tr("Lochbleche, Halter, Kabelbinder-Sockel"), priceEach: 0.03, pack: 200, status: S },
+  { id: "rivet-4.8x12-alu", kind: "rivet", label: tr("Blindniete 4,8 × 12"), norm: tr("DIN 7337 Flachrundkopf, Alu/Stahl"), d: 4.8, length: 12, headD: 9.5, headH: 1.6, head: "dome-rivet", drive: "none", finish: "alu", pitch: 0, drill: 4.9, grip: tr("Klemmbereich 5–8 mm"), use: tr("Winkel/Schienen an Blech"), priceEach: 0.04, pack: 200, status: S },
+  { id: "rivet-4.8x12-black", kind: "rivet", label: tr("Blindniete 4,8 × 12 schwarz"), norm: tr("DIN 7337 Flachrundkopf, Alu lackiert"), d: 4.8, length: 12, headD: 9.5, headH: 1.6, head: "dome-rivet", drive: "none", finish: "black", pitch: 0, drill: 4.9, grip: tr("Klemmbereich 5–8 mm"), use: tr("sichtbar auf dunklen Flächen"), priceEach: 0.06, pack: 100, status: S },
+  { id: "rivet-4x8-a2-flat", kind: "rivet", label: tr("Blindniete 4,0 × 8 Edelstahl"), norm: tr("ISO 15983 Flachrundkopf, A2/A2"), d: 4, length: 8, headD: 8, headH: 1.0, head: "flat-rivet", drive: "none", finish: "stainless", pitch: 0, drill: 4.1, grip: tr("Klemmbereich 3–4,5 mm"), use: tr("außen: Dachträger-Abdeckungen, Lüfterblenden"), priceEach: 0.08, pack: 100, status: S },
   // ---- Einnietmuttern ----
-  { id: "rivnut-m5", kind: "rivnut", label: "Einnietmutter M5", norm: "Flachrundkopf, Stahl verzinkt, glatter Schaft", d: 5, length: 13.5, headD: 10, headH: 1.0, head: "rivnut", drive: "none", finish: "zinc", pitch: 0.8, bodyD: 7, drill: 7.1, grip: "Klemmbereich 0,5–3 mm", use: "Halter, Kabelkanal, Verkleidung", priceEach: 0.12, pack: 50, status: S },
-  { id: "rivnut-m6", kind: "rivnut", label: "Einnietmutter M6", norm: "Flachrundkopf, Stahl verzinkt, gerändelt", d: 6, length: 15.5, headD: 13, headH: 1.5, head: "rivnut", drive: "none", finish: "zinc", pitch: 1, bodyD: 9, drill: 9.1, grip: "Klemmbereich 0,5–3 mm", use: "Möbel- und Lattenbefestigung in Karosseriestreben", priceEach: 0.15, pack: 50, status: S },
-  { id: "rivnut-m8", kind: "rivnut", label: "Einnietmutter M8", norm: "Flachrundkopf, Stahl verzinkt, gerändelt", d: 8, length: 18, headD: 15, headH: 1.5, head: "rivnut", drive: "none", finish: "zinc", pitch: 1.25, bodyD: 11, drill: 11.1, grip: "Klemmbereich 0,5–3,5 mm", use: "schwere Möbel, Bettgestell, Tischfuß", priceEach: 0.25, pack: 25, status: S },
-  { id: "rivnut-m6-a2", kind: "rivnut", label: "Einnietmutter M6 Edelstahl", norm: "Flachrundkopf, A2, gerändelt", d: 6, length: 15.5, headD: 13, headH: 1.5, head: "rivnut", drive: "none", finish: "stainless", pitch: 1, bodyD: 9, drill: 9.1, grip: "Klemmbereich 0,5–3 mm", use: "Dach/außen (Solarhalter, Dachträger)", priceEach: 0.4, pack: 25, status: S },
+  { id: "rivnut-m5", kind: "rivnut", label: tr("Einnietmutter M5"), norm: tr("Flachrundkopf, Stahl verzinkt, glatter Schaft"), d: 5, length: 13.5, headD: 10, headH: 1.0, head: "rivnut", drive: "none", finish: "zinc", pitch: 0.8, bodyD: 7, drill: 7.1, grip: tr("Klemmbereich 0,5–3 mm"), use: tr("Halter, Kabelkanal, Verkleidung"), priceEach: 0.12, pack: 50, status: S },
+  { id: "rivnut-m6", kind: "rivnut", label: tr("Einnietmutter M6"), norm: tr("Flachrundkopf, Stahl verzinkt, gerändelt"), d: 6, length: 15.5, headD: 13, headH: 1.5, head: "rivnut", drive: "none", finish: "zinc", pitch: 1, bodyD: 9, drill: 9.1, grip: tr("Klemmbereich 0,5–3 mm"), use: tr("Möbel- und Lattenbefestigung in Karosseriestreben"), priceEach: 0.15, pack: 50, status: S },
+  { id: "rivnut-m8", kind: "rivnut", label: tr("Einnietmutter M8"), norm: tr("Flachrundkopf, Stahl verzinkt, gerändelt"), d: 8, length: 18, headD: 15, headH: 1.5, head: "rivnut", drive: "none", finish: "zinc", pitch: 1.25, bodyD: 11, drill: 11.1, grip: tr("Klemmbereich 0,5–3,5 mm"), use: tr("schwere Möbel, Bettgestell, Tischfuß"), priceEach: 0.25, pack: 25, status: S },
+  { id: "rivnut-m6-a2", kind: "rivnut", label: tr("Einnietmutter M6 Edelstahl"), norm: tr("Flachrundkopf, A2, gerändelt"), d: 6, length: 15.5, headD: 13, headH: 1.5, head: "rivnut", drive: "none", finish: "stainless", pitch: 1, bodyD: 9, drill: 9.1, grip: tr("Klemmbereich 0,5–3 mm"), use: tr("Dach/außen (Solarhalter, Dachträger)"), priceEach: 0.4, pack: 25, status: S },
   // ---- Muttern & Scheiben ----
-  { id: "din985-m6", kind: "nut", label: "Sicherungsmutter M6", norm: "DIN 985 mit Klemmteil, SW 10", d: 6, length: 0, headD: 10, headH: 6, head: "nut", drive: "none", finish: "zinc", pitch: 1, use: "Durchgangsverschraubung, rüttelsicher", priceEach: 0.05, pack: 100, status: S },
-  { id: "din985-m8", kind: "nut", label: "Sicherungsmutter M8", norm: "DIN 985 mit Klemmteil, SW 13", d: 8, length: 0, headD: 13, headH: 8, head: "nut", drive: "none", finish: "zinc", pitch: 1.25, use: "Durchgangsverschraubung, rüttelsicher", priceEach: 0.08, pack: 100, status: S },
-  { id: "din125-m6", kind: "washer", label: "Unterlegscheibe M6", norm: "DIN 125 / ISO 7089, 6,4 × 12 × 1,6", d: 6.4, length: 0, headD: 12, headH: 1.6, head: "washer", drive: "none", finish: "stainless", pitch: 0, use: "unter Schraubenkopf/Mutter", priceEach: 0.02, pack: 200, status: S },
-  { id: "din9021-m6", kind: "washer", label: "Karosseriescheibe M6", norm: "DIN 9021 / ISO 7093, 6,4 × 18 × 1,6", d: 6.4, length: 0, headD: 18, headH: 1.6, head: "washer", drive: "none", finish: "zinc", pitch: 0, use: "Holz verschrauben, große Auflage", priceEach: 0.03, pack: 100, status: S },
-  { id: "din9021-m8", kind: "washer", label: "Karosseriescheibe M8", norm: "DIN 9021 / ISO 7093, 8,4 × 24 × 2", d: 8.4, length: 0, headD: 24, headH: 2, head: "washer", drive: "none", finish: "zinc", pitch: 0, use: "Durchgangsverschraubung durch Blech/Holz", priceEach: 0.05, pack: 100, status: S },
+  { id: "din985-m6", kind: "nut", label: tr("Sicherungsmutter M6"), norm: tr("DIN 985 mit Klemmteil, SW 10"), d: 6, length: 0, headD: 10, headH: 6, head: "nut", drive: "none", finish: "zinc", pitch: 1, use: tr("Durchgangsverschraubung, rüttelsicher"), priceEach: 0.05, pack: 100, status: S },
+  { id: "din985-m8", kind: "nut", label: tr("Sicherungsmutter M8"), norm: tr("DIN 985 mit Klemmteil, SW 13"), d: 8, length: 0, headD: 13, headH: 8, head: "nut", drive: "none", finish: "zinc", pitch: 1.25, use: tr("Durchgangsverschraubung, rüttelsicher"), priceEach: 0.08, pack: 100, status: S },
+  { id: "din125-m6", kind: "washer", label: tr("Unterlegscheibe M6"), norm: tr("DIN 125 / ISO 7089, 6,4 × 12 × 1,6"), d: 6.4, length: 0, headD: 12, headH: 1.6, head: "washer", drive: "none", finish: "stainless", pitch: 0, use: tr("unter Schraubenkopf/Mutter"), priceEach: 0.02, pack: 200, status: S },
+  { id: "din9021-m6", kind: "washer", label: tr("Karosseriescheibe M6"), norm: tr("DIN 9021 / ISO 7093, 6,4 × 18 × 1,6"), d: 6.4, length: 0, headD: 18, headH: 1.6, head: "washer", drive: "none", finish: "zinc", pitch: 0, use: tr("Holz verschrauben, große Auflage"), priceEach: 0.03, pack: 100, status: S },
+  { id: "din9021-m8", kind: "washer", label: tr("Karosseriescheibe M8"), norm: tr("DIN 9021 / ISO 7093, 8,4 × 24 × 2"), d: 8.4, length: 0, headD: 24, headH: 2, head: "washer", drive: "none", finish: "zinc", pitch: 0, use: tr("Durchgangsverschraubung durch Blech/Holz"), priceEach: 0.05, pack: 100, status: S },
 ];
 
 export function findFastener(id: string | undefined): FastenerSpec | undefined {
@@ -180,9 +181,9 @@ export function fastenerGrams(f: FastenerSpec): number {
 /** Kurzbeschreibung für Bibliothek und Eigenschaften */
 export function fastenerHint(f: FastenerSpec): string {
   const parts = [f.norm, FINISH_LABEL[f.finish]];
-  if (f.drill) parts.push(`Bohrung Ø ${String(f.drill).replace(".", ",")} mm`);
+  if (f.drill) parts.push(tr("Bohrung Ø {0} mm", String(f.drill).replace(".", ",")));
   if (f.grip) parts.push(f.grip);
-  parts.push(`ca. ${f.priceEach.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €/Stk.`);
+  parts.push(tr("ca. {0} €/Stk.", f.priceEach.toLocaleString(numberLocale(), { minimumFractionDigits: 2 })));
   return parts.join(" · ");
 }
 

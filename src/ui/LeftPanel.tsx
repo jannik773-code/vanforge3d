@@ -18,13 +18,14 @@ import { NumberField, fmtNum } from "./NumberField";
 import { ensureFloorSupport } from "../core/floorBuild";
 import { DEFAULT_BATTENS } from "../vehicle/geometry";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
+import { numberLocale, tr } from "../core/i18n";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
-  drawer1: { label: "Schrank mit Schublade", name: "Schubladenschrank", params: defaultCabinetParams() },
-  kitchen: { label: "Küchenmodul (3 Schubladen)", name: "Küchenmodul", params: { ...defaultCabinetParams(), width: 800, depth: 450, height: 750, drawerCount: 3, extension: 380, drawerDepth: 400 } },
-  bench: { label: "Sitzbank-Korpus", name: "Sitzbank", params: { ...defaultCabinetParams(), width: 900, depth: 450, height: 400, drawerCount: 0 } },
-  bedbase: { label: "Bettunterbau mit Heckauszug", name: "Bettunterbau", params: { ...defaultCabinetParams(), width: 1150, depth: 1000, height: 300, drawerCount: 1, extension: 600, drawerDepth: 900 } },
-  box: { label: "Staubox / Korpus", name: "Staubox", params: { ...defaultCabinetParams(), width: 500, depth: 400, height: 400, drawerCount: 0 } },
+  drawer1: { label: tr("Schrank mit Schublade"), name: "Schubladenschrank", params: defaultCabinetParams() },
+  kitchen: { label: tr("Küchenmodul (3 Schubladen)"), name: "Küchenmodul", params: { ...defaultCabinetParams(), width: 800, depth: 450, height: 750, drawerCount: 3, extension: 380, drawerDepth: 400 } },
+  bench: { label: tr("Sitzbank-Korpus"), name: "Sitzbank", params: { ...defaultCabinetParams(), width: 900, depth: 450, height: 400, drawerCount: 0 } },
+  bedbase: { label: tr("Bettunterbau mit Heckauszug"), name: "Bettunterbau", params: { ...defaultCabinetParams(), width: 1150, depth: 1000, height: 300, drawerCount: 1, extension: 600, drawerDepth: 900 } },
+  box: { label: tr("Staubox / Korpus"), name: "Staubox", params: { ...defaultCabinetParams(), width: 500, depth: 400, height: 400, drawerCount: 0 } },
 };
 
 type LibItem = { key: string; label: string; hint: string; /** Zwischenüberschrift innerhalb der Kategorie */ sub?: string; run: (at?: { x: number; y: number; z: number }) => void };
@@ -33,33 +34,33 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
   return [
     {
       id: "panels",
-      title: "Holzplatten",
+      title: tr("Holzplatten"),
       items: [
-        ...PANEL_THICKNESS_PRESETS.map((t) => ({ key: `panel-${t}`, label: `Platte ${t} mm (liegend)`, hint: "600 × 400 mm, Birke Multiplex", run: (at?: { x: number; y: number; z: number }) => actions.addPanel(t, "horizontal", at) })),
-        { key: "panel-v", label: "Platte 15 mm (stehend)", hint: "Seitenwand 400 × 500 mm", run: (at) => actions.addPanel(15, "vertical", at) },
+        ...PANEL_THICKNESS_PRESETS.map((t) => ({ key: `panel-${t}`, label: tr("Platte {0} mm (liegend)", t), hint: tr("600 × 400 mm, Birke Multiplex"), run: (at?: { x: number; y: number; z: number }) => actions.addPanel(t, "horizontal", at) })),
+        { key: "panel-v", label: tr("Platte 15 mm (stehend)"), hint: tr("Seitenwand 400 × 500 mm"), run: (at) => actions.addPanel(15, "vertical", at) },
       ],
     },
     {
       id: "cladding",
-      title: "Verkleidung & Dämmung (Zuschnitt)",
+      title: tr("Verkleidung & Dämmung (Zuschnitt)"),
       items: [
-        { key: "clad-fields", sub: "Wandverkleidung", label: "Blechfelder verkleiden (beide Seiten)", hint: "je Prägefeld eine Platte mit runden Ecken – passt genau ins Feld", run: () => actions.addWallCladding("fields") },
-        { key: "clad-full", sub: "Wandverkleidung", label: "Seitenwände ganz verkleiden", hint: "an den Säulen gestoßen, Ausklinkung über dem Radkasten, Schiebetür frei", run: () => actions.addWallCladding("full") },
-        { key: "clad-panel", sub: "Wandverkleidung", label: "Verkleidungsplatte (an Wand)", hint: "500 × 400 mm, an die nächste Wand geklebt – frei zuschneidbar", run: (at) => actions.addCladdingPanel(at) },
-        ...ARMAFLEX_THICKNESSES.map((t) => ({ key: `arma-${t}`, sub: "Armaflex aufkleben", label: `Armaflex ${t} mm Stück`, hint: "500 × 300 mm, selbstklebend aufs Blech (Wand, Dach oder Boden) – Maße frei", run: (at?: { x: number; y: number; z: number }) => actions.addArmaflex(t, 500, 300, at) })),
+        { key: "clad-fields", sub: tr("Wandverkleidung"), label: tr("Blechfelder verkleiden (beide Seiten)"), hint: tr("je Prägefeld eine Platte mit runden Ecken – passt genau ins Feld"), run: () => actions.addWallCladding("fields") },
+        { key: "clad-full", sub: tr("Wandverkleidung"), label: tr("Seitenwände ganz verkleiden"), hint: tr("an den Säulen gestoßen, Ausklinkung über dem Radkasten, Schiebetür frei"), run: () => actions.addWallCladding("full") },
+        { key: "clad-panel", sub: tr("Wandverkleidung"), label: tr("Verkleidungsplatte (an Wand)"), hint: tr("500 × 400 mm, an die nächste Wand geklebt – frei zuschneidbar"), run: (at) => actions.addCladdingPanel(at) },
+        ...ARMAFLEX_THICKNESSES.map((t) => ({ key: `arma-${t}`, sub: tr("Armaflex aufkleben"), label: tr("Armaflex {0} mm Stück", t), hint: tr("500 × 300 mm, selbstklebend aufs Blech (Wand, Dach oder Boden) – Maße frei"), run: (at?: { x: number; y: number; z: number }) => actions.addArmaflex(t, 500, 300, at) })),
       ],
     },
     {
       id: "cabinets",
-      title: "Möbel & Schubladen",
-      items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: `${v.params.width} × ${v.params.depth} × ${v.params.height} mm – Assistent`, run: () => openWizard(k) })),
+      title: tr("Möbel & Schubladen"),
+      items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: tr("{0} × {1} × {2} mm – Assistent", v.params.width, v.params.depth, v.params.height), run: () => openWizard(k) })),
     },
     {
       id: "products",
-      title: "Kaufteile (Kühlbox, Strom, Küche, Fenster)",
+      title: tr("Kaufteile (Kühlbox, Strom, Küche, Fenster)"),
       items: PRODUCTS.map((pr) => ({
         key: `product-${pr.id}`,
-        label: `${pr.manufacturer} ${pr.model}`,
+        label: `${tr(pr.manufacturer)} ${tr(pr.model)}`,
         sub: PRODUCT_KIND_LABEL[pr.kind],
         hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg${pr.priceEur ? ` · ca. ${pr.priceEur} €` : ""} · ${pr.spec}`,
         run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
@@ -67,10 +68,10 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
     },
     {
       id: "fasteners",
-      title: "Schrauben, Nieten & Befestiger",
+      title: tr("Schrauben, Nieten & Befestiger"),
       items: FASTENERS.map((f) => ({
         key: `fastener-${f.id}`,
-        label: `${f.label}${f.finish === "stainless" ? " A2" : ""}`,
+        label: `${tr(f.label)}${f.finish === "stainless" ? " A2" : ""}`,
         sub: FASTENER_KIND_LABEL[f.kind],
         hint: `${fastenerHint(f)} · ${f.use}`,
         run: () => actions.startFastenerTool(f.id),
@@ -78,8 +79,8 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
     },
     {
       id: "objects",
-      title: "Individuelle Objekte",
-      items: [{ key: "solid", label: "Quader (Kühlbox, Wassertank …)", hint: "300 × 300 × 300 mm", run: (at) => actions.addSolid(at) }],
+      title: tr("Individuelle Objekte"),
+      items: [{ key: "solid", label: tr("Quader (Kühlbox, Wassertank …)"), hint: tr("300 × 300 × 300 mm"), run: (at) => actions.addSolid(at) }],
     },
   ];
 }
@@ -142,10 +143,10 @@ function LibButton({ it }: { it: LibItem }) {
       data-testid={`lib-${it.key}`}
       onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
       onClick={() => it.run()}
-      title={it.hint}
+      title={tr(it.hint)}
     >
-      <span>{it.label}</span>
-      <small>{it.hint}</small>
+      <span>{tr(it.label)}</span>
+      <small>{tr(it.hint)}</small>
     </button>
   );
 }
@@ -160,8 +161,8 @@ function Library() {
   const searching = q.length > 0;
 
   const presetItems = PRESETS.filter((pr) => !searching || matches(q, pr.label, pr.short));
-  const tplHits = templates.filter((t) => !searching || matches(q, t.name, "Auszug Schublade"));
-  const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, "Eigenen Auszug erstellen Meine Auszüge");
+  const tplHits = templates.filter((t) => !searching || matches(q, tr(t.name), tr("Auszug Schublade")));
+  const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, tr("Eigenen Auszug erstellen Meine Auszüge"));
   const filtered = groups.map((g) => ({ ...g, items: searching ? g.items.filter((it) => matches(q, it.label, it.hint, it.sub ?? "")) : g.items }));
   const nothing = searching && !myDrawersVisible && presetItems.length === 0 && filtered.every((g) => g.items.length === 0);
 
@@ -171,34 +172,34 @@ function Library() {
   return (
     <div className="panel-body">
         <button className="primary new-part-btn" onClick={() => useStore.getState().setUi({ dialog: "newPart" })} data-testid="lib-new-part">
-          ＋ Neues Bauteil
+          {tr("＋ Neues Bauteil")}
         </button>
-      <p className="hint">Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.</p>
+      <p className="hint">{tr("Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.")}</p>
       <div className="lib-search">
         <input
           type="search"
-          placeholder="Bibliothek durchsuchen …"
+          placeholder={tr("Bibliothek durchsuchen …")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           data-testid="lib-search"
         />
         {!searching && lib.anyOpen && (
-          <button className="link-btn" onClick={lib.closeAll} data-testid="lib-collapse-all" title="Alle Kategorien zuklappen">
-            alle zu
+          <button className="link-btn" onClick={lib.closeAll} data-testid="lib-collapse-all" title={tr("Alle Kategorien zuklappen")}>
+            {tr("alle zu")}
           </button>
         )}
       </div>
-      {nothing && <p className="hint">Keine Treffer für „{q}“.</p>}
+      {nothing && <p className="hint">{tr("Keine Treffer für „{0}“.", q)}</p>}
       {myDrawersVisible && (
-        <LibSection id="mydrawers" title="Meine Auszüge" count={templates.length} {...sec("mydrawers")}>
+        <LibSection id="mydrawers" title={tr("Meine Auszüge")} count={templates.length} {...sec("mydrawers")}>
           <MyDrawers templates={tplHits} />
         </LibSection>
       )}
       {filtered.map(
         (g) =>
           g.items.length > 0 && (
-            <LibSection key={g.id} id={g.id} title={g.title} count={g.items.length} {...sec(g.id)}>
+            <LibSection key={g.id} id={g.id} title={tr(g.title)} count={g.items.length} {...sec(g.id)}>
               {g.items.map((it, i) => (
                 <Fragment key={it.key}>
                   {it.sub && it.sub !== g.items[i - 1]?.sub && <div className="lib-sub">{it.sub}</div>}
@@ -209,11 +210,11 @@ function Library() {
           ),
       )}
       {presetItems.length > 0 && (
-        <LibSection id="presets" title="Ausbau-Presets (komplett, Tag/Nacht)" count={presetItems.length} {...sec("presets")}>
+        <LibSection id="presets" title={tr("Ausbau-Presets (komplett, Tag/Nacht)")} count={presetItems.length} {...sec("presets")}>
           {presetItems.map((pr) => (
             <button key={pr.id} className="lib-item" onClick={() => actions.loadPreset(pr.id)} data-testid={`lib-preset-${pr.id}`}>
-              <span>{pr.label}</span>
-              <small>{pr.short} · ca. {presetCosts(pr.id).total.toLocaleString("de-DE")} €</small>
+              <span>{tr(pr.label)}</span>
+              <small>{tr("{0} · ca. {1} €", pr.short, presetCosts(pr.id).total.toLocaleString(numberLocale()))}</small>
             </button>
           ))}
         </LibSection>
@@ -230,8 +231,8 @@ function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
   return (
     <div data-testid="lib-my-drawers">
       <button className="lib-item lib-create" onClick={() => openEditor(null)} data-testid="lib-drawer-editor">
-        <span>＋ Eigenen Auszug erstellen</span>
-        <small>Einzeln, nebeneinander, übereinander · Führung, Front, Griff</small>
+        <span>{tr("＋ Eigenen Auszug erstellen")}</span>
+        <small>{tr("Einzeln, nebeneinander, übereinander · Führung, Front, Griff")}</small>
       </button>
       {templates.map((t) => (
         <div key={t.id} className="lib-row">
@@ -241,21 +242,21 @@ function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
             data-testid={`lib-tpl-${t.name}`}
             onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", `drawertpl-${t.id}`)}
             onClick={() => actions.addCabinet(t.params, t.name)}
-            title="Klicken zum Einfügen oder in die 3D-Ansicht ziehen"
+            title={tr("Klicken zum Einfügen oder in die 3D-Ansicht ziehen")}
           >
-            <span>{t.name}</span>
+            <span>{tr(t.name)}</span>
             <small>
-              {t.params.width} × {t.params.depth} × {t.params.height} mm · {t.params.drawerCount * (t.params.drawerColumns ?? 1)} Schubl. · Auszug {t.params.extension} mm
+              {tr("{0} × {1} × {2} mm · {3} Schubl. · Auszug {4} mm", t.params.width, t.params.depth, t.params.height, t.params.drawerCount * (t.params.drawerColumns ?? 1), t.params.extension)}
             </small>
           </button>
-          <button className="icon-btn" title="Im Auszug-Editor öffnen" onClick={() => openEditor(t.id)}>
+          <button className="icon-btn" title={tr("Im Auszug-Editor öffnen")} onClick={() => openEditor(t.id)}>
             ✎
           </button>
           <button
             className="icon-btn"
-            title="Vorlage löschen"
+            title={tr("Vorlage löschen")}
             onClick={async () => {
-              if (await askConfirm(`Vorlage „${t.name}“ löschen? Bereits eingefügte Auszüge bleiben erhalten.`)) remove(t.id);
+              if (await askConfirm(tr("Vorlage „{0}“ löschen? Bereits eingefügte Auszüge bleiben erhalten.", tr(t.name)))) remove(t.id);
             }}
           >
             🗑
@@ -280,7 +281,7 @@ export function handleLibraryDrop(e: React.DragEvent) {
     // Befestiger: direkt auf die getroffene Fläche (Bauteil oder Karosserie)
     const hit = surfacePick.at?.(e.clientX, e.clientY);
     if (hit) actions.placeFastener(key.slice(9), hit);
-    else st.toast("info", "Bitte auf eine Fläche (Bauteil oder Karosserie) ziehen.");
+    else st.toast("info", tr("Bitte auf eine Fläche (Bauteil oder Karosserie) ziehen."));
     return;
   }
   if (key.startsWith("panel-")) {
@@ -326,14 +327,14 @@ function TreeNode({ node, depth, byParent }: { node: SceneNode; depth: number; b
         )}
         <span className="tree-name">
           {node.type === "group" ? (node.joint ? "⇄ " : "▣ ") : ""}
-          {node.name}
+          {tr(node.name)}
           {node.type === "part" && <small> {node.partNo}</small>}
         </span>
         <span className="tree-actions">
-          <button title={node.visible ? "Ausblenden (Kollisionsprüfung bleibt aktiv)" : "Einblenden"} onClick={(e) => { e.stopPropagation(); actions.toggleVisibility(node.id); }}>
+          <button title={node.visible ? tr("Ausblenden (Kollisionsprüfung bleibt aktiv)") : tr("Einblenden")} onClick={(e) => { e.stopPropagation(); actions.toggleVisibility(node.id); }}>
             {node.visible ? "👁" : "◌"}
           </button>
-          <button title={node.locked ? "Entsperren" : "Sperren"} onClick={(e) => { e.stopPropagation(); actions.toggleLock(node.id); }}>
+          <button title={node.locked ? tr("Entsperren") : tr("Sperren")} onClick={(e) => { e.stopPropagation(); actions.toggleLock(node.id); }}>
             {node.locked ? "🔒" : "🔓"}
           </button>
         </span>
@@ -353,17 +354,17 @@ function Tree() {
   return (
     <div className="panel-body">
       <label className="field">
-        <span className="field-label">Projektname</span>
-        <input className="text" value={name} onChange={(e) => commit("Projektname", (d) => void (d.meta.name = e.target.value))} />
+        <span className="field-label">{tr("Projektname")}</span>
+        <input className="text" value={name} onChange={(e) => commit(tr("Projektname"), (d) => void (d.meta.name = e.target.value))} />
       </label>
       {notes && (
         <details className="preset-notes" open data-testid="project-notes">
-          <summary>Beschreibung, Kosten &amp; Hinweise</summary>
+          <summary>{tr("Beschreibung, Kosten & Hinweise")}</summary>
           <pre>{notes}</pre>
         </details>
       )}
-      <p className="hint">Klick: Auswahl · Strg+Klick: Mehrfachauswahl · Augensymbol blendet nur aus, die Kollisionsprüfung bleibt aktiv.</p>
-      {(byParent.get(null) ?? []).length === 0 && <p className="hint">Noch keine Bauteile. Fügen Sie Elemente aus der Bibliothek hinzu.</p>}
+      <p className="hint">{tr("Klick: Auswahl · Strg+Klick: Mehrfachauswahl · Augensymbol blendet nur aus, die Kollisionsprüfung bleibt aktiv.")}</p>
+      {(byParent.get(null) ?? []).length === 0 && <p className="hint">{tr("Noch keine Bauteile. Fügen Sie Elemente aus der Bibliothek hinzu.")}</p>}
       {(byParent.get(null) ?? []).map((n) => (
         <TreeNode key={n.id} node={n} depth={0} byParent={byParent} />
       ))}
@@ -372,7 +373,7 @@ function Tree() {
   );
 }
 
-const PLANE_LABEL: Record<string, string> = { floor: "Boden", height: "Höhe", wallLeft: "Wand links", wallRight: "Wand rechts" };
+const PLANE_LABEL: Record<string, string> = { floor: tr("Boden"), height: tr("Höhe"), wallLeft: tr("Wand links"), wallRight: tr("Wand rechts") };
 
 function SketchList() {
   const sketches = useStore((s) => s.project.sketches ?? []);
@@ -380,12 +381,12 @@ function SketchList() {
   return (
     <div className="sketch-list" data-testid="sketch-list">
       <h4>
-        Skizzen{" "}
-        <button className="mini" title="Zeichnen (B)" onClick={() => setUi({ sketchTool: "line" })}>
-          ✎ Zeichnen
+        {tr("Skizzen")}{" "}
+        <button className="mini" title={tr("Zeichnen (B)")} onClick={() => setUi({ sketchTool: "line" })}>
+          {tr("✎ Zeichnen")}
         </button>
       </h4>
-      {sketches.length === 0 && <p className="hint">Noch keine Skizzen. Mit „✎ Zeichnen“ (Taste B) auf Boden oder Wand skizzieren – Längen lassen sich direkt eintippen.</p>}
+      {sketches.length === 0 && <p className="hint">{tr("Noch keine Skizzen. Mit „✎ Zeichnen“ (Taste B) auf Boden oder Wand skizzieren – Längen lassen sich direkt eintippen.")}</p>}
       {sketches.map((s) => {
         const len = polylineLength(s.points, s.closed);
         const r = rectInfo(s);
@@ -393,18 +394,18 @@ function SketchList() {
           <div key={s.id} className={`sketch-row ${s.visible ? "" : "off"}`} data-testid={`sketch-row-${s.id}`}>
             <span className="sk-dot" style={{ background: s.color }} />
             <span className="sk-name" title={PLANE_LABEL[s.plane.kind] + (s.plane.kind === "height" ? ` ${s.plane.offset} mm` : "")}>
-              {s.name}
+              {tr(s.name)}
             </span>
             <span className="sk-len">{r ? `${fmtNum(r.w)} × ${fmtNum(r.h)}` : `${fmtNum(Math.round(len))} mm`}</span>
             {(r || (s.closed && s.points.length >= 3)) && (
-              <button className="mini" title={r ? "Als 15-mm-Platte übernehmen" : "Als 15-mm-Formplatte übernehmen (Kontur = Skizze, danach frei zuschneidbar)"} onClick={() => actions.sketchToPanel(s.id)} data-testid={`sketch-panel-${s.id}`}>
-                Als Platte
+              <button className="mini" title={r ? tr("Als 15-mm-Platte übernehmen") : tr("Als 15-mm-Formplatte übernehmen (Kontur = Skizze, danach frei zuschneidbar)")} onClick={() => actions.sketchToPanel(s.id)} data-testid={`sketch-panel-${s.id}`}>
+                {tr("Als Platte")}
               </button>
             )}
-            <button className="mini" title={s.visible ? "Ausblenden" : "Einblenden"} onClick={() => actions.toggleSketch(s.id)}>
+            <button className="mini" title={s.visible ? tr("Ausblenden") : tr("Einblenden")} onClick={() => actions.toggleSketch(s.id)}>
               {s.visible ? "👁" : "–"}
             </button>
-            <button className="mini" title="Löschen" onClick={() => actions.deleteSketch(s.id)}>
+            <button className="mini" title={tr("Löschen")} onClick={() => actions.deleteSketch(s.id)}>
               ✕
             </button>
           </div>
@@ -433,35 +434,35 @@ function VehicleTab() {
           {def.manufacturer} {def.model}
         </strong>
         <div>
-          HSN {def.identification.hsn} / TSN {def.identification.tsn} <StatusBadge s={def.identification.status} />
+          {tr("HSN {0} / TSN {1}", def.identification.hsn, def.identification.tsn)} <StatusBadge s={def.identification.status} />
         </div>
-        <p className="hint">{def.identification.note}</p>
+        <p className="hint">{tr(def.identification.note)}</p>
         <label className="field">
-          <span className="field-label">Karosserielänge</span>
-          <select value={variant} onChange={(e) => commit("Variante", (d) => void (d.vehicle.variant = e.target.value as "L1" | "L2"))} data-testid="variant">
-            <option value="L1">L1 (4.403 mm)</option>
-            <option value="L2">L2 (4.753 mm)</option>
+          <span className="field-label">{tr("Karosserielänge")}</span>
+          <select value={variant} onChange={(e) => commit(tr("Variante"), (d) => void (d.vehicle.variant = e.target.value as "L1" | "L2"))} data-testid="variant">
+            <option value="L1">{tr("L1 (4.403 mm)")}</option>
+            <option value="L2">{tr("L2 (4.753 mm)")}</option>
           </select>
         </label>
-        <p className="hint">Schiebetür rechts · Trennwand entfernt · Koordinaten: {def.coordinateSystem}</p>
+        <p className="hint">{tr("Schiebetür rechts · Trennwand entfernt · Koordinaten: {0}", tr(def.coordinateSystem))}</p>
       </div>
       <div className="seg">
-        <button className={filter === "geo" ? "active" : ""} onClick={() => setFilter("geo")}>Geometrie</button>
-        <button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>Zu messen</button>
-        <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>Alle</button>
+        <button className={filter === "geo" ? "active" : ""} onClick={() => setFilter("geo")}>{tr("Geometrie")}</button>
+        <button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>{tr("Zu messen")}</button>
+        <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>{tr("Alle")}</button>
       </div>
       <p className="hint">
-        <b>Messassistent:</b> Wert am Fahrzeug messen und eintragen. Der Status wird auf GEMESSEN gesetzt, Geometrie und Kollisionsprüfung werden sofort neu berechnet.
+        <b>{tr("Messassistent:")}</b> {tr("Wert am Fahrzeug messen und eintragen. Der Status wird auf GEMESSEN gesetzt, Geometrie und Kollisionsprüfung werden sofort neu berechnet.")}
       </p>
       {groups.map((g) => (
         <div key={g} className="meas-group">
-          <h4>{g}</h4>
+          <h4>{tr(g)}</h4>
           {list
             .filter((m) => m.group === g)
             .map((m) => (
               <div key={m.key} className={`meas ${m.overridden ? "overridden" : ""}`} data-testid={`meas-${m.key}`}>
                 <div className="meas-top">
-                  <span className="meas-label">{m.label}</span>
+                  <span className="meas-label">{tr(m.label)}</span>
                   <StatusBadge s={m.status} />
                 </div>
                 <div className="meas-row">
@@ -472,18 +473,18 @@ function VehicleTab() {
                     min={0}
                     testId={`meas-input-${m.key}`}
                     onCommit={(v) =>
-                      commit(`Kalibrierung ${m.key}`, (d) => {
-                        d.vehicle.overrides[m.key] = { value: v, status: "GEMESSEN", verifiedAt: new Date().toISOString(), tolerance: 2, note: "Am Fahrzeug gemessen" };
+                      commit(tr("Kalibrierung {0}", m.key), (d) => {
+                        d.vehicle.overrides[m.key] = { value: v, status: "GEMESSEN", verifiedAt: new Date().toISOString(), tolerance: 2, note: tr("Am Fahrzeug gemessen") };
                       })
                     }
                   />
-                  {m.value === null && <span className="hint">kein Wert</span>}
+                  {m.value === null && <span className="hint">{tr("kein Wert")}</span>}
                   {m.overridden && (
                     <button
                       className="small"
-                      title="Kalibrierung verwerfen und Ausgangswert verwenden"
+                      title={tr("Kalibrierung verwerfen und Ausgangswert verwenden")}
                       onClick={() =>
-                        commit(`Kalibrierung zurücksetzen ${m.key}`, (d) => {
+                        commit(tr("Kalibrierung zurücksetzen {0}", m.key), (d) => {
                           delete d.vehicle.overrides[m.key];
                         })
                       }
@@ -493,15 +494,15 @@ function VehicleTab() {
                   )}
                 </div>
                 <div className="meas-meta">
-                  {m.range && <span>Herstellerspanne {fmtNum(m.range[0])}–{fmtNum(m.range[1])} {m.unit}. </span>}
-                  {m.tolerance > 0 && <span>Unsicherheit ±{fmtNum(m.tolerance)} {m.unit}. </span>}
-                  {m.verifiedAt && <span>Gemessen {new Date(m.verifiedAt).toLocaleString("de-DE")}. </span>}
-                  {m.note && <span>{m.note} </span>}
+                  {m.range && <span>{tr("Herstellerspanne {0}–{1} {2}.", fmtNum(m.range[0]), fmtNum(m.range[1]), m.unit)} </span>}
+                  {m.tolerance > 0 && <span>{tr("Unsicherheit ±{0} {1}.", fmtNum(m.tolerance), m.unit)} </span>}
+                  {m.verifiedAt && <span>{tr("Gemessen {0}.", new Date(m.verifiedAt).toLocaleString(numberLocale()))} </span>}
+                  {m.note && <span>{tr(m.note)} </span>}
                   {m.sourceIds.map((id) => {
                     const s = src.get(id);
                     return s ? (
-                      <span key={id} className="src" title={`${s.publisher}, ${s.version}, ${s.documentDate}; gilt für: ${s.variantScope}; geprüft ${s.checkedAt}`}>
-                        Quelle: {s.title} ({s.documentDate})
+                      <span key={id} className="src" title={tr("{0}, {1}, {2}; gilt für: {3}; geprüft {4}", tr(s.publisher), tr(s.version), tr(s.documentDate), tr(s.variantScope), s.checkedAt)}>
+                        {tr("Quelle: {0} ({1})", tr(s.title), tr(s.documentDate))}
                       </span>
                     ) : null;
                   })}
@@ -511,18 +512,18 @@ function VehicleTab() {
         </div>
       ))}
       <div className="meas-group">
-        <h4>Quellen</h4>
+        <h4>{tr("Quellen")}</h4>
         {def.sources.map((s) => (
           <div key={s.id} className="source">
-            <b>{s.title}</b> – {s.publisher}, {s.version}, {s.documentDate}. Gilt für: {s.variantScope}. Geprüft: {s.checkedAt}.
-            {s.note && <> {s.note}</>}
+            <b>{tr(s.title)}</b> {tr("– {0}, {1}, {2}. Gilt für: {3}. Geprüft: {4}.", tr(s.publisher), tr(s.version), tr(s.documentDate), tr(s.variantScope), s.checkedAt)}
+            {s.note && <> {tr(s.note)}</>}
             <div className="url">{s.url}</div>
           </div>
         ))}
-        <h4>Offene Punkte</h4>
+        <h4>{tr("Offene Punkte")}</h4>
         <ul className="open-q">
           {def.openQuestions.map((q) => (
-            <li key={q}>{q}</li>
+            <li key={q}>{tr(q)}</li>
           ))}
         </ul>
       </div>
@@ -540,8 +541,8 @@ function LayersTab() {
   const zoneLabel = { floor: "Boden", wall: "Wand", ceiling: "Decke", wheelarch: "Radkasten" } as const;
   return (
     <div className="panel-body">
-      <h4>Ausbauschichten</h4>
-      <p className="hint">Vereinfachte Aufbauannahme: konstante Schichtstärke an ebenen Ersatzflächen (keine echte Folgefläche gekrümmter Wände). Aktive Schichten nehmen an der Kollisionsprüfung teil.</p>
+      <h4>{tr("Ausbauschichten")}</h4>
+      <p className="hint">{tr("Vereinfachte Aufbauannahme: konstante Schichtstärke an ebenen Ersatzflächen (keine echte Folgefläche gekrümmter Wände). Aktive Schichten nehmen an der Kollisionsprüfung teil.")}</p>
       {layers.map((l, i) => (
         <div key={l.id} className="layer-block">
           <div className="layer-row" data-testid={`layer-${l.id}`}>
@@ -551,7 +552,7 @@ function LayersTab() {
                 checked={l.enabled}
                 onChange={() => {
                   let note: string | null = null;
-                  commit("Schicht", (d) => {
+                  commit(tr("Schicht"), (d) => {
                     d.layers[i]!.enabled = !d.layers[i]!.enabled;
                     if (d.layers[i]!.enabled && d.layers[i]!.zone === "floor") note = ensureFloorSupport(d);
                   });
@@ -559,11 +560,11 @@ function LayersTab() {
                 }}
               />
               <span>
-                {l.label} <small>({zoneLabel[l.zone]})</small>
+                {tr(l.label)} <small>({tr(zoneLabel[l.zone])})</small>
               </span>
             </label>
-            <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[i]!.thickness = v))} />
-            <button className="small" title={l.visible ? "Ausblenden" : "Einblenden"} onClick={() => commit("Schicht Sichtbarkeit", (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
+            <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit(tr("Schichtstärke"), (d) => void (d.layers[i]!.thickness = v))} />
+            <button className="small" title={l.visible ? tr("Ausblenden") : tr("Einblenden")} onClick={() => commit(tr("Schicht Sichtbarkeit"), (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
               {l.visible ? "👁" : "◌"}
             </button>
           </div>
@@ -574,33 +575,33 @@ function LayersTab() {
                   type="checkbox"
                   checked={!!l.battens}
                   onChange={() =>
-                    commit("Lattung", (d) => {
+                    commit(tr("Lattung"), (d) => {
                       const L = d.layers[i]!;
                       L.battens = L.battens ? null : { ...DEFAULT_BATTENS };
                     })
                   }
                   data-testid={`battens-toggle-${l.id}`}
                 />
-                <span>einzelne Latten, Dämmung dazwischen</span>
+                <span>{tr("einzelne Latten, Dämmung dazwischen")}</span>
               </label>
               {l.battens && (
                 <>
-                  <NumberField label="Lattenbreite" value={l.battens.width} min={10} max={200} onCommit={(v) => commit("Lattenbreite", (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, width: v }))} testId={`battens-width-${l.id}`} />
-                  <NumberField label="Achsabstand max." value={l.battens.spacing} min={100} max={1200} onCommit={(v) => commit("Lattenabstand", (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, spacing: v }))} testId={`battens-spacing-${l.id}`} />
-                  <div className="mat-current-row mat-dir" role="group" aria-label="Lattenrichtung">
-                    <span className="field-label">Latten</span>
+                  <NumberField label={tr("Lattenbreite")} value={l.battens.width} min={10} max={200} onCommit={(v) => commit(tr("Lattenbreite"), (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, width: v }))} testId={`battens-width-${l.id}`} />
+                  <NumberField label={tr("Achsabstand max.")} value={l.battens.spacing} min={100} max={1200} onCommit={(v) => commit(tr("Lattenabstand"), (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, spacing: v }))} testId={`battens-spacing-${l.id}`} />
+                  <div className="mat-current-row mat-dir" role="group" aria-label={tr("Lattenrichtung")}>
+                    <span className="field-label">{tr("Latten")}</span>
                     {(
                       [
                         ["cross", "↔ quer"],
                         ["length", "↕ längs"],
                       ] as const
                     ).map(([k, t]) => (
-                      <button key={k} className={`small ${(l.direction ?? "cross") === k ? "active" : ""}`} onClick={() => commit("Lattenrichtung", (d) => void (d.layers[i]!.direction = k))}>
-                        {t}
+                      <button key={k} className={`small ${(l.direction ?? "cross") === k ? "active" : ""}`} onClick={() => commit(tr("Lattenrichtung"), (d) => void (d.layers[i]!.direction = k))}>
+                        {tr(t)}
                       </button>
                     ))}
                   </div>
-                  <small className="hint">Höhe = Schichtstärke ({fmtNum(l.thickness)} mm). Holz: {materials.find((m) => m.id === l.battens!.materialId)?.name ?? l.battens.materialId}</small>
+                  <small className="hint">{tr("Höhe = Schichtstärke ({0} mm). Holz:", fmtNum(l.thickness))} {materials.find((m) => m.id === l.battens!.materialId)?.name ?? l.battens.materialId}</small>
                 </>
               )}
             </div>
@@ -609,56 +610,56 @@ function LayersTab() {
       ))}
       <button
         className="small"
-        title="Bodenplatte einschalten; darunter Lattung mit Armaflex dazwischen ergänzen"
+        title={tr("Bodenplatte einschalten; darunter Lattung mit Armaflex dazwischen ergänzen")}
         onClick={() => {
           let note: string | null = null;
-          commit("Bodenaufbau", (d) => {
+          commit(tr("Bodenaufbau"), (d) => {
             let plate = d.layers.find((x) => x.zone === "floor" && !x.battens && d.materials.find((m) => m.id === x.materialId)?.kind === "wood");
             if (!plate) {
-              plate = { id: "floorboard", label: "Bodenplatte Pappel 12 mm", zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true };
+              plate = { id: "floorboard", label: tr("Bodenplatte Pappel 12 mm"), zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true };
               d.layers.push(plate);
             }
             plate.enabled = true;
             plate.visible = true;
             note = ensureFloorSupport(d);
           });
-          useStore.getState().toast("info", note ?? "Bodenplatte liegt bereits auf der Lattung.");
+          useStore.getState().toast("info", note ?? tr("Bodenplatte liegt bereits auf der Lattung."));
         }}
         data-testid="floor-buildup"
       >
-        Bodenaufbau: Platte auf Lattung + Armaflex
+        {tr("Bodenaufbau: Platte auf Lattung + Armaflex")}
       </button>
       {u && (
         <div className="usable" data-testid="usable">
-          <h4>Nutzbarer Innenraum</h4>
+          <h4>{tr("Nutzbarer Innenraum")}</h4>
           <table>
             <tbody>
-              <tr><td>Fertiger Boden (Z)</td><td>{fmtNum(u.finishedFloorZ)} mm</td></tr>
-              <tr><td>Lichte Höhe</td><td>{fmtNum(u.clearHeight)} mm</td></tr>
-              <tr><td>Breite max.</td><td>{fmtNum(u.clearWidthMax)} mm</td></tr>
-              <tr><td>Breite zw. Radkästen</td><td>{fmtNum(u.clearWidthBetweenArches)} mm</td></tr>
-              <tr><td>Länge bis Trennwandebene</td><td>{fmtNum(u.cargoLength)} mm</td></tr>
+              <tr><td>{tr("Fertiger Boden (Z)")}</td><td>{fmtNum(u.finishedFloorZ)} mm</td></tr>
+              <tr><td>{tr("Lichte Höhe")}</td><td>{fmtNum(u.clearHeight)} mm</td></tr>
+              <tr><td>{tr("Breite max.")}</td><td>{fmtNum(u.clearWidthMax)} mm</td></tr>
+              <tr><td>{tr("Breite zw. Radkästen")}</td><td>{fmtNum(u.clearWidthBetweenArches)} mm</td></tr>
+              <tr><td>{tr("Länge bis Trennwandebene")}</td><td>{fmtNum(u.cargoLength)} mm</td></tr>
             </tbody>
           </table>
-          <p className="hint">Breite/Höhe beziehen sich auf die bestätigten Maximalmaße. Lage der Radkästen und Dacheinzug sind GESCHÄTZT (bis ±{fmtNum(u.uncertainty)} mm).</p>
+          <p className="hint">{tr("Breite/Höhe beziehen sich auf die bestätigten Maximalmaße. Lage der Radkästen und Dacheinzug sind GESCHÄTZT (bis ±{0} mm).", fmtNum(u.uncertainty))}</p>
         </div>
       )}
-      <h4>Abstände & Prüfung</h4>
-      <NumberField label="Mindestabstand Karosserie" value={settings.minClearanceBody} min={0} max={200} onCommit={(v) => commit("Abstand", (d) => void (d.settings.minClearanceBody = v))} />
-      <NumberField label="Abstand bewegliche Teile" value={settings.minClearanceMoving} min={0} max={100} onCommit={(v) => commit("Abstand", (d) => void (d.settings.minClearanceMoving = v))} />
-      <NumberField label="Schrittweite Bewegungsprüfung" value={settings.motionStep} min={0.5} max={50} onCommit={(v) => commit("Schrittweite", (d) => void (d.settings.motionStep = v))} />
-      <NumberField label="Drehraster" unit="°" value={settings.rotationSnapDeg} min={1} max={90} onCommit={(v) => commit("Drehraster", (d) => void (d.settings.rotationSnapDeg = v))} />
-      <NumberField label="Fertigungstoleranz (Info)" value={settings.manufacturingTolerance} min={0} max={10} step={0.1} onCommit={(v) => commit("Toleranz", (d) => void (d.settings.manufacturingTolerance = v))} />
+      <h4>{tr("Abstände & Prüfung")}</h4>
+      <NumberField label={tr("Mindestabstand Karosserie")} value={settings.minClearanceBody} min={0} max={200} onCommit={(v) => commit(tr("Abstand"), (d) => void (d.settings.minClearanceBody = v))} />
+      <NumberField label={tr("Abstand bewegliche Teile")} value={settings.minClearanceMoving} min={0} max={100} onCommit={(v) => commit(tr("Abstand"), (d) => void (d.settings.minClearanceMoving = v))} />
+      <NumberField label={tr("Schrittweite Bewegungsprüfung")} value={settings.motionStep} min={0.5} max={50} onCommit={(v) => commit(tr("Schrittweite"), (d) => void (d.settings.motionStep = v))} />
+      <NumberField label={tr("Drehraster")} unit="°" value={settings.rotationSnapDeg} min={1} max={90} onCommit={(v) => commit(tr("Drehraster"), (d) => void (d.settings.rotationSnapDeg = v))} />
+      <NumberField label={tr("Fertigungstoleranz (Info)")} value={settings.manufacturingTolerance} min={0} max={10} step={0.1} onCommit={(v) => commit(tr("Toleranz"), (d) => void (d.settings.manufacturingTolerance = v))} />
     </div>
   );
 }
 
 type Zone = BuildLayer["zone"];
 const ZONES: { zone: Zone; label: string; newLabel: string; hint: string }[] = [
-  { zone: "wall", label: "Wände", newLabel: "Wandverkleidung", hint: "Sichtbare Wandfläche (Filz, Profilholz, Akustik …)" },
-  { zone: "ceiling", label: "Decke", newLabel: "Deckenverkleidung", hint: "Sichtbare Deckenfläche (Akustik-Lamellen, Filz, Holz …)" },
-  { zone: "floor", label: "Boden", newLabel: "Bodenbelag", hint: "Oberster Bodenbelag (Vinyl, Kork, Teppich …)" },
-  { zone: "wheelarch", label: "Radkästen", newLabel: "Radkastenverkleidung", hint: "Verkleidung der Radkästen" },
+  { zone: "wall", label: tr("Wände"), newLabel: tr("Wandverkleidung"), hint: tr("Sichtbare Wandfläche (Filz, Profilholz, Akustik …)") },
+  { zone: "ceiling", label: tr("Decke"), newLabel: tr("Deckenverkleidung"), hint: tr("Sichtbare Deckenfläche (Akustik-Lamellen, Filz, Holz …)") },
+  { zone: "floor", label: tr("Boden"), newLabel: tr("Bodenbelag"), hint: tr("Oberster Bodenbelag (Vinyl, Kork, Teppich …)") },
+  { zone: "wheelarch", label: tr("Radkästen"), newLabel: tr("Radkastenverkleidung"), hint: tr("Verkleidung der Radkästen") },
 ];
 
 /** Material-Reiter: sichtbare Oberflächen von Wänden, Decke, Boden und Radkästen wählen. */
@@ -688,7 +689,7 @@ function MaterialTab() {
   const mat = useParts ? matOf(partMatId ?? "") : layer ? matOf(layer.materialId) : undefined;
   const pick = (id: string) => {
     let note: string | null = null;
-    commit(`${z.label}: Material`, (d) => {
+    commit(tr("{0}: Material", tr(z.label)), (d) => {
       pickInto(d, id);
       if (zone === "floor") note = ensureFloorSupport(d);
     });
@@ -722,15 +723,15 @@ function MaterialTab() {
   };
   return (
     <div className="panel-body mat-tab">
-      <div className="seg" role="tablist" aria-label="Fläche">
+      <div className="seg" role="tablist" aria-label={tr("Fläche")}>
         {ZONES.map((x) => {
           const li = surfaceIdx(layers, x.zone);
           const cp = x.zone === "ceiling" && li < 0 ? nodes.find(isCeilingPart) : undefined;
           const m = li >= 0 && layers[li]!.enabled ? matOf(layers[li]!.materialId) : cp && cp.type === "part" ? matOf(cp.materialId) : undefined;
           return (
-            <button key={x.zone} className={`seg-btn ${zone === x.zone ? "active" : ""}`} onClick={() => setZone(x.zone)} data-testid={`mat-zone-${x.zone}`} title={m ? m.name : "noch keine Oberfläche"}>
+            <button key={x.zone} className={`seg-btn ${zone === x.zone ? "active" : ""}`} onClick={() => setZone(x.zone)} data-testid={`mat-zone-${x.zone}`} title={m ? m.name : tr("noch keine Oberfläche")}>
               <MaterialSwatch mat={m} size={26} />
-              <span>{x.label}</span>
+              <span>{tr(x.label)}</span>
             </button>
           );
         })}
@@ -738,17 +739,17 @@ function MaterialTab() {
       <div className="mat-current">
         <MaterialSwatch mat={useParts || layer?.enabled ? mat : undefined} size={44} />
         <div>
-          <b>{z.label}</b>
+          <b>{tr(z.label)}</b>
           <div className="hint">
-            {useParts ? `${mat?.name ?? "—"} · ${ceilingParts.length} Deckenlamellen (Bauteile)` : layer?.enabled && mat ? mat.name : layer ? `${mat?.name ?? "—"} (Schicht ausgeschaltet)` : "noch keine Oberfläche – Material wählen legt sie an"}
+            {useParts ? tr("{0} · {1} Deckenlamellen (Bauteile)", mat?.name ?? "—", ceilingParts.length) : layer?.enabled && mat ? mat.name : layer ? tr("{0} (Schicht ausgeschaltet)", mat?.name ?? "—") : tr("noch keine Oberfläche – Material wählen legt sie an")}
           </div>
           {layer && !useParts && (
             <div className="mat-current-row">
               <label className="chk">
-                <input type="checkbox" checked={layer.enabled} onChange={() => commit("Schicht", (d) => void (d.layers[idx]!.enabled = !d.layers[idx]!.enabled))} data-testid="mat-surface-enabled" />
+                <input type="checkbox" checked={layer.enabled} onChange={() => commit(tr("Schicht"), (d) => void (d.layers[idx]!.enabled = !d.layers[idx]!.enabled))} data-testid="mat-surface-enabled" />
                 <span>anzeigen</span>
               </label>
-              <NumberField label="Stärke" value={layer.thickness} min={0} max={200} onCommit={(v) => commit("Schichtstärke", (d) => void (d.layers[idx]!.thickness = v))} />
+              <NumberField label={tr("Stärke")} value={layer.thickness} min={0} max={200} onCommit={(v) => commit(tr("Schichtstärke"), (d) => void (d.layers[idx]!.thickness = v))} />
             </div>
           )}
           {layer && zone === "wall" && (
@@ -758,7 +759,7 @@ function MaterialTab() {
                   type="checkbox"
                   checked={!!layer.upperMaterialId}
                   onChange={() =>
-                    commit("Wand: zwei Materialien", (d) => {
+                    commit(tr("Wand: zwei Materialien"), (d) => {
                       const L = d.layers[idx]!;
                       if (L.upperMaterialId) {
                         delete L.upperMaterialId;
@@ -773,19 +774,19 @@ function MaterialTab() {
                   }
                   data-testid="mat-wall-two"
                 />
-                <span>Zwei Materialien (unten / oben)</span>
+                <span>{tr("Zwei Materialien (unten / oben)")}</span>
               </label>
               {layer.upperMaterialId && (
                 <>
-                  <NumberField label="Trennhöhe über Boden" value={layer.splitHeight ?? 750} min={50} max={2000} onCommit={(v) => commit("Trennhöhe", (d) => void (d.layers[idx]!.splitHeight = v))} testId="mat-wall-split" />
-                  <div className="mat-parts" role="group" aria-label="Bereich wählen">
+                  <NumberField label={tr("Trennhöhe über Boden")} value={layer.splitHeight ?? 750} min={50} max={2000} onCommit={(v) => commit(tr("Trennhöhe"), (d) => void (d.layers[idx]!.splitHeight = v))} testId="mat-wall-split" />
+                  <div className="mat-parts" role="group" aria-label={tr("Bereich wählen")}>
                     {(
                       [
                         ["upper", "Oben", layer.upperMaterialId],
                         ["lower", "Unten", layer.materialId],
                       ] as const
                     ).map(([k, l, id]) => (
-                      <button key={k} className={`mat-part ${part === k ? "active" : ""}`} onClick={() => setPart(k)} data-testid={`mat-part-${k}`} title={`${l}: Material in der Liste unten wählen`}>
+                      <button key={k} className={`mat-part ${part === k ? "active" : ""}`} onClick={() => setPart(k)} data-testid={`mat-part-${k}`} title={tr("{0}: Material in der Liste unten wählen", l)}>
                         <MaterialSwatch mat={matOf(id)} size={28} />
                         <span>
                           <b>{l}</b>
@@ -799,8 +800,8 @@ function MaterialTab() {
             </div>
           )}
           {layer && !useParts && (zone === "floor" || zone === "ceiling") && (
-            <div className="mat-current-row mat-dir" role="group" aria-label="Verlegerichtung">
-              <span className="field-label">Verlegung</span>
+            <div className="mat-current-row mat-dir" role="group" aria-label={tr("Verlegerichtung")}>
+              <span className="field-label">{tr("Verlegung")}</span>
               {(
                 [
                   ["length", "↕ längs"],
@@ -810,18 +811,18 @@ function MaterialTab() {
                 <button
                   key={k}
                   className={`small ${(layer.direction ?? "cross") === k ? "active" : ""}`}
-                  title={k === "length" ? "Dielen/Lamellen in Fahrtrichtung verlegen" : "Dielen/Lamellen quer zur Fahrtrichtung verlegen"}
-                  onClick={() => commit("Verlegerichtung", (d) => void (d.layers[idx]!.direction = k))}
+                  title={k === "length" ? tr("Dielen/Lamellen in Fahrtrichtung verlegen") : tr("Dielen/Lamellen quer zur Fahrtrichtung verlegen")}
+                  onClick={() => commit(tr("Verlegerichtung"), (d) => void (d.layers[idx]!.direction = k))}
                   data-testid={`mat-dir-${k}`}
                 >
-                  {l}
+                  {tr(l)}
                 </button>
               ))}
             </div>
           )}
         </div>
       </div>
-      <p className="hint">{z.hint}. Dämmung und weitere Schichten stellst du im Reiter „Ausbau“ ein.</p>
+      <p className="hint">{tr("{0}. Dämmung und weitere Schichten stellst du im Reiter „Ausbau“ ein.", z.hint)}</p>
       <MaterialGallery key={zone} materials={materials} value={useParts ? partMatId : layer?.enabled ? (zone === "wall" && layer.upperMaterialId && part === "upper" ? layer.upperMaterialId : layer.materialId) : undefined} onPick={pick} categories={ZONE_CATEGORIES[zone]} testIdPrefix={`mat-${zone}`} />
     </div>
   );
@@ -836,20 +837,20 @@ export function LeftPanel() {
     ["layers", "Ausbau"],
   ] as const;
   // Projekt und Fahrzeug sitzen in der Werkzeugleiste; sie öffnen sich hier mit eigener Kopfzeile
-  const extra = tab === "tree" ? "Projekt" : tab === "vehicle" ? "Fahrzeug" : null;
+  const extra = tab === "tree" ? tr("Projekt") : tab === "vehicle" ? tr("Fahrzeug") : null;
   return (
     <aside className="side left">
       <div className="tabs">
         {tabs.map(([k, l]) => (
           <button key={k} className={tab === k ? "active" : ""} onClick={() => setUi({ leftTab: k })} data-testid={`tab-${k}`}>
-            {l}
+            {tr(l)}
           </button>
         ))}
       </div>
       {extra && (
         <div className="side-head">
           <b>{extra}</b>
-          <button className="small" title="Schließen (zurück zur Bibliothek)" onClick={() => setUi({ leftTab: "library" })} data-testid="side-close">
+          <button className="small" title={tr("Schließen (zurück zur Bibliothek)")} onClick={() => setUi({ leftTab: "library" })} data-testid="side-close">
             ✕
           </button>
         </div>

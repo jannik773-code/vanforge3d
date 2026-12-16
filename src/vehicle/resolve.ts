@@ -1,6 +1,7 @@
 import type { Project, VerificationStatus } from "../core/model";
 import rawDefinition from "./data/toyota-proace-city.json";
 import type { MeasurementDef, ResolvedMeasurement, VehicleDefinition } from "./types";
+import { tr } from "../core/i18n";
 
 export const PROACE_CITY: VehicleDefinition = rawDefinition as VehicleDefinition;
 
@@ -10,7 +11,7 @@ export const VEHICLE_DEFINITIONS: Record<string, VehicleDefinition> = {
 
 export function getDefinition(id: string): VehicleDefinition {
   const d = VEHICLE_DEFINITIONS[id];
-  if (!d) throw new Error(`Unbekannte Fahrzeugdefinition: ${id}`);
+  if (!d) throw new Error(tr("Unbekannte Fahrzeugdefinition: {0}", id));
   return d;
 }
 
@@ -59,7 +60,7 @@ export function resolveMeasurements(
 export function need(ms: Map<string, ResolvedMeasurement>, key: string): { v: number; s: VerificationStatus; tol: number } {
   const m = ms.get(key);
   if (!m || m.value === null || !Number.isFinite(m.value)) {
-    throw new Error(`Fahrzeugmaß "${key}" fehlt – Geometrie kann nicht erzeugt werden.`);
+    throw new Error(tr("Fahrzeugmaß \"{0}\" fehlt – Geometrie kann nicht erzeugt werden.", key));
   }
   return { v: m.value, s: m.status, tol: m.tolerance };
 }

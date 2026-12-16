@@ -1,4 +1,5 @@
 import type { VerificationStatus } from "../core/model";
+import { tr } from "../core/i18n";
 
 export interface SourceRef {
   id: string;
@@ -77,11 +78,11 @@ export interface ResolvedMeasurement {
 export const STATUS_ORDER: VerificationStatus[] = ["BESTAETIGT", "GEMESSEN", "ABGELEITET", "GESCHAETZT", "UNBEKANNT"];
 
 export const STATUS_LABEL: Record<VerificationStatus, string> = {
-  BESTAETIGT: "BESTÄTIGT",
-  GEMESSEN: "GEMESSEN",
-  ABGELEITET: "ABGELEITET",
-  GESCHAETZT: "GESCHÄTZT",
-  UNBEKANNT: "UNBEKANNT",
+  BESTAETIGT: tr("BESTÄTIGT"),
+  GEMESSEN: tr("GEMESSEN"),
+  ABGELEITET: tr("ABGELEITET"),
+  GESCHAETZT: tr("GESCHÄTZT"),
+  UNBEKANNT: tr("UNBEKANNT"),
 };
 
 export function worstStatus(...s: VerificationStatus[]): VerificationStatus {
