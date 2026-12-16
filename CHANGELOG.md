@@ -7,6 +7,13 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ## [Unreleased]
 
+### Added
+- **Six storage presets (7–12)** that use every small gap as storage and plan Mika's (the collie's) place by day and
+  by night: slim lockers in the roof taper, a roof shelf above the passage to the cab, a luggage net in the cab, felt
+  wall pockets, a tall pharmacy pull-out behind the driver's seat (8), a roll-up slatted base instead of a pull-out
+  (10), a hole-free modular variant (11) and a podium with cross drawers into the sliding door (12). Mika sleeps on a
+  bridge over the passenger footwell; tests check the size of and the headroom above both of Mika's places.
+
 ## [0.2.0] - 2026-12-14
 
 First tagged release. Bundles everything built since 0.1.0 (pull requests #1–#12).
