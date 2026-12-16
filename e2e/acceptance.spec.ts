@@ -417,10 +417,15 @@ test("R1: grid shown as millimetre paper", async ({ page }) => {
   await page.screenshot({ path: "docs/images/grid.png" });
 });
 
-test("P1: load build presets, switch day/night, no conflicts", async ({ page }) => {
-  test.setTimeout(480_000); // sechs Presets mit Software-Rendering
+const PRESET_GROUPS = {
+  P1: ["klappsofa", "laengssofa", "rocknroll", "festbett", "boxen", "baenke"],
+  P1b: ["querstau", "laengsstau", "baenkestau", "rollrost", "boxenstau", "dinette"],
+};
+
+for (const [key, ids] of Object.entries(PRESET_GROUPS)) test(`${key}: load build presets ${ids[0]}…${ids.at(-1)}, switch day/night, no conflicts`, async ({ page }) => {
+  test.setTimeout(480_000); // six presets with software rendering
   page.on("dialog", (d) => d.accept());
-  for (const id of ["klappsofa", "laengssofa", "rocknroll", "festbett", "boxen", "baenke"]) {
+  for (const id of ids) {
     await page.getByTestId("tab-library").click();
     await page.getByTestId(`lib-preset-${id}`).click();
     await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
