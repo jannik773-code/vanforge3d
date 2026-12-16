@@ -4,7 +4,7 @@ import { computeBom } from "../src/core/bom";
 import { applyMode } from "../src/core/modes";
 import type { GroupNode, LivingMode, PartNode, Project } from "../src/core/model";
 import { parseProjectFile, serializeProject } from "../src/core/serialization";
-import { NO_BODY_HOLES, PRESETS, STORAGE_PRESETS, buildPresetProject, presetCosts } from "../src/examples/presets";
+import { BED_TOP_MAX, NO_BODY_HOLES, NO_ROOF_VENT, PRESETS, STORAGE_PRESETS, SUMMER_PRESETS, buildPresetProject, presetCosts } from "../src/examples/presets";
 import { buildVehicleGeometry } from "../src/vehicle/geometry";
 import { PROACE_CITY, resolveMeasurements } from "../src/vehicle/resolve";
 import { indexNodes, worldMatrix } from "../src/core/transforms";
@@ -41,16 +41,17 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
     const night = buildPresetProject(id, "night");
     const mat = bounds(night, /^Matratze|Rückenpolster \(nachts|Füllpolster|Polster Tischfeld|Sitzpolster$/, "night");
     expect(mat.max.y - mat.min.y).toBeGreaterThanOrEqual(1800);
-    expect(mat.max.z).toBeLessThan(560);
+    // Raised bed (13) and roof tent (15) sleep higher on purpose
+    expect(mat.max.z).toBeLessThan(BED_TOP_MAX[id] ?? 560);
   });
 
   it("mandatory equipment present (induction hob, sink, 10 l water, power station, roof vent, 2 windows)", () => {
     const p = buildPresetProject(id);
     const prod = p.nodes.filter((n): n is PartNode => n.type === "part" && !!n.productId).map((n) => n.productId);
     for (const need of ["induction-1zone-1000", "sink-round-260", "canister-10l", "berger-beps-1200"]) expect(prod).toContain(need);
-    // Presets 5 and 11 deliberately need no cut-out in the body (no roof vent, no windows)
+    // Presets 5 and 11 deliberately need no cut-out in the body (no roof vent, no windows); 15 carries a tent on the roof
     const holes = !NO_BODY_HOLES.includes(id);
-    expect(prod.includes("berger-plus-fan-40")).toBe(holes);
+    expect(prod.includes("berger-plus-fan-40")).toBe(!NO_ROOF_VENT.includes(id));
     expect(prod.filter((x) => x === "reimo-rw-style-500x300")).toHaveLength(holes ? 2 : 0);
     expect(p.layers.filter((l) => l.enabled).map((l) => l.materialId)).toEqual(expect.arrayContaining(["alubutyl", "armaflex", "felt-light"]));
     expect(p.nodes.some((n) => n.type === "part" && n.materialId === "oak" && /Deckenlamelle/.test(n.name))).toBe(true);
@@ -77,8 +78,9 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
     expect(back.nodes.filter((n) => n.modeOnly).length).toBe(p.nodes.filter((n) => n.modeOnly).length);
   });
 
-  it("budget: sum of guide prices ≤ 4,500 € (storage presets ≤ 4,850 €); BOM counts cushions only once", () => {
-    expect(presetCosts(id).total).toBeLessThanOrEqual(STORAGE_PRESETS.includes(id) ? 4850 : 4500);
+  it("budget: sum of guide prices ≤ 4,500 € (storage ≤ 4,850 €, summer ≤ 5,400 €, roof tent ≤ 6,600 €); BOM counts cushions only once", () => {
+    const cap = id === "dachzelt" ? 6600 : SUMMER_PRESETS.includes(id) ? 5400 : STORAGE_PRESETS.includes(id) ? 4850 : 4500;
+    expect(presetCosts(id).total).toBeLessThanOrEqual(cap);
     const bom = computeBom(buildPresetProject(id));
     expect(bom.rows.some((r) => /Sitzpolster Sofa|Rückenpolster vorne/.test(r.name))).toBe(false);
   });
@@ -152,7 +154,7 @@ function intrudersAbove(p: Project, mat: Box3, clear: number, mode: LivingMode):
   return out;
 }
 
-describe.each([...STORAGE_PRESETS])("Mika in storage preset %s", (id) => {
+describe.each([...STORAGE_PRESETS, ...SUMMER_PRESETS])("Mika in preset %s", (id) => {
   it("day: a mat of at least 0.35 m² (shortest side ≥ 450 mm) with ≥ 600 mm free above it", () => {
     const p = buildPresetProject(id, "day");
     const mat = bounds(p, /^Mika-Platz Tag/, "day");
@@ -174,9 +176,36 @@ describe.each([...STORAGE_PRESETS])("Mika in storage preset %s", (id) => {
     expect(bounds(p, /^Mika-Platz Tag/, "night").isEmpty()).toBe(true);
   });
 
-  it("adds storage: cab net always, taper lockers only where the body may be drilled", () => {
+  it("adds storage: cab net always", () => {
     const p = buildPresetProject(id);
     expect(p.nodes.some((n) => n.type === "group" && /Gepäcknetz im Fahrerhaus/.test(n.name))).toBe(true);
+  });
+});
+
+describe.each([...STORAGE_PRESETS])("Storage preset %s", (id) => {
+  it("taper lockers only where the body may be drilled", () => {
+    const p = buildPresetProject(id);
     expect(p.nodes.some((n) => n.type === "group" && /^Dachkantenschrank/.test(n.name))).toBe(!NO_BODY_HOLES.includes(id));
+  });
+});
+
+describe.each([...SUMMER_PRESETS])("Summer preset %s", (id) => {
+  for (const mode of ["day", "night"] as const) {
+    it(`${mode}: compressor cooler box reachable (lid free or on a pull-out)`, () => {
+      const p = buildPresetProject(id, mode);
+      const idx = indexNodes(p.nodes);
+      const cool = p.nodes.find((n): n is PartNode => n.type === "part" && n.productId === "dometic-cff-12" && isActiveInMode(n, idx, mode));
+      expect(cool).toBeDefined();
+      const parent = idx.get(cool!.parentId!) as GroupNode;
+      if (parent.joint?.type === "prismatic") return; // pull-out: its path is covered by the motion check
+      const box = bounds(p, /^Kühlbox Dometic CFF 12/, mode);
+      expect(intrudersAbove(p, box, 350, mode)).toEqual([]);
+    });
+  }
+
+  it("sleeps two adults: night bed at least 1,270 mm wide over its whole length", () => {
+    const p = buildPresetProject(id, "night");
+    const mat = bounds(p, /^Matratze/, "night");
+    expect(mat.max.x - mat.min.x).toBeGreaterThanOrEqual(1270);
   });
 });

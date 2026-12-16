@@ -42,7 +42,13 @@ export type PresetId =
   | "baenkestau"
   | "rollrost"
   | "boxenstau"
-  | "dinette";
+  | "dinette"
+  | "hochbett"
+  | "tuerkueche"
+  | "dachzelt"
+  | "transportbox"
+  | "draussen"
+  | "sofaklapp";
 
 export interface PresetInfo {
   id: PresetId;
@@ -63,13 +69,28 @@ export const PRESETS: PresetInfo[] = [
   { id: "rollrost", label: "Preset 10 – Lange Bank + Rollrost", short: "Bank für drei an der linken Wand, Rollrost wird nachts über den Gang gerollt; Mika hat tagsüber den Gang, nachts das Fahrerhaus" },
   { id: "boxenstau", label: "Preset 11 – Modulboxen + Stauraum ohne Löcher", short: "Preset 5 ohne Blechausschnitt, dazu Faltkisten hinter den Radkästen, Kletttaschen, Gepäcknetz; Mika-Brücke im Fahrerhaus" },
   { id: "dinette", label: "Preset 12 – Dinette mit Stauraum-Podest", short: "Rückbank mit Klapplehne, vorne ein Podest mit zwei Querschubladen zur Schiebetür; Mika liegt tagsüber unter dem Tisch, nachts im Fahrerhaus" },
+  { id: "hochbett", label: "Preset 13 – Hochbett mit Garage + Mika-Höhle", short: "Bett auf 56 cm bleibt gebaut, darunter Küche, Kühlbox und Powerstation auf Auszügen; abends nur das Fußteil einlegen, Mika schläft in der Höhle darunter" },
+  { id: "tuerkueche", label: "Preset 14 – Türküche + Hochklapp-Fußteil", short: "Küche fährt aus der Schiebetür, gekocht wird draußen; das Fußteil klappt tagsüber hoch und ist die Lehne, hinten Kleiderschubladen" },
+  { id: "dachzelt", label: "Preset 15 – Dachzelt + Laderaum als Lager", short: "Ihr schlaft im Hartschalen-Dachzelt (1 Minute auf), innen Küche, Regal, Sitzkiste und nachts der ganze Boden für Mika – über 4.000 €" },
+  { id: "transportbox", label: "Preset 16 – Mika-Transportbox + Kisten", short: "Mika fährt tagsüber in einer Alu-Klappbox, nachts liegt sie flach unter dem Fußteil; Euroboxen und Powerstation im Alu-Gestell unter dem Bett" },
+  { id: "draussen", label: "Preset 17 – Draußen wohnen: Küchenkiste + Markise", short: "Küchenkiste steht tagsüber draußen unter der Markise, nachts unter dem Fußteil; Außendusche, Kleiderschubladen im Heck" },
+  { id: "sofaklapp", label: "Preset 18 – Klappsofa zur Schiebetür + Mika-Gasse", short: "Die linke Betthälfte klappt tagsüber hoch und wird zur Sofalehne mit Blick aus der Schiebetür; an der linken Wand bleibt eine Gasse für Mika" },
 ];
 
 /** Presets without any cut-out in the body (no roof vent, no windows). */
 export const NO_BODY_HOLES: readonly PresetId[] = ["boxen", "boxenstau"];
 
+/** Presets without a roof vent (no body holes, or the roof carries a tent). */
+export const NO_ROOF_VENT: readonly PresetId[] = [...NO_BODY_HOLES, "dachzelt"];
+
+/** Presets where the bed is not at the usual 50 cm: raised bed (13) and roof tent (15). */
+export const BED_TOP_MAX: Partial<Record<PresetId, number>> = { hochbett: 700, dachzelt: 1500 };
+
 /** Storage presets that plan Mika's day and night places explicitly. */
 export const STORAGE_PRESETS: readonly PresetId[] = ["querstau", "laengsstau", "baenkestau", "rollrost", "boxenstau", "dinette"];
+
+/** Summer presets 13–18: storage first, the simplest possible conversion, Mika's places by day and night. */
+export const SUMMER_PRESETS: readonly PresetId[] = ["hochbett", "tuerkueche", "dachzelt", "transportbox", "draussen", "sofaklapp"];
 
 const FF = 28; // finished floor
 const XW = 781; // half usable width for furniture (6 mm in front of the wall lining)
@@ -289,18 +310,7 @@ function windows(b: Builder, o: { zRight?: number } = {}) {
  */
 function rearKitchen(b: Builder, g: GroupNode, yEnd: number, backY: number) {
   const id = g.id;
-  const fr: Frame = { dir: "-Y", f: Y0 };
-  b.part(id, "Boden Heckmodul", [-XM, Y0, FF], [2 * XM, yEnd - Y0, T], "poplar");
-  b.part(id, "Seite links Heckmodul", [-XM, Y0, FF + T], [T, yEnd - Y0, BED_Z - FF - T], "poplar", { edges: true });
-  b.part(id, "Seite rechts Heckmodul", [XM - T, Y0, FF + T], [T, yEnd - Y0, BED_Z - FF - T], "poplar", { edges: true });
-  const zIn0 = FF + T;
-  const zIn1 = BED_Z;
-  const cols = { k: [-XM + T, -214] as const, s: [-199, 176] as const, d: [191, XM - T] as const };
-  b.part(id, "Mittelwand Küche/Spüle", [-214, Y0, zIn0], [T, backY - Y0, zIn1 - zIn0], "poplar", { edges: true });
-  b.part(id, "Mittelwand Spüle/Vorrat", [176, Y0, zIn0], [T, backY - Y0, zIn1 - zIn0], "poplar", { edges: true });
-  b.part(id, "Rückwand Heckauszüge", [-XM + T, backY, zIn0], [2 * XM - 2 * T, T, zIn1 - zIn0], "poplar");
-  const depth = backY - Y0 - 8;
-  const zMid = 245;
+  const { fr, zIn0, zIn1, cols, depth, zMid } = rearCarcass(b, id, yEnd, backY);
   drawer(b, id, "Topfschublade", fr, cols.k[0], cols.k[1], zIn0, zMid, depth, depth - 40);
   drawer(b, id, "Kochfeld-Auszug (Doppelauszug oben)", fr, cols.k[0], cols.k[1], zMid + 4, zIn1, depth, depth - 40, {
     boxH: 70,
@@ -317,14 +327,32 @@ function rearKitchen(b: Builder, g: GroupNode, yEnd: number, backY: number) {
   });
   drawer(b, id, "Vorratsschublade unten", fr, cols.d[0], cols.d[1], zIn0, zMid, depth, depth - 40);
   drawer(b, id, "Vorratsschublade oben", fr, cols.d[0], cols.d[1], zMid + 4, zIn1, depth, depth - 40);
-  // Compartments behind the wheel arches (under the sleeping area)
+  rearSideCompartments(b, id, yEnd);
+}
+
+/** Carcass of the rear module between the wheel arches (three columns, drawers towards the rear doors). */
+function rearCarcass(b: Builder, id: string, yEnd: number, backY: number) {
+  const fr: Frame = { dir: "-Y", f: Y0 };
+  b.part(id, "Boden Heckmodul", [-XM, Y0, FF], [2 * XM, yEnd - Y0, T], "poplar");
+  b.part(id, "Seite links Heckmodul", [-XM, Y0, FF + T], [T, yEnd - Y0, BED_Z - FF - T], "poplar", { edges: true });
+  b.part(id, "Seite rechts Heckmodul", [XM - T, Y0, FF + T], [T, yEnd - Y0, BED_Z - FF - T], "poplar", { edges: true });
+  const zIn0 = FF + T;
+  const zIn1 = BED_Z;
+  const cols = { k: [-XM + T, -214] as const, s: [-199, 176] as const, d: [191, XM - T] as const };
+  b.part(id, "Mittelwand Küche/Spüle", [-214, Y0, zIn0], [T, backY - Y0, zIn1 - zIn0], "poplar", { edges: true });
+  b.part(id, "Mittelwand Spüle/Vorrat", [176, Y0, zIn0], [T, backY - Y0, zIn1 - zIn0], "poplar", { edges: true });
+  b.part(id, "Rückwand Heckauszüge", [-XM + T, backY, zIn0], [2 * XM - 2 * T, T, zIn1 - zIn0], "poplar");
+  return { fr, zIn0, zIn1, cols, depth: backY - Y0 - 8, zMid: 245 };
+}
+
+/** Compartments behind the wheel arches (under the sleeping area) and the wall ledges carrying the bed above the arches. */
+function rearSideCompartments(b: Builder, id: string, yEnd: number) {
   for (const side of [-1, 1] as const) {
     const x0 = side < 0 ? -XW : 600;
     const lbl = side < 0 ? "links" : "rechts";
     b.part(id, `Staufach hinter Radkasten ${lbl} – Boden`, [x0, Y0, FF], [XW - 600, 330 - Y0, T], "poplar");
     b.part(id, `Staufach hinter Radkasten ${lbl} – Front`, [x0, 330, FF + T], [XW - 600, T, 250], "poplar", { edges: true });
   }
-  // Wall ledges carrying the sleeping area above the wheel arches
   for (const side of [-1, 1] as const) b.part(id, `Auflageleiste Wand ${side < 0 ? "links" : "rechts"}`, [side < 0 ? -XW : XW - 40, Y0, BED_Z - 40], [40, yEnd - Y0, 40], "poplar");
 }
 
@@ -955,6 +983,404 @@ function buildDinettePodest(b: Builder) {
   mikaNightBridge(b);
 }
 
+/* ---------- Summer presets 13–18: shared modules ---------- */
+
+/** Rear module with three wardrobe drawers towards the rear doors (no rear kitchen); the right one carries the power station. */
+function rearWardrobe(b: Builder, g: GroupNode, yEnd: number, backY: number) {
+  const id = g.id;
+  const { fr, zIn0, zIn1, cols, depth } = rearCarcass(b, id, yEnd, backY);
+  drawer(b, id, "Kleiderschublade links (Packwürfel)", fr, cols.k[0], cols.k[1], zIn0, zIn1, depth, depth - 40);
+  drawer(b, id, "Kleiderschublade Mitte (Packwürfel)", fr, cols.s[0], cols.s[1], zIn0, zIn1, depth, depth - 40);
+  drawer(b, id, "Powerstation-Auszug (Heck)", fr, cols.d[0], cols.d[1], zIn0, zIn1, depth, depth - 40, {
+    kind: "tray",
+    contents: (add, inn) => add("Powerstation Berger BEPS 1200", (inn.u0 + inn.u1) / 2 - 164.5, 30, 0, 329, 209, 262, "plastic", { productId: "berger-beps-1200" }),
+  });
+  b.part(id, "XT60-/12-V-Schnellkupplung + Sicherungsverteiler + Landstrom-FI", [176 + T + 2, backY - 12, zIn0 + 80], [200, 10, 110], "plastic", { category: "hardware" });
+  rearSideCompartments(b, id, yEnd);
+}
+
+/** Fixed slatted base and mattress of the rear bed part (Y0 … y1, full width). */
+function rearBed(b: Builder, parentId: string, y1: number) {
+  for (let k = 0; k < 22; k++) b.part(parentId, `Bettlamelle hinten ${k + 1}`, [slatX(k), Y0, BED_Z], [69, y1 - Y0, BED_TOP - BED_Z], "birch");
+  b.part(parentId, "Matratze hinten Kaltschaum 10 cm", [-XW, Y0, BED_TOP], [2 * XW, y1 - Y0, 100], "cushion-sand", { category: "solid" });
+}
+
+/**
+ * Bed box between the wheel arches in front of the rear module (Y 766 … y1): wall ledges over the arches, a shoe drawer
+ * on the right that opens to the front, an open compartment on the left for the spare water canister.
+ */
+function midBedBox(b: Builder, y1: number) {
+  const g = b.group("Bettkasten Mitte (Schuhschublade, Reservekanister)", null);
+  const y0 = 766;
+  b.part(g.id, "Boden Bettkasten", [-XM, y0, FF], [2 * XM, y1 - y0, T], "poplar");
+  b.part(g.id, "Seite links Bettkasten", [-XM, y0, FF + T], [T, y1 - y0, BED_Z - FF - T], "poplar");
+  b.part(g.id, "Seite rechts Bettkasten", [XM - T, y0, FF + T], [T, y1 - y0, BED_Z - FF - T], "poplar");
+  b.part(g.id, "Trennwand Bettkasten", [-165, y0, FF + T], [T, y1 - y0, BED_Z - FF - T], "poplar", { edges: true });
+  b.part(g.id, "Querriegel vorne Bettkasten", [-XM + T, y1 - 40, 340], [2 * XM - 2 * T, 40, BED_Z - 340], "poplar", { edges: true });
+  for (const side of [-1, 1] as const) b.part(g.id, `Auflageleiste Wand ${side < 0 ? "links" : "rechts"} (über Radkasten)`, [side < 0 ? -XW : XW - 40, y0, BED_Z - 40], [40, y1 - y0, 40], "poplar");
+  drawer(b, g.id, "Schuh- und Kleinkramschublade (nach vorne)", { dir: "+Y", f: y1 }, -150, XM - T, FF + T, 336, y1 - y0 - 30, 220);
+  b.part(g.id, "Reservekanister 10 l (Nachfüllen)", [-540, y0 + 60, FF + T], [190, 300, 270], "plastic", { category: "solid" });
+}
+
+/**
+ * Foot part of the bed (Y y0 … 1,866, X −781 … 509 so the sliding door stays clear): two boards and a mattress part.
+ * By day they lie stacked on the rear bed, at night they rest on the bed box and two folding legs.
+ */
+function footBoards(b: Builder, y0: number, z = BED_Z, dayZ = BED_TOP + 100) {
+  const g = b.group("Fußteil (tagsüber auf dem Heckbett, nachts vorne eingelegt)", null);
+  const yF = 1866;
+  const xr = 509;
+  const xm = -136;
+  const len = yF - y0;
+  const p1 = b.part(g.id, "Fußteil-Platte links Birke 18 mm", [-XW, y0, z], [xm + XW, len, 18], "birch", { edges: true });
+  movePerMode(p1, [-700, Y0 + 40, dayZ], [-XW, y0, z]);
+  const p2 = b.part(g.id, "Fußteil-Platte rechts Birke 18 mm", [xm + 1, y0, z], [xr - xm - 1, len, 18], "birch", { edges: true });
+  movePerMode(p2, [-700, Y0 + 40, dayZ + 18], [xm + 1, y0, z]);
+  const m = b.part(g.id, "Matratze Fußteil Kaltschaum 10 cm", [-XW, y0, z + 18], [xr + XW, len, 100], "cushion-sand", { category: "solid" });
+  movePerMode(m, [-700, Y0 + 40, dayZ + 36], [-XW, y0, z + 18]);
+  for (const x of [-XW, xr - 40]) b.part(g.id, "Klappbein Fußteil Alu", [x, yF - 40, FF], [40, 40, z - FF], "alu", { category: "hardware", modeOnly: "night" });
+  return g;
+}
+
+/**
+ * Compressor cooler box (Dometic CFF 12) standing in front of the foot end, behind the seats: nothing lies above it in
+ * either mode, so the lid opens by day and at night. Strapped to the lashing eyes.
+ */
+function coolerFront(b: Builder, x0: number) {
+  const g = b.group("Kühlbox vorne vor dem Fußende (Tag und Nacht erreichbar)", null);
+  b.part(g.id, "Kühlbox Dometic CFF 12 (Kompressor, 13 l)", [x0, 1880, FF], [562, 235, 380], "plastic", { productId: "dometic-cff-12" });
+  b.part(g.id, "Halteleiste Kühlbox (Spanngurt an den Zurrösen)", [x0 + 570, 1880, FF], [20, 235, 60], "birch");
+}
+
+/** Euro stacking box (PP, 3 mm walls) as a hollow shell, so weight and look stay realistic. */
+function euroBox(b: Builder, parentId: string, name: string, min: V3, size: V3) {
+  const [x, y, z] = min;
+  const [sx, sy, sz] = size;
+  const w = 3;
+  b.part(parentId, `${name} – Boden`, [x, y, z], [sx, sy, w], "plastic", { category: "solid" });
+  for (const xx of [x, x + sx - w]) b.part(parentId, `${name} – Seitenwand`, [xx, y, z + w], [w, sy, sz - w], "plastic", { category: "solid" });
+  for (const yy of [y, y + sy - w]) b.part(parentId, `${name} – Stirnwand`, [x + w, yy, z + w], [sx - 2 * w, w, sz - w], "plastic", { category: "solid" });
+}
+
+/** Table top on one plug-in leg (floor socket) in front of the rear bed, day only; xLeg = X of the leg. */
+function plugTable(b: Builder, y0: number, y1: number, xLeg: number) {
+  const t = b.group("Stecktisch vor dem Heckbett (Tag, nachts im Bettkasten)", null, undefined, { modeOnly: "day" });
+  b.part(t.id, "Tischplatte Eiche (Stecktisch)", [-125, y0, TABLE_Z], [500, y1 - y0, 18], "oak", { edges: true });
+  b.part(t.id, "Steckbein Tisch (Bodenhülse)", [xLeg, y1 - 40, FF], [30, 30, TABLE_Z - FF], "alu", { category: "hardware" });
+}
+
+/* ---------- Preset 13: raised bed with garage ---------- */
+
+const HB_Z = 560; // underside of the raised bed board
+const HB_Y = 1366; // end of the fixed raised part (garage front)
+
+function buildHochbett(b: Builder) {
+  const g = b.group("Heckmodul mit Küche (unter dem Hochbett)", null);
+  rearKitchen(b, g, 760, 745);
+  const xb = 770; // bed edge, clear of the window frames (X ±771)
+  const u = b.group("Hochbett-Unterbau: Garage mit Kühlbox- und Powerstation-Auszug", null);
+  b.part(u.id, "Zwischenboden über der Küche (Flachfach für Stühle, Tisch, Markise)", [-XW, Y0, BED_Z], [2 * XW, 760 - Y0, T], "poplar");
+  for (const side of [-1, 1] as const) {
+    const lbl = side < 0 ? "links" : "rechts";
+    b.part(u.id, `Hochbett-Wandleiste ${lbl}`, [side < 0 ? -xb : xb - 40, Y0, HB_Z - 40], [40, HB_Y - Y0, 40], "poplar");
+    b.part(u.id, `Hochbett-Pfosten hinten ${lbl}`, [side < 0 ? -xb : xb - 40, Y0, BED_Z + T], [40, 40, HB_Z - 40 - BED_Z - T], "poplar");
+  }
+  const y0 = 766;
+  b.part(u.id, "Boden Garage", [-590, y0, FF], [1180, HB_Y - y0, T], "poplar");
+  b.part(u.id, "Seitenwand Garage links", [-590, y0, FF + T], [T, HB_Y - y0, HB_Z - FF - T], "poplar", { edges: true });
+  b.part(u.id, "Seitenwand Garage rechts", [575, y0, FF + T], [T, HB_Y - y0, HB_Z - FF - T], "poplar", { edges: true });
+  b.part(u.id, "Trennwand Kühlbox/Powerstation", [62, y0, FF + T], [T, HB_Y - y0, HB_Z - FF - T], "poplar", { edges: true });
+  b.part(u.id, "Trennwand Garage/Mika-Höhle", [-265, y0, FF + T], [T, HB_Y - y0, HB_Z - FF - T], "poplar", { edges: true });
+  b.part(u.id, "Querriegel vorne Garage", [-575, HB_Y - 40, HB_Z - 40], [1150, 40, 40], "poplar", { edges: true });
+  const ff: Frame = { dir: "+Y", f: HB_Y };
+  drawer(b, u.id, "Kühlbox-Auszug (Schwerlast, Deckel öffnet vor der Bettkante)", ff, -250, 62, FF + T, 470, 595, 560, {
+    kind: "tray",
+    contents: (add, inn) => add("Kühlbox Dometic CFF 12 (Kompressor, 13 l)", (inn.u0 + inn.u1) / 2 - 117.5, 2, 0, 235, 562, 380, "plastic", { productId: "dometic-cff-12" }),
+  });
+  drawer(b, u.id, "Powerstation-Auszug (Garage)", ff, 77, 575, FF + T, 400, 480, 400, {
+    kind: "tray",
+    contents: (add, inn) => add("Powerstation Berger BEPS 1200", (inn.u0 + inn.u1) / 2 - 164.5, 30, 0, 329, 209, 262, "plastic", { productId: "berger-beps-1200" }),
+  });
+  b.part(u.id, "XT60-/12-V-Schnellkupplung + Sicherungsverteiler + Landstrom-FI", [78, y0 + 20, FF + T + 60], [200, 10, 110], "plastic", { category: "hardware" });
+  b.part(u.id, "Campingstühle + Falttisch (Flachfach)", [-600, 120, BED_Z + T], [1200, 600, 120], "felt-light", { category: "solid" });
+  // Raised bed: fixed part over kitchen and garage, mattress stays
+  const bed = b.group("Hochbett (Unterkante 56 cm, bleibt gebaut)", null);
+  b.part(bed.id, "Hochbett-Platte Birke 18 mm", [-xb, Y0, HB_Z], [2 * xb, HB_Y - Y0, 18], "birch", { edges: true });
+  b.part(bed.id, "Matratze Hochbett Kaltschaum 10 cm", [-xb, Y0, HB_Z + 18], [2 * xb, HB_Y - Y0, 100], "cushion-sand", { category: "solid" });
+  // Foot part: one board + mattress, by day on top of the raised bed
+  // Foot part in two pieces: the left one lies on the bed by day, the right one is the day bench (seat 50 cm)
+  const f = b.group("Fußteil Hochbett (links tagsüber auf dem Bett, rechts tagsüber Sitzbank)", null);
+  const len = 1866 - HB_Y - 1;
+  const xs = 77; // split line, clear of the cooler pull-out (X −250 … 62)
+  const fl = b.part(f.id, "Fußteil-Platte links Birke 18 mm", [-xb, HB_Y + 1, HB_Z], [xs - 1 + xb, len, 18], "birch", { edges: true });
+  movePerMode(fl, [-640, Y0 + 40, HB_Z + 118], [-xb, HB_Y + 1, HB_Z]);
+  const ml = b.part(f.id, "Matratze Fußteil links Kaltschaum 10 cm", [-xb, HB_Y + 1, HB_Z + 18], [xs - 1 + xb, len, 100], "cushion-sand", { category: "solid" });
+  movePerMode(ml, [-640, Y0 + 40, HB_Z + 136], [-xb, HB_Y + 1, HB_Z + 18]);
+  const fr = b.part(f.id, "Fußteil-Platte rechts Birke 18 mm (tagsüber Sitzbank)", [xs, HB_Y + 1, BED_Z], [509 - xs, len, 18], "birch", { edges: true });
+  movePerMode(fr, [xs, HB_Y + 1, BED_Z], [xs, HB_Y + 1, HB_Z]);
+  const mr = b.part(f.id, "Matratze Fußteil rechts 10 cm (tagsüber Sitzpolster)", [xs, HB_Y + 1, BED_Z + 18], [509 - xs, len, 100], "cushion-sand", { category: "solid" });
+  movePerMode(mr, [xs, HB_Y + 1, BED_Z + 18], [xs, HB_Y + 1, HB_Z + 18]);
+  b.part(f.id, "Wandleiste Fußteil links", [-xb, HB_Y, HB_Z - 40], [40, 1866 - HB_Y, 40], "poplar", { modeOnly: "night" });
+  for (const x of [-xb, 469]) b.part(f.id, "Klappbein Fußteil Alu", [x, 1826, FF], [40, 40, HB_Z - FF], "alu", { category: "hardware", modeOnly: "night" });
+  const bench = b.group("Sitzbank-Unterbau (Tag)", null, undefined, { modeOnly: "day" });
+  b.part(bench.id, "Auflageleiste Sitzbank an der Garagenfront", [xs, HB_Y, BED_Z - 20], [509 - xs, 15, 20], "poplar");
+  for (const x of [xs, 469]) b.part(bench.id, "Steckbein Sitzbank Alu", [x, 1826, FF], [40, 40, BED_Z - FF], "alu", { category: "hardware" });
+  const tg = b.group("Einhängetisch an Wandschiene links (vor der Sitzbank)", null);
+  for (const y of [1500, 1860]) b.part(tg.id, "Tischschiene", [-XW, y, 600], [6, 20, 340], "alu", { category: "hardware" });
+  const tt = b.group("Tisch eingehängt (Tag, nachts hinter dem Fahrersitz)", tg.id, undefined, { modeOnly: "day" });
+  b.part(tt.id, "Tischplatte Eiche", [-775, 1520, TABLE_Z], [480, 340, 18], "oak", { edges: true });
+  frontRoofShelf(b, -680, 500);
+  cabNet(b);
+  mikaDay(b, "vorne links (Boden frei bis zur Sitzreihe)", -760, -265, HB_Y + 14, 2140);
+  const m = b.group("Mika: Nachtplatz in der Höhle unter dem Fußteil", null, undefined, { modeOnly: "night" });
+  b.part(m.id, "Mika-Platz Nacht: Hundebett 46 × 48 cm in der Höhle (45 cm hoch, vorne offen)", [-725, HB_Y + 10, FF], [455, 480, 80], "cushion-olive", { category: "solid" });
+}
+
+/* ---------- Preset 14: kitchen at the sliding door + flip-up foot part ---------- */
+
+const FLIP_Y = 1236; // hinge line of the flip-up foot part
+
+function buildTuerkueche(b: Builder) {
+  const g = b.group("Heckmodul: Kleiderschubladen + Powerstation", null);
+  rearWardrobe(b, g, 760, 745);
+  rearBed(b, g.id, FLIP_Y - 1);
+  midBedBox(b, FLIP_Y - 1);
+  // Foot part flips up 90° by day and becomes the backrest of the rear bed
+  const pz = BED_TOP + 100;
+  const flip = b.group("Fußteil klappt hoch (tagsüber Rückenlehne)", null, { type: "revolute", axis: { x: 1, y: 0, z: 0 }, pivot: { x: 0, y: FLIP_Y, z: pz }, min: 0, max: 90, value: 90, label: "Fußteil", modes: { day: 90, night: 0 } });
+  b.part(flip.id, "Klappteil Birke 18 mm (Klavierband am Bettkasten)", [-690, FLIP_Y + 1, BED_Z], [690 + 509, 1866 - FLIP_Y - 1, 18], "birch", { edges: true });
+  b.part(flip.id, "Matratze Klappteil Kaltschaum 10 cm (festgeklettet)", [-690, FLIP_Y + 1, BED_TOP], [690 + 509, 1866 - FLIP_Y - 1, 100], "cushion-sand", { category: "solid" });
+  const legs = b.group("Klappbeine Klappteil (nachts)", null, undefined, { modeOnly: "night" });
+  for (const y of [FLIP_Y + 10, 1826]) b.part(legs.id, "Klappbein Alu", [-690, y, FF], [40, 40, BED_Z - FF], "alu", { category: "hardware" });
+  // Kitchen block at the sliding door: one pull-out runs 45 cm out of the door opening
+  const k = b.group("Türküche (Auszug in die Schiebetür, Kochen draußen)", null);
+  const kx0 = -200;
+  const ky0 = 1489;
+  const ky1 = 1866;
+  b.part(k.id, "Boden Türküche", [kx0, ky0, FF], [509 - kx0, ky1 - ky0, T], "poplar");
+  b.part(k.id, "Seite hinten Türküche", [kx0, ky0, FF + T], [509 - kx0, T, BED_Z - FF - T], "poplar", { edges: true });
+  b.part(k.id, "Seite vorne Türküche", [kx0, ky1 - T, FF + T], [509 - kx0, T, BED_Z - FF - T], "poplar", { edges: true });
+  b.part(k.id, "Rückwand Türküche", [kx0, ky0 + T, FF + T], [T, ky1 - ky0 - 2 * T, BED_Z - FF - T], "poplar");
+  drawer(b, k.id, "Küchenauszug (Induktion außen, Spüle innen)", { dir: "+X", f: 509 }, ky0 + T, ky1 - T, FF + T, BED_Z - 2, 509 - kx0 - T - 8, 450, {
+    contents: (add, inn) => {
+      const cu = (inn.u0 + inn.u1) / 2;
+      add("Induktionskochfeld 1 Zone (≤ 1.000 W)", cu - 145, 10, inn.w - 55, 290, 340, 55, "plastic", { productId: "induction-1zone-1000" });
+      add("Frischwasser 10 l (liegend, mit Hahn)", cu - 135, 20, 0, 270, 300, 190, "plastic", { productId: "canister-10l" });
+      add("Spüle Ø 260 mit Klapphahn", cu - 140, 370, inn.w - 140, 280, 280, 140, "stainless", { productId: "sink-round-260" });
+      add("Grauwasser 5 l", cu - 125, 380, 0, 250, 190, 150, "plastic", { productId: "canister-5l-grey" });
+      add("12-V-Tauchpumpe + Schlauch", cu - 20, 590, 0, 40, 50, 120, "plastic", { category: "hardware" });
+    },
+  });
+  taperLocker(b, -1, 66, 1180);
+  taperLocker(b, 1, 66, 1180);
+  frontRoofShelf(b, -680, 500);
+  cabNet(b);
+  const bt = b.group("Betttisch (Tag, Füße stehen auf der Matratze)", null, undefined, { modeOnly: "day" });
+  b.part(bt.id, "Tischplatte Eiche (Betttisch)", [-300, 700, TABLE_Z], [600, 380, 18], "oak", { edges: true });
+  for (const x of [-290, 260]) b.part(bt.id, "Klappfuß Betttisch", [x, 720, BED_TOP + 100], [30, 340, TABLE_Z - BED_TOP - 100], "alu", { category: "hardware" });
+  coolerFront(b, -150);
+  mikaDay(b, "vorne links (neben der Türküche)", -765, -215, 1490, 2140);
+  mikaNightBridge(b);
+}
+
+/* ---------- Preset 15: roof tent, the cargo area becomes storage and Mika's room ---------- */
+
+function buildDachzelt(b: Builder) {
+  const g = b.group("Heckmodul mit Küche + Ablage", null);
+  rearKitchen(b, g, 760, 745);
+  b.part(g.id, "Ablage über der Küche Birke 18 mm", [-XW, Y0, BED_Z], [2 * XW, 760 - Y0, 18], "birch", { edges: true });
+  euroBox(b, g.id, "Eurobox 60 × 40 × 32 (Kleidung)", [-700, 120, BED_Z + 18], [600, 400, 320]);
+  b.part(g.id, "Kühlbox Dometic CFF 12 (Kompressor, 13 l, auf der Ablage, von Hecktür und innen erreichbar)", [-60, 120, BED_Z + 18], [562, 235, 380], "plastic", { productId: "dometic-cff-12" });
+  // Shelf behind the driver's seat with the power station on a pull-out at the bottom
+  const r = b.group("Regal links hinter dem Fahrersitz (Powerstation unten)", null);
+  const rx1 = -381;
+  const ry0 = 1236;
+  const ry1 = 2140;
+  for (const y of [ry0, ry1 - T]) b.part(r.id, "Seite Regal", [-XW, y, FF], [rx1 + XW, T, 932 - FF], "poplar", { edges: true });
+  b.part(r.id, "Boden Regal", [-XW, ry0 + T, FF], [rx1 + XW, ry1 - ry0 - 2 * T, T], "poplar");
+  for (const z of [340, 640, 917]) b.part(r.id, "Fachboden Regal", [-XW, ry0 + T, z], [rx1 + XW, ry1 - ry0 - 2 * T, T], "poplar", { edges: true });
+  for (const [z, n] of [[355, "Eurobox 40 × 60 × 22 (Schuhe, Werkzeug)"], [655, "Eurobox 40 × 60 × 22 (Mika: Futter, Handtücher)"]] as const)
+    euroBox(b, r.id, n, [-770, ry0 + 40, z], [380, 600, 220]);
+  drawer(b, r.id, "Powerstation-Auszug (Regal unten)", { dir: "+X", f: rx1 }, ry0 + T, ry1 - T, FF + T, 336, 380, 300, {
+    kind: "tray",
+    contents: (add, inn) => add("Powerstation Berger BEPS 1200", (inn.u0 + inn.u1) / 2 - 164.5, 30, 0, 329, 209, 262, "plastic", { productId: "berger-beps-1200" }),
+  });
+  b.part(r.id, "XT60-Schnellkupplung + Sicherungsverteiler + Landstrom-FI", [-XW + 2, 1500, FF + T + 60], [10, 220, 110], "plastic", { category: "hardware" });
+  // Seat box over the right wheel arch (two seats facing the sliding door side)
+  const s = b.group("Sitzkiste rechts über dem Radkasten (Schuhfach zur Schiebetür)", null);
+  const sx0 = 300;
+  const sy0 = 766;
+  const sy1 = 1480;
+  b.part(s.id, "Innenseite Sitzkiste", [sx0, sy0, FF], [T, sy1 - sy0, BED_Z - FF], "poplar", { edges: true });
+  b.part(s.id, "Rückwand Sitzkiste", [sx0 + T, sy0, FF], [XM - sx0 - T, T, BED_Z - FF], "poplar");
+  b.part(s.id, "Boden Schuhfach", [sx0 + T, 1236, FF], [XW - sx0 - T, sy1 - 1236, T], "poplar");
+  b.part(s.id, "Wandseite Schuhfach", [XW - T, 1236, FF + T], [T, sy1 - 1236, BED_Z - FF - T], "poplar");
+  b.part(s.id, "Auflageleiste Wand rechts", [XW - 40, sy0, BED_Z - 40], [40, 1236 - sy0, 40], "poplar");
+  b.part(s.id, "Deckel Sitzkiste", [sx0, sy0, BED_Z], [XW - sx0, sy1 - sy0, 18], "birch", { edges: true });
+  b.part(s.id, "Sitzkissen Sitzkiste", [sx0, sy0, BED_Z + 18], [XW - sx0 - 100, sy1 - sy0, 80], "cushion-sand", { category: "solid" });
+  b.part(s.id, "Rückenkissen Sitzkiste (an der Wand)", [665, sy0 + 20, BED_Z + 98], [100, sy1 - sy0 - 40, 380], "cushion-olive", { category: "solid" });
+  b.part(s.id, "Klapptisch Eiche an der Sitzkiste (Tag)", [0, 900, TABLE_Z], [300, 400, 18], "oak", { edges: true, modeOnly: "day" });
+  b.part(s.id, "Klapptisch Eiche (nachts abgeklappt)", [281, 900, 100], [18, 400, 300], "oak", { edges: true, modeOnly: "night" });
+  // Roof tent on two cross bars (outside, above the cargo roof)
+  const t = b.group("Dachzelt Hartschale 2 Personen (auf zwei Dachträgern)", null);
+  for (const y of [380, 1700]) b.part(t.id, "Dachträger-Querstrebe Alu", [-700, y, 1270], [1400, 40, 20], "alu", { category: "hardware" });
+  b.part(t.id, "Dachzelt Bodenschale (GFK 5 mm)", [-700, 40, 1335], [1400, 2120, 5], "plastic", { category: "hardware" });
+  b.part(t.id, "Matratze Dachzelt 6 cm (bleibt im Zelt)", [-680, 60, 1340], [1360, 2080, 60], "cushion-sand", { category: "solid" });
+  const closed = b.group("Dachzelt zugeklappt (Fahrt/Tag)", t.id, undefined, { modeOnly: "day" });
+  b.part(closed.id, "Dachzelt Deckelschale zu (GFK 5 mm)", [-700, 40, 1435], [1400, 2120, 5], "plastic", { category: "hardware" });
+  for (const x of [-700, 695]) b.part(closed.id, "Dachzelt Schalenrand längs", [x, 40, 1340], [5, 2120, 95], "plastic", { category: "hardware" });
+  for (const y of [40, 2155]) b.part(closed.id, "Dachzelt Schalenrand quer", [-695, y, 1340], [1390, 5, 95], "plastic", { category: "hardware" });
+  const open = b.group("Dachzelt aufgestellt (Nacht)", t.id, undefined, { modeOnly: "night" });
+  b.part(open.id, "Dachzelt Deckelschale oben (Gasdruckfedern)", [-700, 40, 2300], [1400, 2120, 5], "plastic", { category: "hardware" });
+  for (const x of [-700, 695]) b.part(open.id, "Zeltwand längs mit Fenster + Moskitonetz", [x, 40, 1340], [5, 2120, 960], "felt-light", { category: "hardware" });
+  for (const y of [40, 2155]) b.part(open.id, "Zeltwand quer mit Eingang", [-695, y, 1340], [1390, 5, 960], "felt-light", { category: "hardware" });
+  b.part(open.id, "Teleskopleiter (nachts am Heck, Hecktüren bleiben zu)", [-200, -620, -480], [400, 5, 1780], "alu", { category: "hardware" });
+  frontRoofShelf(b, -370, 500);
+  cabNet(b);
+  mikaDay(b, "zwischen Radkasten und Sitzkiste", -580, 285, 780, 1230);
+  const m = b.group("Mika: Nachtplatz im Laderaum (ganzer Boden vorne)", null, undefined, { modeOnly: "night" });
+  b.part(m.id, "Mika-Platz Nacht: Hundebett 56 × 60 cm auf dem Boden (Fenster + Dachzelt-Luke offen)", [-60, 1500, FF], [560, 600, 80], "cushion-olive", { category: "solid" });
+}
+
+/* ---------- Preset 16: Mika's folding transport box + crates ---------- */
+
+function buildTransportbox(b: Builder) {
+  const g = b.group("Heckmodul mit Küche", null);
+  rearKitchen(b, g, 760, 745);
+  rearBed(b, g.id, 1235);
+  // Aluminium profile frame between the wheel arches, with crates and the power station pull-out
+  const a = b.group("Alu-Profilgestell 40 × 40 unter dem Bett (Kisten + Powerstation)", null);
+  const y0 = 766;
+  const y1 = 1235;
+  for (const x of [-594, 554]) {
+    b.part(a.id, "Alu-Profil längs 40 × 40", [x, y0, BED_Z - 40], [40, y1 - y0, 40], "alu", { category: "hardware" });
+    b.part(a.id, "Alu-Profil Pfosten 40 × 40", [x, y1 - 40, FF], [40, 40, BED_Z - 40 - FF], "alu", { category: "hardware" });
+  }
+  b.part(a.id, "Alu-Profil quer 40 × 40 (vorne)", [-554, y1 - 40, BED_Z - 40], [1108, 40, 40], "alu", { category: "hardware" });
+  for (const side of [-1, 1] as const) b.part(a.id, `Auflageleiste Wand ${side < 0 ? "links" : "rechts"} (über Radkasten)`, [side < 0 ? -XW : XW - 40, y0, BED_Z - 40], [40, y1 - y0, 40], "poplar");
+  b.part(a.id, "Bodenplatte Gestell (Gleitboden für Kisten)", [-554, y0, FF], [1108, y1 - 40 - y0, 9], "birch");
+  euroBox(b, a.id, "Eurobox 60 × 40 × 27 (Kleidung, rutscht nach vorne raus)", [-550, 780, FF + 9], [600, 400, 270]);
+  drawer(b, a.id, "Powerstation-Auszug (unter dem Bett nach vorne)", { dir: "+Y", f: y1 }, 70, 554, FF + 9, 330, 440, 400, {
+    kind: "tray",
+    contents: (add, inn) => add("Powerstation Berger BEPS 1200", (inn.u0 + inn.u1) / 2 - 164.5, 30, 0, 329, 209, 262, "plastic", { productId: "berger-beps-1200" }),
+  });
+  b.part(a.id, "XT60-Schnellkupplung + Sicherungsverteiler + Landstrom-FI", [100, y0 + 4, FF + 60], [220, 10, 110], "plastic", { category: "hardware" });
+  footBoards(b, 1237);
+  // Mika's folding aluminium box: stands front left by day (strapped to the lashing eyes), folded flat at night
+  const box = b.group("Mika-Transportbox Alu klappbar 90 × 63 × 70 cm (tagsüber, an den Zurrösen)", null, undefined, { modeOnly: "day" });
+  const bx0 = -770;
+  const bx1 = -140;
+  const by0 = 1255;
+  const by1 = 2140;
+  const bz1 = 728;
+  const wt = 2; // aluminium sheet
+  for (const x of [bx0, bx1 - wt]) b.part(box.id, "Seitenwand Transportbox (Lüftungsschlitze)", [x, by0, FF], [wt, by1 - by0, bz1 - FF], "alu", { category: "hardware" });
+  b.part(box.id, "Rückwand Transportbox", [bx0 + wt, by0, FF], [bx1 - bx0 - 2 * wt, wt, bz1 - FF], "alu", { category: "hardware" });
+  b.part(box.id, "Gittertür Transportbox (zum Gang)", [bx0 + wt, by1 - wt, FF], [bx1 - bx0 - 2 * wt, wt, bz1 - FF], "alu", { category: "hardware" });
+  b.part(box.id, "Dach Transportbox", [bx0, by0, bz1 - wt], [bx1 - bx0, by1 - by0, wt], "alu", { category: "hardware" });
+  coolerFront(b, -100);
+  b.part(b.group("Mika-Transportbox zusammengeklappt (nachts unter dem Fußteil)", null, undefined, { modeOnly: "night" }).id, "Mika-Transportbox zusammengeklappt (5 Bleche à 2 mm)", [bx0, by0, FF], [bx1 - bx0, 1800 - by0, 10], "alu", { category: "hardware" });
+  plugTable(b, 1250, 1650, -120);
+  frontRoofShelf(b, -680, 500);
+  cabNet(b);
+  const g2 = b.group("Mika: Tagesplatz in der Transportbox", null);
+  b.part(g2.id, "Mika-Platz Tag: Liegematte 62 × 88 cm in der Transportbox (abwaschbar)", [bx0 + 5, by0 + 5, FF], [bx1 - bx0 - 10, by1 - by0 - 10, 12], "felt-light", { category: "solid", modeOnly: "day" });
+  mikaNightBridge(b);
+}
+
+/* ---------- Preset 17: living outside – kitchen box, awning, outdoor shower ---------- */
+
+function buildDraussen(b: Builder) {
+  const g = b.group("Heckmodul: Kleiderschubladen + Powerstation", null);
+  rearWardrobe(b, g, 760, 745);
+  rearBed(b, g.id, 1235);
+  midBedBox(b, 1235);
+  footBoards(b, 1237);
+  // Kitchen box: outside on the camping table by day, under the foot part at night
+  const k = b.group("Küchenkiste (tagsüber draußen unter der Markise, nachts unter dem Fußteil)", null);
+  const kx = -140;
+  const ky = 1475;
+  const kz = FF;
+  b.part(k.id, "Boden Küchenkiste", [kx, ky, kz], [600, 400, 12], "poplar");
+  for (const x of [kx, kx + 588]) b.part(k.id, "Seite Küchenkiste (Griffloch)", [x, ky, kz + 12], [12, 400, 318], "poplar", { edges: true });
+  for (const y of [ky, ky + 388]) b.part(k.id, "Längswand Küchenkiste", [kx + 12, y, kz + 12], [576, 12, 318], "poplar");
+  b.part(k.id, "Induktionskochfeld 1 Zone (≤ 1.000 W)", [kx + 20, ky + 30, kz + 12], [290, 340, 55], "plastic", { productId: "induction-1zone-1000" });
+  b.part(k.id, "Spüle Ø 260 (Einsatz, mit Klapphahn)", [kx + 310, ky + 60, kz + 190], [280, 280, 140], "stainless", { productId: "sink-round-260" });
+  b.part(k.id, "Frischwasser 10 l", [kx + 330, ky + 50, kz + 12], [190, 300, 170], "plastic", { productId: "canister-10l" });
+  b.part(k.id, "Grauwasser 5 l (faltbar)", [kx + 20, ky + 30, kz + 80], [250, 190, 100], "plastic", { productId: "canister-5l-grey" });
+  b.part(k.id, "12-V-Pumpe + Schlauch", [kx + 530, ky + 40, kz + 12], [40, 60, 120], "plastic", { category: "hardware" });
+  const outside = { position: { x: 1500, y: 0, z: 172 }, rotation: { x: 0, y: 0, z: 0 } };
+  const inside = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } };
+  k.modeTransforms = { day: outside, night: inside };
+  k.transform = structuredClone(outside);
+  const t = b.group("Campingtisch draußen (Tag)", null, undefined, { modeOnly: "day" });
+  b.part(t.id, "Tischplatte Campingtisch Alu", [1300, 1350, 182], [1000, 600, 18], "alu", { category: "hardware" });
+  for (const x of [1310, 2260]) for (const y of [1360, 1920]) b.part(t.id, "Tischbein Campingtisch", [x, y, -480], [30, 20, 662], "alu", { category: "hardware" });
+  // Awning on the right roof edge
+  const a = b.group("Markise 2,6 m an der rechten Dachkante", null);
+  b.part(a.id, "Markisenkasten (Halter an der Dachreling)", [880, 150, 1100], [80, 2000, 80], "plastic", { category: "hardware" });
+  const ad = b.group("Markise ausgefahren (Tag)", a.id, undefined, { modeOnly: "day" });
+  b.part(ad.id, "Markisentuch 2,0 × 2,6 m", [960, 150, 1150], [2150, 2000, 10], "felt-light", { category: "hardware" });
+  for (const y of [170, 2110]) b.part(ad.id, "Markisenstütze", [3070, y, -480], [30, 30, 1630], "alu", { category: "hardware" });
+  b.part(g.id, "Zweitkanister 10 l für die Außendusche (12-V-Duschpumpe)", [-760, 70, FF + T], [150, 250, 250], "plastic", { category: "solid" });
+  taperLocker(b, -1, 66, 1180);
+  taperLocker(b, 1, 66, 1180);
+  frontRoofShelf(b, -680, 500);
+  cabNet(b);
+  plugTable(b, 1250, 1650, 350);
+  coolerFront(b, -90);
+  mikaDay(b, "vorne links (Boden frei bis zur Sitzreihe)", -700, -110, 1480, 2140);
+  mikaNightBridge(b);
+}
+
+/* ---------- Preset 18: bed half flips up into a sofa backrest, Mika's lane along the left wall ---------- */
+
+function buildSofaKlapp(b: Builder) {
+  const g = b.group("Heckmodul mit Küche", null);
+  rearKitchen(b, g, 760, 745);
+  const xp = -311; // hinge line: flap X −781 … −311, daybed X −311 … 509
+  const yF = 1866;
+  // Daybed (fixed) with drawers towards Mika's lane and the power station towards the sliding door
+  const d = b.group("Tagesbett (fest) mit Schubladen und Powerstation", null);
+  b.part(d.id, "Liegeplatte Tagesbett Birke 18 mm", [xp, Y0, BED_Z], [509 - xp, yF - Y0, 18], "birch", { edges: true });
+  b.part(d.id, "Liegeplatte rechts hinten (über dem Radkasten)", [510, Y0, BED_Z], [XW - 510, 1475 - Y0, 18], "birch", { edges: true });
+  b.part(d.id, "Auflageleiste Wand rechts (über Radkasten)", [XW - 40, 766, BED_Z - 40], [40, 1475 - 766, 40], "poplar");
+  const y0 = 766;
+  b.part(d.id, "Boden Tagesbett-Unterbau", [xp, y0, FF], [509 - xp, yF - y0, T], "poplar");
+  b.part(d.id, "Rückwand Tagesbett-Unterbau", [xp, y0, FF + T], [509 - xp, T, BED_Z - FF - T], "poplar");
+  b.part(d.id, "Stirnseite vorne Tagesbett", [xp, yF - T, FF + T], [509 - xp, T, BED_Z - FF - T], "poplar", { edges: true });
+  b.part(d.id, "Seite rechts Tagesbett (hinter der Schiebetür)", [494, y0 + T, FF + T], [T, 1474 - y0 - T, BED_Z - FF - T], "poplar");
+  b.part(d.id, "Trennwand Schubladen/Powerstation", [xp + T, 1474, FF + T], [494 - xp - T, T, BED_Z - FF - T], "poplar");
+  b.part(d.id, "Mittelwand Schubladen", [xp + T, 1120, FF + T], [400, T, BED_Z - FF - T], "poplar");
+  b.part(d.id, "Rückwand Schubladen", [xp + 415, y0 + T, FF + T], [T, 1474 - y0 - T, BED_Z - FF - T], "poplar");
+  b.part(d.id, "Frontriegel oben zur Mika-Gasse", [xp, y0 + T, 340], [T, yF - y0 - 2 * T, BED_Z - 340], "poplar", { edges: true });
+  const lane: Frame = { dir: "-X", f: xp };
+  drawer(b, d.id, "Gassenschublade hinten (Kleidung)", lane, y0 + T, 1120, FF + T, 336, 390, 255);
+  drawer(b, d.id, "Gassenschublade vorne (Mika: Futter, Leine, Handtücher)", lane, 1135, 1474, FF + T, 336, 390, 255);
+  drawer(b, d.id, "Powerstation-Auszug (in die Schiebetür)", { dir: "+X", f: 509 }, 1489, yF - T, FF + T, 336, 500, 420, {
+    kind: "tray",
+    contents: (add, inn) => add("Powerstation Berger BEPS 1200", (inn.u0 + inn.u1) / 2 - 164.5, 30, 0, 329, 209, 262, "plastic", { productId: "berger-beps-1200" }),
+  });
+  b.part(d.id, "XT60-/12-V-Schnellkupplung + Sicherungsverteiler + Landstrom-FI", [0, 1490, FF + T + 60], [220, 10, 110], "plastic", { category: "hardware" });
+  b.part(d.id, "Matratze Tagesbett Kaltschaum 10 cm (Sitzfläche zur Schiebetür)", [-210, Y0, BED_TOP], [509 + 210, yF - Y0, 100], "cushion-sand", { category: "solid" });
+  b.part(d.id, "Matratze rechts hinten Kaltschaum 10 cm", [510, Y0, BED_TOP], [XW - 510, 1475 - Y0, 100], "cushion-sand", { category: "solid" });
+  b.part(d.id, "Füllpolster Mitte (nachts, tagsüber im Gassenfach)", [xp, Y0, BED_TOP], [-210 - xp, yF - Y0, 100], "cushion-sand", { category: "solid", modeOnly: "night" });
+  // Left bed half: flips up around the hinge line and stands as the sofa backrest by day
+  const flip = b.group("Linke Betthälfte (tagsüber hochgeklappt = Sofalehne)", null, { type: "revolute", axis: { x: 0, y: 1, z: 0 }, pivot: { x: xp, y: 0, z: BED_TOP }, min: 0, max: 90, value: 90, label: "Betthälfte", modes: { day: 90, night: 0 } });
+  b.part(flip.id, "Klappteil links Birke 18 mm (Klavierband 1,8 m)", [-XW, Y0, BED_Z], [XW + xp, yF - Y0, 18], "birch", { edges: true });
+  b.part(flip.id, "Matratze links Kaltschaum 10 cm (festgeklettet, tagsüber Lehne)", [-XW, Y0, BED_TOP], [XW + xp, yF - Y0, 100], "cushion-olive", { category: "solid" });
+  const legs = b.group("Klappbeine linke Betthälfte (nachts)", null, undefined, { modeOnly: "night" });
+  for (const y of [1240, 1826]) b.part(legs.id, "Klappbein Alu", [-XW, y, FF], [40, 40, BED_Z - FF], "alu", { category: "hardware" });
+  taperLocker(b, -1, 66, 1860);
+  taperLocker(b, 1, 66, 1475);
+  frontRoofShelf(b, -680, 500);
+  cabNet(b);
+  tableOnWallRail(b, "Tisch an Wandschiene rechts (vor dem Tagesbett)", 1, 1000, 1400, 395);
+  coolerFront(b, -150);
+  mikaDay(b, "in der Gasse an der linken Wand", -XW, xp - 19, 1240, 2140);
+  mikaNightBridge(b);
+}
+
 /* ---------- Costs ---------- */
 
 interface CostItem {
@@ -1052,7 +1478,71 @@ const PRESET_COSTS: Record<PresetId, CostItem[]> = {
   ],
   boxenstau: [],
   dinette: [...BASE_COSTS.rocknroll, ...STORAGE_COSTS, { label: "Podest: 2 Paar Schwerlast-Vollauszüge 450 mm, Pappel ½ Platte", eur: 110 }, ...MIKA_COSTS],
+  hochbett: [
+    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)", eur: 270 },
+    { label: "5 Paar Vollauszüge Küche + 2 Paar Schwerlast-Vollauszüge (Kühlbox, Powerstation)", eur: 250 },
+    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
+    { label: "Matratze Kaltschaum 10 cm, 2 Teile, Bezug waschbar", eur: 360 },
+    { label: "Fußteil: 2 Klappbeine, Wandleiste", eur: 40 },
+    { label: "Dachstaufach vorne + Gepäcknetz Fahrerhaus", eur: 55 },
+    { label: "Mika: Hundebett für die Höhle (Bezug waschbar) + Tagesmatte", eur: 70 },
+  ],
+  tuerkueche: [
+    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
+    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)", eur: 270 },
+    { label: "4 Paar Vollauszüge (Heck 3, Schuhschublade) + 1 Paar Schwerlast 700 mm (Türküche)", eur: 190 },
+    { label: "Klappteil: Klavierband 1,3 m, 2 Klappbeine, Haltegurt", eur: 60 },
+    { label: "Matratze Kaltschaum 10 cm, 2 Teile, Bezug waschbar", eur: 360 },
+    ...STORAGE_COSTS,
+    ...MIKA_COSTS,
+  ],
+  dachzelt: [],
+  transportbox: [
+    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
+    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 2,5 Platten)", eur: 230 },
+    { label: "6 Paar Vollauszüge (Küche 5, Powerstation 1)", eur: 200 },
+    { label: "Alu-Profilgestell 40 × 40 mit Verbindern, Gleitboden", eur: 160 },
+    { label: "Euroboxen mit Deckel", eur: 30 },
+    { label: "Mika-Transportbox Alu klappbar (ca. 90 × 63 × 70 cm)", eur: 320 },
+    { label: "Fußteil: 2 Platten, 2 Klappbeine; Matratze Kaltschaum 10 cm, 2 Teile, Bezug", eur: 400 },
+    { label: "Dachstaufach vorne + Gepäcknetz Fahrerhaus", eur: 55 },
+    { label: "Mika-Brücke: Birke 18 mm, 2 Klappbeine, waschbares Hundebett 76 × 46 cm", eur: 85 },
+  ],
+  draussen: [
+    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
+    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 2,5 Platten)", eur: 230 },
+    { label: "4 Paar Vollauszüge (Heck 3, Schuhschublade)", eur: 130 },
+    { label: "Küchenkiste Pappel mit Griffen + Campingtisch", eur: 110 },
+    { label: "Markise 2,6 m mit Adaptern für die Dachreling", eur: 650, note: "Richtpreis" },
+    { label: "Außendusche: 12-V-Duschpumpe, Brause, Zweitkanister 10 l", eur: 70 },
+    { label: "Fußteil: 2 Platten, 2 Klappbeine; Matratze Kaltschaum 10 cm, 2 Teile, Bezug", eur: 400 },
+    { label: "Dachkantenschränke + Dachstaufach + Gepäcknetz", eur: 145 },
+    ...MIKA_COSTS,
+  ],
+  sofaklapp: [
+    { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
+    { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)", eur: 270 },
+    { label: "8 Paar Vollauszüge (Küche 5, Gasse 2, Powerstation 1)", eur: 260 },
+    { label: "Klappbeschlag: Klavierband 1,8 m, 2 Klappbeine, Haltegurt", eur: 60 },
+    { label: "Polster: Tagesbett, Klappmatratze, rechts hinten, Füllpolster, Bezug waschbar", eur: 420 },
+    ...STORAGE_COSTS,
+    ...MIKA_COSTS,
+  ],
 };
+
+/** Preset 15: no roof vent and no roof solar (the tent takes the roof), plus the tent and roof bars. */
+const DACHZELT_COSTS: CostItem[] = [
+  ...COMMON_COSTS.filter((c) => !/Dachhaube|Solarmodul/.test(c.label)),
+  { label: "Solarkoffer 200 W faltbar (das Dach trägt das Zelt)", eur: 260 },
+  { label: "Kompressor-Kühlbox Dometic CFF 12 (13 l)", eur: 349, note: "Dometic" },
+  { label: "Hartschalen-Dachzelt 2 Personen (ca. 60–70 kg, Liegefläche ca. 2,1 × 1,35 m)", eur: 2300, note: "Richtpreis" },
+  { label: "Dachträger (2 Querstreben, für Dachlast ≥ 100 kg)", eur: 250 },
+  { label: "Möbelholz Pappel/Birke 15/18 mm (ca. 2 Platten)", eur: 180 },
+  { label: "6 Paar Vollauszüge (Küche 5, Powerstation 1)", eur: 200 },
+  { label: "Euroboxen + Sitzkissen/Rückenkissen Sitzkiste", eur: 160 },
+  { label: "Dachstaufach vorne + Gepäcknetz Fahrerhaus", eur: 55 },
+  { label: "Mika: Hundebett für den Laderaum + Tagesmatte", eur: 70 },
+];
 
 /** Preset 5 has its own complete list (no cut-out in the body, no fixed shore power, solar case). */
 const BOXEN_COSTS: CostItem[] = [
@@ -1090,11 +1580,13 @@ const BOXENSTAU_COSTS: CostItem[] = [
 ];
 
 export function presetCosts(id: PresetId): { items: CostItem[]; total: number } {
-  const items = id === "boxen" ? BOXEN_COSTS : id === "boxenstau" ? BOXENSTAU_COSTS : [...COMMON_COSTS, ...PRESET_COSTS[id]];
+  const items = id === "boxen" ? BOXEN_COSTS : id === "boxenstau" ? BOXENSTAU_COSTS : id === "dachzelt" ? DACHZELT_COSTS : [...COMMON_COSTS, ...PRESET_COSTS[id]];
   return { items, total: items.reduce((s, i) => s + i.eur, 0) };
 }
 
 const STAU_TEXT = `Stauraum oben: schmale Dachkantenschränke im Dacheinzug (17 cm tief, 19 cm hoch, ca. 30 l je Meter, Klappen mit Push-Lock) – dort, wo die Wand ab 95 cm nach innen läuft, ist sonst nur Luft. Vorne über dem Durchgang zum Fahrerhaus ein Dachstaufach (1,2 m breit, 19 cm tief) mit Stoffboxen, im Fahrerhaus ein Gepäcknetz unter dem Dachhimmel (Jacken, Schlafsäcke). An den Hecktüren und der Schiebetür Stoff-Organizer an der Türverkleidung (nicht im 3D-Modell).`;
+
+const COOLER_TEXT = `Kühlbox: Kompressor Dometic CFF 12 (13 l) steht vorne hinter den Sitzen vor dem Fußende, mit Spanngurt an den Zurrösen. Über ihr liegt weder tags noch nachts etwas – der Deckel geht immer auf, auch wenn das Bett gebaut ist.`;
 
 const MIKA_BRIDGE_TEXT = `Mika nachts: im Fahrerhaus auf der Mika-Brücke – eine Birkenplatte liegt hinten auf der Beifahrer-Doppelbank auf und steht vorne auf zwei Klappbeinen über dem Fußraum. Mit der Sitzfläche dahinter sind das ca. 0,78 × 0,98 m mit voller Kopfhöhe, kühler als unter dem Bett, und die Langhaare bleiben aus dem Bett. Tagsüber fährt die Platte flach im Stauraum mit; während der Fahrt gehört Mika gesichert in den Laderaum (Geschirr an der Zurröse) oder in eine Box.`;
 
@@ -1178,6 +1670,55 @@ ${STAU_TEXT}
 Dachkantenschränke: links und rechts nur über dem Kopfende hinten (je 0,49 m).
 ${MIKA_BRIDGE_TEXT}
 Mika tagsüber: unter dem Tisch zwischen Küche und Bank, Liegematte 79 × 45 cm mit 66 cm Luft bis zur Tischplatte; das linke Tischbein steht dafür in Flucht der Radkasten-Blende.`,
+  hochbett: `KONZEPT – Hochbett, das gebaut bleibt, und darunter eine Garage
+Für Sommertage, an denen ihr draußen lebt: Das Bett liegt auf 56 cm (Matratzenoberkante ca. 68 cm) und bleibt gebaut. Das Fußteil besteht aus zwei Platten mit Matratzenstück: Die linke liegt tagsüber oben auf dem Bett, die rechte ist tagsüber eine Sitzbank (Sitzhöhe 50 cm, 43 × 50 cm) mit Einhängetisch an der linken Wand. Abends die Bank auf Betthöhe heben, die linke Platte daneben legen, zwei Klappbeine ausklappen – fertig. Bett 1,80 m lang, hinten 1,54 m breit, am Fußende 1,28 m (Schiebetür bleibt frei).
+Darunter: hinten die Heckküche wie Preset 1 (Induktion, Spüle, 10 l frisch / 5 l grau, Vorrat). Darüber ein 16 cm hohes Flachfach von der Hecktür aus für Campingstühle, Tisch und Packwürfel. Vorne eine Garage mit zwei Schwerlast-Auszügen nach vorne: Kompressor-Kühlbox Dometic CFF 12 (Deckel öffnet vor der Bettkante, Tag und Nacht – Mikas Höhle liegt daneben) und Powerstation (mit XT60 abstecken und herausheben).
+Mika nachts: in der Höhle unter dem Fußteil links – Hundebett 46 × 48 cm, 45 cm Luft bis zur Platte, nach vorne offen; zum Ausstrecken hat er den Boden bis zur Sitzreihe davor. Er liegt direkt neben euch, nur eine Etage tiefer.
+Mika tagsüber: vorne links bis zur Sitzreihe (Liegematte 50 × 76 cm, darüber nur der Tisch in 70 cm Höhe), daneben die Sitzbank.
+Grenze: Über der Matratze bleiben nur ca. 48 cm – aufsetzen im Bett geht nicht, Lesen nur liegend. Drinnen sitzt tagsüber nur eine Person bequem auf der Bank; das passt, wenn ihr wirklich draußen lebt.`,
+  tuerkueche: `KONZEPT – gekocht wird draußen an der Schiebetür
+Die Küche sitzt nicht im Heck, sondern als Block vorne rechts unter dem Fußteil. Ein Schwerlast-Auszug fährt 45 cm aus der Schiebetür: außen das Induktionsfeld, innen die Spüle, darunter 10 l frisch (liegend, mit Hahn) und 5 l grau. Ihr steht draußen auf der Bordsteinseite, Mika liegt daneben, die Hecktür bleibt zu.
+Tag: Das Fußteil (Platte mit festgeklettetem Matratzenstück, 0,63 × 1,20 m) ist am Bettkasten angeschlagen und steht hochgeklappt als Rückenlehne. Ihr sitzt auf dem Heckbett mit Blick aus der offenen Hecktür, davor ein Betttisch (60 × 38 cm, Klappfüße stehen auf der Matratze). Vorne bleibt der Boden frei.
+Nacht: Fußteil nach vorne klappen (liegt auf der Türküche und zwei Klappbeinen) – ein Handgriff, keine Polster schieben. Bett 1,80 m lang, hinten 1,56 m breit, am Fußende 1,20 m (das Klappteil muss beim Hochklappen unter dem Dacheinzug bleiben).
+Heck: statt Küche zwei große Kleiderschubladen (Packwürfel für zwei) und die Powerstation auf einem Auszug zur Hecktür. Im Bettkasten davor eine Schuhschublade und ein Reservekanister.
+${STAU_TEXT}
+Dachkantenschränke: links und rechts über dem Heckbett (je 1,11 m).
+${COOLER_TEXT}
+${MIKA_BRIDGE_TEXT}
+Mika tagsüber: vorne links neben der Türküche, Liegematte 55 × 65 cm, dazu der Gang zur Schiebetür.`,
+  dachzelt: `KONZEPT – geschlafen wird auf dem Dach, der Laderaum ist Lager und Mikas Zimmer
+Der einfachste Umbau überhaupt: Hartschalen-Dachzelt entriegeln, es stellt sich mit Gasdruckfedern in ca. 1 Minute auf, Bettzeug bleibt drin. Liegefläche ca. 2,08 × 1,36 m auf 6-cm-Matratze, Fenster mit Moskitonetz auf allen Seiten. Teleskopleiter nachts am Heck.
+Innen braucht es dann kein Bett: hinten die Heckküche wie Preset 1 mit einer Ablage darüber; auf der Ablage stehen eine Eurobox und die Kompressor-Kühlbox Dometic CFF 12 (13 l, Deckel oben frei – von der Hecktür und von innen erreichbar, Tag und Nacht), links hinter dem Fahrersitz ein Regal bis 93 cm mit Euroboxen und der Powerstation auf einem Auszug, rechts über dem Radkasten eine Sitzkiste für zwei (Sitztiefe 38 cm) mit Rückenkissen, Klapptisch und Schuhfach zur Schiebetür.
+Mika: tagsüber liegt er zwischen Radkasten und Sitzkiste (Matte 87 × 45 cm, über ihm nur der Klapptisch in 70 cm Höhe), nachts hat er den Boden vorne für sich (Hundebett 56 × 60 cm, Fenster offen mit Fliegengitter). Eine Leiter schafft er nicht – er schläft also eine Etage unter euch. Wenn er das nicht mag, ist dieses Preset nichts für euch.
+Grenzen: deutlich über Budget (Zelt ca. 2.300 €). Dachlast: Zelt ca. 60–70 kg plus Träger; zulässig sind beim Proace City laut Herstellerangaben ca. 100 kg bei der Fahrt – im Fahrzeugschein/Handbuch prüfen. Das Auto wird ca. 35 cm höher (Tiefgaragen!), braucht etwas mehr Sprit und ist bei Wind lauter. Keine Dachhaube und kein Dach-Solar möglich, deshalb Solarkoffer.`,
+  transportbox: `KONZEPT – Mika fährt gesichert, nachts verschwindet seine Box
+Tagsüber steht vorne links eine klappbare Alu-Transportbox (ca. 90 × 63 × 70 cm, innen Liegematte 60 × 85 cm), mit Gurten an den Zurrösen. Darin ist Mika bei der Fahrt gesichert und hat seinen Rückzugsort. Abends klappt ihr sie auf 10 cm zusammen, sie liegt dann flach unter dem Fußteil.
+Bett: hinten 1,17 m fest über Küche und Gestell. Das Fußteil (zwei Platten + Matratzenstück) liegt tagsüber gestapelt auf dem Heckbett und wird abends vorne auf zwei Klappbeine gelegt → 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m.
+Stauraum ohne Schreinerei: Zwischen den Radkästen ein Alu-Profilgestell mit Gleitboden. Links rutscht eine Eurobox (Kleidung) nach vorne heraus, rechts die Powerstation auf einem Vollauszug. Euroboxen packt ihr zu Hause und stellt sie nur noch hinein. Tagsüber steht vor dem Heckbett ein Stecktisch auf einem Bein in einer Bodenhülse.
+Heck: Küche wie Preset 1.
+${COOLER_TEXT}
+${MIKA_BRIDGE_TEXT.replace("während der Fahrt gehört Mika gesichert in den Laderaum (Geschirr an der Zurröse) oder in eine Box.", "während der Fahrt sitzt Mika in seiner Transportbox.")}
+Hinweis: Klappbare Alu-Boxen sind nicht crashgetestet. Eine geprüfte Box (z. B. nach ISO 27955 bzw. mit Crashtest des Herstellers) kostet ca. 700–1.000 € und lässt sich nicht falten – dann bleibt sie auch nachts stehen und das Fußteil wird schmaler.`,
+  draussen: `KONZEPT – Wohnzimmer unter der Markise, im Auto wird nur geschlafen
+Die Küche ist eine Kiste (60 × 40 × 33 cm: Induktion, Spüleneinsatz, 10 l frisch, 5 l grau, Pumpe). Tagsüber steht sie draußen auf dem Campingtisch unter der 2,6-m-Markise an der Schiebetür, nachts unter dem Fußteil. Kochdunst, Hitze und Krümel bleiben draußen.
+Außendusche: 12-V-Duschpumpe am Zweitkanister (in der Sonne warm), geduscht wird an der offenen Schiebetür unter der Markise – nach Strand oder See auch für Mika.
+Bett: hinten 1,17 m fest. Das Fußteil (zwei Platten + Matratzenstück) liegt tagsüber auf dem Heckbett und kommt abends vorne auf zwei Klappbeine → 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m.
+Heck: zwei große Kleiderschubladen und die Powerstation auf einem Auszug zur Hecktür. Im Bettkasten davor Schuhschublade und Reservekanister. Für Regentage ein Stecktisch vor dem Heckbett.
+${STAU_TEXT}
+Dachkantenschränke: links und rechts über dem Heckbett (je 1,11 m).
+${COOLER_TEXT}
+${MIKA_BRIDGE_TEXT}
+Mika tagsüber: vorne links bis zur Sitzreihe (Liegematte 59 × 66 cm, daneben steht die Kühlbox), draußen der Schatten unter der Markise.
+Grenze: Die Markise ist der Kostentreiber (ca. 650 €). Ein Tarp an der Dachreling (ca. 100 €) statt Markise spart ca. 550 €.`,
+  sofaklapp: `KONZEPT – die linke Betthälfte wird tagsüber zur Sofalehne
+Tag: Die linke Betthälfte (47 cm breit, 1,80 m lang, Matratze festgeklettet) ist an einem Klavierband angeschlagen und steht hochgeklappt in der Bettmitte. Davor ein 72 cm tiefes Tagesbett mit Blick aus der offenen Schiebetür – Lümmeln, Lesen, Füße hochlegen. An der linken Wand bleibt eine 45 cm breite Gasse bis zur Sitzreihe: Mikas Platz, und das linke Fenster bleibt frei.
+Nacht: Betthälfte herunterklappen (zwei Klappbeine), Füllpolster in die Mitte legen → Bett 1,80 m lang, hinten 1,56 m breit, am Fußende 1,29 m (Schiebetür bleibt frei). Ein Handgriff statt Polster-Puzzle.
+Unter dem Tagesbett: zwei Schubladen zur Gasse (Kleidung, Mikas Sachen) und die Powerstation auf einem Auszug in die Schiebetür. Tisch an einer Wandschiene rechts vor dem Tagesbett. Heck: Küche wie Preset 1.
+${STAU_TEXT}
+Dachkantenschränke: links über die volle Länge (über der Gasse), rechts 1,41 m bis vor die Schiebetür.
+${COOLER_TEXT}
+${MIKA_BRIDGE_TEXT}
+Mika tagsüber: in der Gasse an der linken Wand, Liegematte 45 × 90 cm, darüber volle Höhe.`,
 };
 
 function describe(id: PresetId): string {
@@ -1185,6 +1726,7 @@ function describe(id: PresetId): string {
   const fmt = (v: number) => v.toLocaleString("de-DE");
   const lines = c.items.map((i) => `· ${i.label}: ${fmt(i.eur)} €${i.note ? ` (${i.note})` : ""}`);
   const noHoles = NO_BODY_HOLES.includes(id);
+  const vent = !NO_ROOF_VENT.includes(id);
   const common =
     noHoles
       ? `DÄMMUNG UND STROM
@@ -1196,8 +1738,8 @@ Dämmung`;
 FÜR EUCH: 2 ERWACHSENE + LANGHAAR-COLLIE, APRIL BIS SEPTEMBER
 Keine Heizung eingeplant – das Geld geht in Luft, Schatten und Strom. Hitze ist für den Collie das größere Risiko als Kälte: nie im geschlossenen Auto lassen; Silber-Thermomatten für Front- und Seitenscheiben halten die Sonne draußen. Polster- und Hundedeckenbezüge abnehmbar und waschbar (Langhaar), Hundeplatz abwaschbar. 10 l Wasser reichen zu dritt im Sommer etwa einen Tag – einen zweiten 10-l-Kanister zum Nachfüllen mitnehmen.
 
-${common}${noHoles ? "" : `: Alubutyl (Teilflächen, ca. 30–50 % der Blechfelder), Armaflex 19 mm an Wand/Dach, 10 mm am Boden. Boden und Wände mit hellem Filz, Decke mit Eichenlamellen (mit LED-Bändern in zwei Fugen). Dachhaube Berger Plus Fan 40 × 40 (mit Lüfter) zwischen den Dachträgern über dem vorderen Wohnbereich. Aufstellfenster links und rechts über der Liegefläche (Wandbereich hinter der Schiebetür) – zusammen mit dem Lüfter der Dachhaube zieht nachts Luft quer durchs Auto, Fliegengitter sind in den Rahmen.
-Strom: Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W (ein 2.300-W-Feld würde die Powerstation überlasten); 1 kWh reicht für ca. 1 Stunde Kochen. Deshalb 200 W Solar + Landstrom eingeplant.`}
+${common}${noHoles ? "" : `: Alubutyl (Teilflächen, ca. 30–50 % der Blechfelder), Armaflex 19 mm an Wand/Dach, 10 mm am Boden. Boden und Wände mit hellem Filz, Decke mit Eichenlamellen (mit LED-Bändern in zwei Fugen). ${vent ? "Dachhaube Berger Plus Fan 40 × 40 (mit Lüfter) zwischen den Dachträgern über dem vorderen Wohnbereich. " : ""}Aufstellfenster links und rechts über der Liegefläche (Wandbereich hinter der Schiebetür) – ${vent ? "zusammen mit dem Lüfter der Dachhaube zieht nachts Luft quer durchs Auto" : "gegenüber geöffnet zieht Luft quer durchs Auto"}, Fliegengitter sind in den Rahmen.
+Strom: Powerstation 1.200 W / 1.024 Wh. Induktion nur mit Leistungsbegrenzung ≤ 1.000 W (ein 2.300-W-Feld würde die Powerstation überlasten); 1 kWh reicht für ca. 1 Stunde Kochen. Deshalb 200 W Solar${vent ? "" : " (als Koffer)"} + Landstrom eingeplant.`}
 
 KOSTEN (Richtpreise, Stand 12/2026, ohne Werkzeug)
 ${lines.join("\n")}
@@ -1209,7 +1751,7 @@ Fahrzeugkonturen (Radkästen, Schiebetürlage, Wandkrümmung) sind GESCHÄTZT �
 
 export function buildPresetProject(id: PresetId, mode: LivingMode = "day"): Project {
   const info = PRESETS.find((x) => x.id === id)!;
-  const p = createProject(info.label.replace(/^Preset \d – /, "Ausbau: "));
+  const p = createProject(info.label.replace(/^Preset \d+ – /, "Ausbau: "));
   p.layers = presetLayers();
   const b = new Builder(p);
   if (id === "klappsofa") buildKlappsofa(b);
@@ -1223,9 +1765,15 @@ export function buildPresetProject(id: PresetId, mode: LivingMode = "day"): Proj
   else if (id === "baenkestau") buildBaenkeStau(b);
   else if (id === "rollrost") buildRollrost(b);
   else if (id === "boxenstau") buildBoxenStau(b);
-  else buildDinettePodest(b);
+  else if (id === "dinette") buildDinettePodest(b);
+  else if (id === "hochbett") buildHochbett(b);
+  else if (id === "tuerkueche") buildTuerkueche(b);
+  else if (id === "dachzelt") buildDachzelt(b);
+  else if (id === "transportbox") buildTransportbox(b);
+  else if (id === "draussen") buildDraussen(b);
+  else buildSofaKlapp(b);
   const holes = !NO_BODY_HOLES.includes(id);
-  ceilingAndHatch(b, holes);
+  ceilingAndHatch(b, !NO_ROOF_VENT.includes(id));
   if (holes) windows(b);
   p.meta.notes = describe(id);
   // Generate the day ↔ night conversion animation (like the "Umbau-Animation erzeugen" button)
