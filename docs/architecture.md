@@ -27,6 +27,8 @@ src/
   examples/    Example project and build presets
   state/       zustand store, undo/redo, derived analysis, animation playback
   viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, scenery/
+    render/            HDRI lighting, post-processing (quality levels), path-traced photo render
+    materialLook.ts    Procedural finishes; photoTextures.ts adds photographed CC0 scans (src/assets/textures)
   ui/          Toolbar, side panels, dialogs, editors
   io/          File access (Tauri commands or browser APIs), PDF, Gemini client
 src-tauri/     Rust shell: atomic save with backup, autosave rotation, file dialogs
@@ -52,4 +54,9 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
   switching reloads the app. `tests/i18n.test.ts` fails when a German literal has no English entry.
 - UI state that is not part of the design (toggles, view preferences) goes to `localStorage` under `vanforge.*`,
   not into the project file.
+- Render quality "high" (default with a GPU) uses post-processing and soft shadows; software renderers fall back to
+  "low". The photo render copies only MeshStandard/MeshPhysical meshes into its own scene; anything that needs a
+  custom shader (sky, grids, labels) does not appear in it, so keep visible surfaces on PBR materials.
+- Texture scans are CC0 only; add them with `scripts/import-textures.py` and list them in
+  `src/assets/textures/README.md`.
 - Every vehicle dimension has a status and a source in `src/vehicle/data/*.json`; estimated values are shown in orange.

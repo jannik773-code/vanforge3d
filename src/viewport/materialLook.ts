@@ -1,6 +1,7 @@
 import { BoxGeometry, BufferGeometry, CanvasTexture, Color, ExtrudeGeometry, NoColorSpace, Path, RepeatWrapping, Shape, SRGBColorSpace, Vector2, type Texture } from "three";
 import { flattenOutline, holePolygon } from "../core/panelCut";
 import type { Material, PartNode } from "../core/model";
+import { loadPhoto, photoUse, type PhotoPixels, type PhotoUse } from "./photoTextures";
 
 /**
  * Prozedurale Oberflächen (komplett offline, keine Bilddateien).
@@ -1025,13 +1026,71 @@ export function familyOf(look: Look): Family {
 
 /** Kachelgröße der Textur in mm (u, v). */
 export function tileOf(look: Look): [number, number] {
+  // A photographed scan replaces the procedural surface at its real size
+  const u = photoUse(look);
+  if (u && u.mode === "replace") return [u.tileMm, u.tileMm];
   return fin(look).tile;
 }
 /** Kompatibilität: Kachelgröße (u) je Look. */
-export const TILE_MM: Record<string, number> = new Proxy({} as Record<string, number>, { get: (_t, k: string) => fin(k).tile[0] });
+export const TILE_MM: Record<string, number> = new Proxy({} as Record<string, number>, { get: (_t, k: string) => tileOf(k)[0] });
 
 const SIZE = 512;
-const cache = new Map<string, { map: Texture; bump: Texture } | null>();
+export interface SurfaceTextures {
+  map: Texture;
+  /** Height map (kept for callers that still use bump mapping) */
+  bump: Texture;
+  /** Tangent-space normal map derived from the height map: works in the rasterizer and in the path tracer */
+  normal: Texture;
+  /** Roughness variation (green channel, multiplied with the material roughness): grooves and pores are duller */
+  roughness: Texture;
+}
+const cache = new Map<string, SurfaceTextures | null>();
+
+/**
+ * Derives a tileable tangent-space normal map and a roughness map from a height canvas.
+ * `reliefMm` is the height difference between 0 and 1, `pxMm` the size of one texel in mm, so the slopes are real.
+ */
+function deriveMaps(hc: HTMLCanvasElement, reliefMm: number, pxMm: number): { n: HTMLCanvasElement; r: HTMLCanvasElement } | null {
+  const w = hc.width;
+  const h = hc.height;
+  const hctx = hc.getContext("2d");
+  if (!hctx) return null;
+  const src = hctx.getImageData(0, 0, w, h).data;
+  const H = (x: number, y: number) => src[((((y % h) + h) % h) * w + (((x % w) + w) % w)) * 4]! / 255;
+  const n = document.createElement("canvas");
+  n.width = w;
+  n.height = h;
+  const r = document.createElement("canvas");
+  r.width = w;
+  r.height = h;
+  const nctx = n.getContext("2d");
+  const rctx = r.getContext("2d");
+  if (!nctx || !rctx) return null;
+  const nimg = nctx.createImageData(w, h);
+  const rimg = rctx.createImageData(w, h);
+  const nd = nimg.data;
+  const rd = rimg.data;
+  const k = reliefMm / (2 * pxMm);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      // Sobel-like central differences; image y grows downwards while v grows upwards
+      const dx = (H(x + 1, y) - H(x - 1, y)) * k;
+      const dy = (H(x, y - 1) - H(x, y + 1)) * k;
+      const len = Math.sqrt(dx * dx + dy * dy + 1);
+      const i = (y * w + x) * 4;
+      nd[i] = ((-dx / len) * 0.5 + 0.5) * 255;
+      nd[i + 1] = ((-dy / len) * 0.5 + 0.5) * 255;
+      nd[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      nd[i + 3] = 255;
+      const hv = H(x, y);
+      const rv = Math.min(1, 0.82 + (0.5 - hv) * 0.36 + Math.min(0.25, Math.hypot(dx, dy) * 0.08));
+      rd[i] = rd[i + 1] = rd[i + 2] = rv * 255;
+      rd[i + 3] = 255;
+    }
+  nctx.putImageData(nimg, 0, 0);
+  rctx.putImageData(rimg, 0, 0);
+  return { n, r };
+}
 
 function paint(look: Look, color: string, w: number, h: number, span = 1): { c: HTMLCanvasElement; hc: HTMLCanvasElement } | null {
   const f = fin(look);
@@ -1077,7 +1136,7 @@ function paint(look: Look, color: string, w: number, h: number, span = 1): { c: 
 }
 
 /** Farb- und Höhentextur; null, wenn kein Canvas verfügbar ist (z. B. Unit-Tests) oder der Look glatt ist. */
-export function texturesFor(look: Look, color: string): { map: Texture; bump: Texture } | null {
+export function texturesFor(look: Look, color: string): SurfaceTextures | null {
   const key = `${look}|${color}`;
   if (cache.has(key)) return cache.get(key)!;
   const f = fin(look);
@@ -1098,9 +1157,108 @@ export function texturesFor(look: Look, color: string): { map: Texture; bump: Te
   bump.wrapS = bump.wrapT = RepeatWrapping;
   bump.colorSpace = NoColorSpace;
   bump.anisotropy = 8;
-  const out = { map, bump };
+  const derived = deriveMaps(p.hc, Math.max(0.05, f.bump), f.tile[0] / w);
+  const mk = (c: HTMLCanvasElement) => {
+    const t = new CanvasTexture(c);
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.colorSpace = NoColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  const out: SurfaceTextures = { map, bump, normal: derived ? mk(derived.n) : bump, roughness: derived ? mk(derived.r) : bump };
+  // Photographed scan: repaint the same canvases once it is decoded, the material picks it up via needsUpdate
+  const use = photoUse(look);
+  if (use && derived) {
+    void loadPhoto(use)
+      .then((px) => {
+        applyPhoto(use, px, f, color, p.c, derived.n, derived.r);
+        map.needsUpdate = true;
+        out.normal.needsUpdate = true;
+        out.roughness.needsUpdate = true;
+        photoListeners.forEach((fn) => fn());
+      })
+      .catch(() => {
+        /* keep the procedural surface */
+      });
+  }
   cache.set(key, out);
   return out;
+}
+
+/** Called whenever a photographed scan has been applied (e.g. to refresh swatches or the path tracer). */
+export const photoListeners = new Set<() => void>();
+
+/** Paints a photographed scan into the colour, normal and roughness canvases of a look (see photoTextures.ts). */
+function applyPhoto(use: PhotoUse, px: PhotoPixels, f: Finish, color: string, c: HTMLCanvasElement, n: HTMLCanvasElement, r: HTMLCanvasElement) {
+  const W = c.width;
+  const H = c.height;
+  const cctx = c.getContext("2d");
+  const nctx = n.getContext("2d");
+  const rctx = r.getContext("2d");
+  if (!cctx || !nctx || !rctx) return;
+  const cimg = cctx.getImageData(0, 0, W, H);
+  const nimg = nctx.getImageData(0, 0, W, H);
+  const rimg = rctx.getImageData(0, 0, W, H);
+  const cd = cimg.data;
+  const nd = nimg.data;
+  const rd = rimg.data;
+  const target = hexRgb(color);
+  const pm = px.color.mean;
+  const ratio = [0, 1, 2].map((k) => 1 + (target[k]! / Math.max(0.02, pm[k]!) - 1) * use.tint);
+  const meanLum = Math.max(0.02, luma(pm));
+  const meanRough = Math.max(0.05, px.rough.mean[1]);
+  // detail mode: whole number of scan repeats per pattern tile, so the canvas stays seamless
+  const reps = use.mode === "replace" ? [1, 1] : [Math.max(1, Math.round(f.tile[0] / use.tileMm)), Math.max(1, Math.round(f.tile[1] / use.tileMm))];
+  const at = (img: { w: number; h: number; data: Uint8ClampedArray }, x: number, y: number) => {
+    const sx = Math.floor(((x * reps[0]!) / W) * img.w) % img.w;
+    const sy = Math.floor(((y * reps[1]!) / H) * img.h) % img.h;
+    return (sy * img.w + sx) * 4;
+  };
+  const amt = use.detail ?? 0.8;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const ci = at(px.color, x, y);
+      const ni = at(px.normal, x, y);
+      const ri = at(px.rough, x, y);
+      const pr = px.color.data[ci]! / 255;
+      const pg = px.color.data[ci + 1]! / 255;
+      const pb = px.color.data[ci + 2]! / 255;
+      const rough = px.rough.data[ri + 1]! / 255 / meanRough;
+      // scan normal (OpenGL convention, -1..1)
+      const sx = px.normal.data[ni]! / 127.5 - 1;
+      const sy = px.normal.data[ni + 1]! / 127.5 - 1;
+      const sz = px.normal.data[ni + 2]! / 127.5 - 1;
+      if (use.mode === "replace") {
+        cd[i] = Math.min(255, pr * ratio[0]! * 255);
+        cd[i + 1] = Math.min(255, pg * ratio[1]! * 255);
+        cd[i + 2] = Math.min(255, pb * ratio[2]! * 255);
+        nd[i] = px.normal.data[ni]!;
+        nd[i + 1] = px.normal.data[ni + 1]!;
+        nd[i + 2] = px.normal.data[ni + 2]!;
+        rd[i] = rd[i + 1] = rd[i + 2] = Math.min(255, rough * 0.82 * 255);
+      } else {
+        const k = 1 + (luma([pr, pg, pb]) / meanLum - 1) * amt;
+        cd[i] = Math.min(255, cd[i]! * k);
+        cd[i + 1] = Math.min(255, cd[i + 1]! * k);
+        cd[i + 2] = Math.min(255, cd[i + 2]! * k);
+        // whiteout blend of the pattern normal and the scan normal
+        const ax = nd[i]! / 127.5 - 1;
+        const ay = nd[i + 1]! / 127.5 - 1;
+        const az = nd[i + 2]! / 127.5 - 1;
+        const bx = ax + sx * amt;
+        const by = ay + sy * amt;
+        const bz = az * (1 + (sz - 1) * amt);
+        const len = Math.hypot(bx, by, bz) || 1;
+        nd[i] = (bx / len) * 127.5 + 127.5;
+        nd[i + 1] = (by / len) * 127.5 + 127.5;
+        nd[i + 2] = (bz / len) * 127.5 + 127.5;
+        rd[i] = rd[i + 1] = rd[i + 2] = Math.min(255, rd[i]! * (1 + (rough - 1) * amt));
+      }
+    }
+  cctx.putImageData(cimg, 0, 0);
+  nctx.putImageData(nimg, 0, 0);
+  rctx.putImageData(rimg, 0, 0);
 }
 
 /** Nur die Farbtextur (ältere Aufrufer). */

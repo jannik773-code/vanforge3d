@@ -4,6 +4,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
 import { findProduct } from "../core/products";
+import { useRenderInfo } from "./render/quality";
 import { familyOf, grainAxis, lookOf, makeBoxGeometry, makeCutGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 import { Plane, Raycaster, Vector2, Vector3, type Object3D } from "three";
 import type { GroupNode, LivingMode, Material, PartNode, SceneNode, Vec3 } from "../core/model";
@@ -120,6 +121,8 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
   const tex = useMemo(() => texturesFor(look, color), [look, color]);
   const map = tex?.map ?? null;
   const surf = surfaceOf(look);
+  // High quality: light and ambient occlusion show the edges, CAD outlines only for selection and conflicts
+  const high = useRenderInfo((s) => s.high);
   if (product?.kind === "window") {
     // Fenster: eigenes Modell an der Außenhaut; der Quader bleibt unsichtbar als Griff zum Auswählen/Verschieben
     return (
@@ -138,13 +141,13 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
         color={collided ? "#ff8a8d" : map ? "#ffffff" : color}
         emissive={selected ? "#2f7dff" : collided ? "#a0141a" : "#000000"}
         emissiveIntensity={selected ? 0.35 : collided ? 0.45 : 0}
-        bumpMap={tex?.bump ?? null}
-        bumpScale={surf.bump}
+        normalMap={tex?.normal ?? null}
+        roughnessMap={tex?.roughness ?? null}
         roughness={surf.roughness}
         metalness={surf.metalness}
         envMapIntensity={surf.env}
       />
-      <Edges color={selected ? "#2f7dff" : collided ? "#d92d33" : edgeColor(look)} threshold={10} />
+      {(selected || collided || !high) && <Edges color={selected ? "#2f7dff" : collided ? "#d92d33" : edgeColor(look)} threshold={10} />}
     </mesh>
   );
 });

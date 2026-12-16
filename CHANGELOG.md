@@ -13,6 +13,11 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   tabs and PDFs. German stays the default; the choice is remembered, and switching reloads the app with the current
   state restored. `?lang=en` in the URL also works. Saved project files are unchanged (part names stay German and are
   translated on display).
+- **Photo render** ("Foto rendern"): progressive path tracing of the current view (three-gpu-pathtracer) with real
+  indirect light, soft shadows and reflections; save the result as PNG.
+- **Photographed surface textures**: CC0 PBR scans (ambientCG) with colour, normal and roughness maps for wood,
+  plywood, felt, fabrics, leather, cork, stone, metal, plastics and Armaflex; tinted to the chosen material colour.
+- **Graphics quality** setting (automatic / high / fast), remembered locally.
 - **Six storage presets (7–12)** that use every small gap as storage and plan Mika's (the collie's) place by day and
   by night: slim lockers in the roof taper, a roof shelf above the passage to the cab, a luggage net in the cab, felt
   wall pockets, a tall pharmacy pull-out behind the driver's seat (8), a roll-up slatted base instead of a pull-out
@@ -28,6 +33,14 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ### Fixed
 - Presets 10–12 now get the project name "Ausbau: …" like presets 1–9 (the preset number prefix was only stripped
   for one-digit numbers).
+
+### Changed
+- Viewport rendering: HDRI image-based lighting in the studio, ambient occlusion (N8AO), soft contact-hardening
+  shadows, filmic tone mapping, bloom and SMAA; furniture without CAD outlines in high quality (outlines stay for
+  selection and conflicts).
+- Procedural finishes now produce normal and roughness maps instead of bump maps.
+- New toolbar: two compact rows with icons, segmented controls for day/night, tools and side panels, visibility
+  chips; floating glass panels in the viewport.
 
 ## [0.2.0] - 2026-12-14
 

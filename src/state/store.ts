@@ -67,7 +67,17 @@ export interface UiState {
   modeSplit: boolean;
   /** KI-Chat (Gemini) als Seitenleiste rechts – lokal gemerkt */
   chatOpen: boolean;
+  /**
+   * Render quality of the interactive viewport, remembered locally. "auto" picks "low" on software renderers
+   * (no GPU) and "high" otherwise; "high" adds ambient occlusion, soft shadows, bloom and anti-aliasing.
+   */
+  renderQuality: RenderQuality;
+  /** Path-traced photo render ("Foto rendern") is running in the viewport: display only, not persisted */
+  photoRender: boolean;
 }
+
+export type RenderQuality = "auto" | "low" | "high";
+
 
 export interface Toast {
   id: number;
@@ -111,6 +121,14 @@ function readPref(key: string, fallback: boolean): boolean {
     return v === null || v === undefined ? fallback : v === "1";
   } catch {
     return fallback;
+  }
+}
+function readQualityPref(): RenderQuality {
+  try {
+    const v = globalThis.localStorage?.getItem("vanforge.renderQuality");
+    return v === "low" || v === "high" ? v : "auto";
+  } catch {
+    return "auto";
   }
 }
 function writePref(key: string, value: boolean) {
@@ -178,6 +196,8 @@ export const useStore = create<State>((set, get) => ({
     windowsOpen: false,
     modeSplit: readPref("vanforge.modeSplit", false),
     chatOpen: readPref("vanforge.chatOpen", false),
+    renderQuality: readQualityPref(),
+    photoRender: false,
     drawerEditorTarget: null,
     cutEditorTarget: null,
     drawerEditorTemplate: null,
@@ -278,6 +298,13 @@ export const useStore = create<State>((set, get) => ({
     if (patch.scenery !== undefined) writePref("vanforge.scenery", patch.scenery);
     if (patch.chatOpen !== undefined) writePref("vanforge.chatOpen", patch.chatOpen);
     if (patch.modeSplit !== undefined) writePref("vanforge.modeSplit", patch.modeSplit);
+    if (patch.renderQuality !== undefined) {
+      try {
+        globalThis.localStorage?.setItem("vanforge.renderQuality", patch.renderQuality);
+      } catch {
+        /* storage unavailable: the setting lasts for this session only */
+      }
+    }
     set((s) => ({ ui: { ...s.ui, ...patch } }));
   },
   setLivingMode: (mode) => {
