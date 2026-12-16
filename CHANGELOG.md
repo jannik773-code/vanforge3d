@@ -51,8 +51,6 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 - Procedural finishes now produce normal and roughness maps instead of bump maps.
 - New toolbar: two compact rows with icons, segmented controls for day/night, tools and side panels, visibility
   chips; floating glass panels in the viewport.
-
-### Changed
 - **Calmer close-range camera:** the mouse wheel zooms towards the cursor and slows down in front of surfaces instead
   of diving through them; pressing a mouse button puts the orbit pivot on the surface in the middle of the view, so
   looking around up close no longer swings the camera far away. Rotation and WASD speed scale with the distance,
