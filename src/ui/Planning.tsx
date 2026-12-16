@@ -17,12 +17,13 @@ import { useStore, type PlanningTab } from "../state/store";
 import { isEmbedded } from "./confirm";
 import { Modal } from "./Dialogs";
 import { NumberField, fmtNum } from "./NumberField";
+import { tr } from "../core/i18n";
 
 /** Online-Kopie der Browser-Version (Claude-Artifact); Ziel für Links aus Desktop-App und lokaler Datei */
 export const ONLINE_URL = "https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh";
 
 const n0 = (v: number) => fmtNum(Math.round(v), 0);
-const LEVEL_TEXT: Record<Level, string> = { ok: "im Rahmen", warn: "knapp", err: "überschritten", unknown: "unbekannt" };
+const LEVEL_TEXT: Record<Level, string> = { ok: tr("im Rahmen"), warn: "knapp", err: tr("überschritten"), unknown: "unbekannt" };
 
 function usePlanningCommit() {
   const commit = useStore((s) => s.commit);
@@ -47,13 +48,13 @@ export function WeightPill() {
   const setUi = useStore((s) => s.setUi);
   const worst: Level = [w.payloadLevel, w.front.level, w.rear.level].includes("err") ? "err" : [w.payloadLevel, w.front.level, w.rear.level].includes("warn") ? "warn" : w.payloadLevel === "unknown" ? "unknown" : "ok";
   return (
-    <button className={`weight-pill lvl-${worst}`} onClick={() => setUi({ dialog: "planning", planningTab: "weight" })} title="Gewicht und Achslasten (live) – Klick öffnet die Details" data-testid="weight-pill">
+    <button className={`weight-pill lvl-${worst}`} onClick={() => setUi({ dialog: "planning", planningTab: "weight" })} title={tr("Gewicht und Achslasten (live) – Klick öffnet die Details")} data-testid="weight-pill">
       <span className={`dot lvl-${w.payloadLevel}`} />
-      {w.remainingKg != null ? `${n0(w.remainingKg)} kg frei` : "Zuladung ?"}
+      {w.remainingKg != null ? tr("{0} kg frei", n0(w.remainingKg)) : tr("Zuladung ?")}
       <span className={`dot lvl-${w.front.level}`} />
-      VA {w.front.pct != null ? `${n0(w.front.pct)} %` : "?"}
+      {tr("VA")} {w.front.pct != null ? `${n0(w.front.pct)} %` : "?"}
       <span className={`dot lvl-${w.rear.level}`} />
-      HA {w.rear.pct != null ? `${n0(w.rear.pct)} %` : "?"}
+      {tr("HA")} {w.rear.pct != null ? `${n0(w.rear.pct)} %` : "?"}
     </button>
   );
 }
@@ -67,14 +68,14 @@ export function ArmaflexPill() {
   if (!u.rows.length) return null;
   const m2 = (v: number) => fmtNum(v, 2);
   const tip = [
-    "Armaflex-Verbrauch (Nettofläche, ohne Verschnitt):",
-    ...u.rows.map((r) => `${fmtNum(r.thickness, 0)} mm: ${m2(r.totalM2)} m²${r.pieces ? ` – ${r.pieces} Zuschnitt${r.pieces > 1 ? "e" : ""} ${m2(r.piecesM2)} m²` : ""}${r.layersM2 ? ` – Schichten ${m2(r.layersM2)} m²` : ""} ≈ ${Math.ceil(r.totalM2 / 2)} Platte(n) 2 × 1 m`),
-    `Gesamt ${m2(u.totalM2)} m² · Klick: Stückliste`,
+    tr("Armaflex-Verbrauch (Nettofläche, ohne Verschnitt):"),
+    ...u.rows.map((r) => tr("{0} mm: {1} m²{2}{3} ≈ {4} Platte(n) 2 × 1 m", fmtNum(r.thickness, 0), m2(r.totalM2), r.pieces ? tr(" – {0} Zuschnitt{1} {2} m²", r.pieces, r.pieces > 1 ? "e" : "", m2(r.piecesM2)) : "", r.layersM2 ? tr(" – Schichten {0} m²", m2(r.layersM2)) : "", Math.ceil(r.totalM2 / 2))),
+    tr("Gesamt {0} m² · Klick: Stückliste", m2(u.totalM2)),
   ].join("\n");
   return (
     <button className="weight-pill arma-pill" onClick={() => setUi({ dialog: "bom" })} title={tip} data-testid="armaflex-pill">
       <span className="arma-dot" />
-      Armaflex {u.rows.map((r) => `${fmtNum(r.thickness, 0)} mm ${m2(r.totalM2)} m²`).join(" · ")}
+      {tr("Armaflex")} {u.rows.map((r) => `${fmtNum(r.thickness, 0)} mm ${m2(r.totalM2)} m²`).join(" · ")}
     </button>
   );
 }
@@ -102,7 +103,7 @@ function SideView({ w }: { w: WeightResult }) {
   const sx = (y: number) => ((yMax - y) / (yMax - yMin)) * W;
   const maxKg = Math.max(...w.items.map((i) => i.kg), 1);
   return (
-    <svg className="sideview" viewBox={`0 0 ${W} 120`} role="img" aria-label="Lage der Gewichte zwischen den Achsen">
+    <svg className="sideview" viewBox={`0 0 ${W} 120`} role="img" aria-label={tr("Lage der Gewichte zwischen den Achsen")}>
       <path d={`M ${sx(-886)} 78 L ${sx(-886)} 40 L ${sx(2167)} 34 L ${sx(2700)} 16 L ${sx(3350)} 16 L ${sx(w.frontAxleY + 600)} 52 L ${sx(w.frontAxleY + 892)} 60 L ${sx(w.frontAxleY + 892)} 78 Z`} className="sv-body" />
       {[w.rearAxleY, w.frontAxleY].map((y) => (
         <g key={y}>
@@ -117,7 +118,7 @@ function SideView({ w }: { w: WeightResult }) {
         .map((i, k) => (
           <circle key={k} cx={sx(i.y)} cy={56} r={2 + 8 * Math.sqrt(i.kg / maxKg)} className={`sv-item sv-${i.source}`}>
             <title>
-              {i.label}: {fmtNum(i.kg, 1)} kg bei {n0(i.y)} mm
+              {tr("{0}: {1} kg bei {2} mm", tr(i.label), fmtNum(i.kg, 1), n0(i.y))}
             </title>
           </circle>
         ))}
@@ -132,7 +133,7 @@ function WeightTab() {
   const ws = project.planning?.weight ?? {};
   const loads: LoadItem[] = ws.loads ?? defaultLoads();
   const setLoads = (fn: (l: LoadItem[]) => void) =>
-    pc("Beladung", (pl) => {
+    pc(tr("Beladung"), (pl) => {
       pl.weight ??= {};
       const list = structuredClone(pl.weight.loads ?? defaultLoads());
       fn(list);
@@ -147,39 +148,39 @@ function WeightTab() {
       <div>
         <div className="big-figures">
           <div className={`fig-card lvl-${w.payloadLevel}`} data-testid="weight-remaining">
-            <small>Reserve bis {w.gvwKg != null ? `${n0(w.gvwKg)} kg` : "F.2"}</small>
+            <small>{tr("Reserve bis {0}", w.gvwKg != null ? `${n0(w.gvwKg)} kg` : "F.2")}</small>
             <b>{w.remainingKg != null ? `${n0(w.remainingKg)} kg` : "?"}</b>
-            <small>von {w.payloadKg != null ? `${n0(w.payloadKg)} kg` : "?"} Zuladung · {LEVEL_TEXT[w.payloadLevel]}</small>
+            <small>{tr("von {0} Zuladung · {1}", w.payloadKg != null ? `${n0(w.payloadKg)} kg` : "?", LEVEL_TEXT[w.payloadLevel])}</small>
           </div>
           <div className="fig-card">
-            <small>Gesamtmasse fahrbereit</small>
+            <small>{tr("Gesamtmasse fahrbereit")}</small>
             <b>{w.totalKg != null ? `${n0(w.totalKg)} kg` : "?"}</b>
             <small>
-              Leer {w.emptyKg != null ? n0(w.emptyKg) : "?"} + Ausbau {n0(w.buildKg)} + Dämmung {n0(w.layersKg)} + Beladung {n0(w.loadKg)}
+              {tr("Leer {0} + Ausbau {1} + Dämmung {2} + Beladung {3}", w.emptyKg != null ? n0(w.emptyKg) : "?", n0(w.buildKg), n0(w.layersKg), n0(w.loadKg))}
             </small>
           </div>
         </div>
-        <Meter label={`Vorderachse ${n0(w.front.kg)} / ${n0(w.front.maxKg ?? 0)} kg`} pct={w.front.pct} level={w.front.level} text={w.front.pct != null ? `${n0(w.front.pct)} %` : "?"} />
-        <Meter label={`Hinterachse ${n0(w.rear.kg)} / ${n0(w.rear.maxKg ?? 0)} kg`} pct={w.rear.pct} level={w.rear.level} text={w.rear.pct != null ? `${n0(w.rear.pct)} %` : "?"} />
+        <Meter label={tr("Vorderachse {0} / {1} kg", n0(w.front.kg), n0(w.front.maxKg ?? 0))} pct={w.front.pct} level={w.front.level} text={w.front.pct != null ? `${n0(w.front.pct)} %` : "?"} />
+        <Meter label={tr("Hinterachse {0} / {1} kg", n0(w.rear.kg), n0(w.rear.maxKg ?? 0))} pct={w.rear.pct} level={w.rear.level} text={w.rear.pct != null ? `${n0(w.rear.pct)} %` : "?"} />
         <p className="hint">
-          Anteil Vorderachse {w.frontSharePct != null ? `${fmtNum(w.frontSharePct, 1)} %` : "?"} (für Wohnmobile mindestens 30 %). Ampel: grün bis 90 %, gelb bis 100 %, rot darüber.
+          {tr("Anteil Vorderachse {0} (für Wohnmobile mindestens 30 %). Ampel: grün bis 90 %, gelb bis 100 %, rot darüber.", w.frontSharePct != null ? `${fmtNum(w.frontSharePct, 1)} %` : "?")}
         </p>
         <SideView w={w} />
-        <h4>Größte Posten</h4>
+        <h4>{tr("Größte Posten")}</h4>
         <table className="bom compact">
           <thead>
             <tr>
-              <th>Posten</th>
+              <th>{tr("Posten")}</th>
               <th className="num">kg</th>
-              <th className="num">ab Ladekante</th>
-              <th className="num">davon vorne</th>
+              <th className="num">{tr("ab Ladekante")}</th>
+              <th className="num">{tr("davon vorne")}</th>
             </tr>
           </thead>
           <tbody>
             {w.items.slice(0, 14).map((i, k) => (
               <tr key={k}>
                 <td>
-                  <span className={`tag tag-${i.source}`}>{i.source === "einbau" ? "Ausbau" : i.source === "schicht" ? "Dämmung" : "Beladung"}</span> {i.label}
+                  <span className={`tag tag-${i.source}`}>{i.source === "einbau" ? tr("Ausbau") : i.source === "schicht" ? tr("Dämmung") : tr("Beladung")}</span> {tr(i.label)}
                 </td>
                 <td className="num">{fmtNum(i.kg, 1)}</td>
                 <td className="num">{n0(i.y)} mm</td>
@@ -190,34 +191,33 @@ function WeightTab() {
         </table>
       </div>
       <div>
-        <h4>Fahrzeug (Zulassungsbescheinigung)</h4>
-        <NumberField label="Zul. Achslast vorne (8.1)" unit="kg" value={ws.axleFrontMaxKg ?? WEIGHT_DEFAULTS.axleFrontMaxKg} min={300} onCommit={(v) => setW({ axleFrontMaxKg: v })} testId="w-axle-front" />
-        <NumberField label="Zul. Achslast hinten (8.2)" unit="kg" value={ws.axleRearMaxKg ?? WEIGHT_DEFAULTS.axleRearMaxKg} min={300} onCommit={(v) => setW({ axleRearMaxKg: v })} />
-        <NumberField label="Vorderachse leer (gewogen)" unit="kg" value={ws.emptyFrontKg ?? Math.round((w.emptyKg ?? 0) * WEIGHT_DEFAULTS.emptyFrontShare)} min={100} onCommit={(v) => setW({ emptyFrontKg: v })} />
-        <NumberField label="Sitzplätze (S.1)" unit="" value={ws.seats ?? WEIGHT_DEFAULTS.seats} min={1} max={9} onCommit={(v) => setW({ seats: Math.round(v) })} />
+        <h4>{tr("Fahrzeug (Zulassungsbescheinigung)")}</h4>
+        <NumberField label={tr("Zul. Achslast vorne (8.1)")} unit="kg" value={ws.axleFrontMaxKg ?? WEIGHT_DEFAULTS.axleFrontMaxKg} min={300} onCommit={(v) => setW({ axleFrontMaxKg: v })} testId="w-axle-front" />
+        <NumberField label={tr("Zul. Achslast hinten (8.2)")} unit="kg" value={ws.axleRearMaxKg ?? WEIGHT_DEFAULTS.axleRearMaxKg} min={300} onCommit={(v) => setW({ axleRearMaxKg: v })} />
+        <NumberField label={tr("Vorderachse leer (gewogen)")} unit="kg" value={ws.emptyFrontKg ?? Math.round((w.emptyKg ?? 0) * WEIGHT_DEFAULTS.emptyFrontShare)} min={100} onCommit={(v) => setW({ emptyFrontKg: v })} />
+        <NumberField label={tr("Sitzplätze (S.1)")} unit="" value={ws.seats ?? WEIGHT_DEFAULTS.seats} min={1} max={9} onCommit={(v) => setW({ seats: Math.round(v) })} />
         <p className="hint">
-          {ws.axleFrontMaxKg || ws.axleRearMaxKg ? "" : "Zulässige Achslasten laut Fahrzeugschein (8.1 = 1.200 kg, 8.2 = 1.400 kg). "}
-          {w.emptyFrontEstimated ? "Achslastverteilung leer GESCHÄTZT (60 % vorne) – beim Wiegen vorne einzeln messen. " : ""}F.2 und G stehen im Reiter Fahrzeug. G enthält Fahrer (75 kg) und Tank.
+          {tr("{0} {1}F.2 und G stehen im Reiter Fahrzeug. G enthält Fahrer (75 kg) und Tank.", ws.axleFrontMaxKg || ws.axleRearMaxKg ? "" : tr("Zulässige Achslasten laut Fahrzeugschein (8.1 = 1.200 kg, 8.2 = 1.400 kg). "), w.emptyFrontEstimated ? tr("Achslastverteilung leer GESCHÄTZT (60 % vorne) – beim Wiegen vorne einzeln messen. ") : "")}
         </p>
-        <h4>Beladung unterwegs</h4>
+        <h4>{tr("Beladung unterwegs")}</h4>
         <div className="load-list">
           {loads.map((l, i) => (
             <div key={l.id} className="load-row">
-              <input type="checkbox" checked={l.enabled} onChange={() => setLoads((ls) => void (ls[i]!.enabled = !ls[i]!.enabled))} title="mitrechnen" />
-              <input className="text" value={l.label} onChange={(e) => setLoads((ls) => void (ls[i]!.label = e.target.value))} />
+              <input type="checkbox" checked={l.enabled} onChange={() => setLoads((ls) => void (ls[i]!.enabled = !ls[i]!.enabled))} title={tr("mitrechnen")} />
+              <input className="text" value={tr(l.label)} onChange={(e) => setLoads((ls) => void (ls[i]!.label = e.target.value))} />
               <NumberField label="" unit="kg" value={l.kg} min={0} onCommit={(v) => setLoads((ls) => void (ls[i]!.kg = v))} />
-              <NumberField label="" unit="mm" value={l.y} title="Schwerpunkt ab hinterer Ladekante (Y)" onCommit={(v) => setLoads((ls) => void (ls[i]!.y = v))} />
-              <button className="icon" title="Entfernen" onClick={() => setLoads((ls) => void ls.splice(i, 1))}>
+              <NumberField label="" unit="mm" value={l.y} title={tr("Schwerpunkt ab hinterer Ladekante (Y)")} onCommit={(v) => setLoads((ls) => void (ls[i]!.y = v))} />
+              <button className="icon" title={tr("Entfernen")} onClick={() => setLoads((ls) => void ls.splice(i, 1))}>
                 ✕
               </button>
             </div>
           ))}
         </div>
         <div className="row-btns">
-          <button onClick={() => setLoads((ls) => void ls.push({ id: newId("l"), label: "Neue Last", kg: 10, y: 1000, enabled: true }))}>＋ Last</button>
-          <button onClick={() => setW({ loads: defaultLoads() })}>Standard</button>
+          <button onClick={() => setLoads((ls) => void ls.push({ id: newId("l"), label: tr("Neue Last"), kg: 10, y: 1000, enabled: true }))}>{tr("＋ Last")}</button>
+          <button onClick={() => setW({ loads: defaultLoads() })}>{tr("Standard")}</button>
         </div>
-        <p className="hint">Lage: Abstand ab hinterer Ladekante. Hinterachse bei {n0(w.rearAxleY)} mm (Radkastenmitte, GESCHÄTZT), Vorderachse bei {n0(w.frontAxleY)} mm, Beifahrersitz ca. {n0(2417)} mm.</p>
+        <p className="hint">{tr("Lage: Abstand ab hinterer Ladekante. Hinterachse bei {0} mm (Radkastenmitte, GESCHÄTZT), Vorderachse bei {1} mm, Beifahrersitz ca. {2} mm.", n0(w.rearAxleY), n0(w.frontAxleY), n0(2417))}</p>
       </div>
     </div>
   );
@@ -230,38 +230,38 @@ function PowerTab() {
   const pc = usePlanningCommit();
   const r = useMemo(() => computePower(project), [project]);
   const s = r.settings;
-  const setP = (patch: Partial<NonNullable<PlanningData["power"]>>) => pc("Strom", (pl) => void (pl.power = { ...(pl.power ?? {}), ...patch }));
+  const setP = (patch: Partial<NonNullable<PlanningData["power"]>>) => pc(tr("Strom"), (pl) => void (pl.power = { ...(pl.power ?? {}), ...patch }));
   const setC = (fn: (c: PowerConsumer[]) => void) =>
-    pc("Verbraucher", (pl) => {
+    pc(tr("Verbraucher"), (pl) => {
       pl.power ??= {};
       const list = structuredClone(pl.power.consumers ?? defaultConsumers());
       fn(list);
       pl.power.consumers = list;
     });
-  const autonomy = Number.isFinite(r.autonomyDays) ? `${fmtNum(r.autonomyDays, 1)} Tage` : "unbegrenzt";
+  const autonomy = Number.isFinite(r.autonomyDays) ? tr("{0} Tage", fmtNum(r.autonomyDays, 1)) : "unbegrenzt";
   const level: Level = r.issues.some((i) => i.level === "err") ? "err" : r.issues.some((i) => i.level === "warn") ? "warn" : "ok";
   return (
     <div className="plan-grid">
       <div>
         <div className="big-figures">
           <div className={`fig-card lvl-${level}`} data-testid="power-autonomy">
-            <small>Autarkie mit Solar ({fmtNum(s.sunHours, 1)} h Sonne)</small>
+            <small>{tr("Autarkie mit Solar ({0} h Sonne)", fmtNum(s.sunHours, 1))}</small>
             <b>{autonomy}</b>
-            <small>ohne Nachladen {fmtNum(r.autonomyDaysNoCharge, 1)} Tage</small>
+            <small>{tr("ohne Nachladen {0} Tage", fmtNum(r.autonomyDaysNoCharge, 1))}</small>
           </div>
           <div className="fig-card">
-            <small>Bedarf pro Tag</small>
-            <b>{n0(r.dailyWh)} Wh</b>
+            <small>{tr("Bedarf pro Tag")}</small>
+            <b>{tr("{0} Wh", n0(r.dailyWh))}</b>
             <small>
-              12 V {n0(r.daily12Wh)} Wh · 230 V {n0(r.daily230Wh)} Wh · Solar +{n0(r.solarWhPerDay)} Wh
+              {tr("12 V {0} Wh · 230 V {1} Wh · Solar +{2} Wh", n0(r.daily12Wh), n0(r.daily230Wh), n0(r.solarWhPerDay))}
             </small>
           </div>
         </div>
-        <div className="stack-bar" title="Anteil am Tagesbedarf">
+        <div className="stack-bar" title={tr("Anteil am Tagesbedarf")}>
           {s.consumers
             .filter((c) => c.enabled && consumerWhPerDay(c) > 0)
             .map((c, i) => (
-              <div key={c.id} style={{ flex: consumerWhPerDay(c) }} className={`seg seg-${i % 6}`} title={`${c.label}: ${n0(consumerWhPerDay(c))} Wh`}>
+              <div key={c.id} style={{ flex: consumerWhPerDay(c) }} className={`seg seg-${i % 6}`} title={`${tr(c.label)}: ${n0(consumerWhPerDay(c))} Wh`}>
                 <span>{c.label.split(" (")[0]}</span>
               </div>
             ))}
@@ -271,17 +271,17 @@ function PowerTab() {
             {i.text}
           </div>
         ))}
-        <h4>Verbraucher</h4>
+        <h4>{tr("Verbraucher")}</h4>
         <table className="bom compact consumers">
           <thead>
             <tr>
               <th />
-              <th>Gerät</th>
-              <th className="num">Watt</th>
+              <th>{tr("Gerät")}</th>
+              <th className="num">{tr("Watt")}</th>
               <th className="num">h/Tag</th>
-              <th className="num">Takt %</th>
-              <th>Spannung</th>
-              <th className="num">Leitung m</th>
+              <th className="num">{tr("Takt %")}</th>
+              <th>{tr("Spannung")}</th>
+              <th className="num">{tr("Leitung m")}</th>
               <th className="num">Wh/Tag</th>
               <th />
             </tr>
@@ -293,7 +293,7 @@ function PowerTab() {
                   <input type="checkbox" checked={c.enabled} onChange={() => setC((l) => void (l[i]!.enabled = !l[i]!.enabled))} />
                 </td>
                 <td>
-                  <input className="text" value={c.label} onChange={(e) => setC((l) => void (l[i]!.label = e.target.value))} />
+                  <input className="text" value={tr(c.label)} onChange={(e) => setC((l) => void (l[i]!.label = e.target.value))} />
                 </td>
                 <td>
                   <NumberField label="" unit="" value={c.watts} min={0} onCommit={(v) => setC((l) => void (l[i]!.watts = v))} />
@@ -310,10 +310,10 @@ function PowerTab() {
                     <option value={230}>230 V</option>
                   </select>
                 </td>
-                <td>{c.voltage === 12 ? <NumberField label="" unit="" value={c.cableM} min={0} onCommit={(v) => setC((l) => void (l[i]!.cableM = v))} /> : <span className="hint">Steckdose</span>}</td>
+                <td>{c.voltage === 12 ? <NumberField label="" unit="" value={c.cableM} min={0} onCommit={(v) => setC((l) => void (l[i]!.cableM = v))} /> : <span className="hint">{tr("Steckdose")}</span>}</td>
                 <td className="num">{n0(consumerWhPerDay(c))}</td>
                 <td>
-                  <button className="icon" title="Entfernen" onClick={() => setC((l) => void l.splice(i, 1))}>
+                  <button className="icon" title={tr("Entfernen")} onClick={() => setC((l) => void l.splice(i, 1))}>
                     ✕
                   </button>
                 </td>
@@ -322,25 +322,25 @@ function PowerTab() {
           </tbody>
         </table>
         <div className="row-btns">
-          <button onClick={() => setC((l) => void l.push({ id: newId("c"), label: "Neuer Verbraucher", watts: 10, hoursPerDay: 1, duty: 1, voltage: 12, cableM: 2, enabled: true }))}>＋ Verbraucher</button>
-          <button onClick={() => setP({ consumers: defaultConsumers() })}>Standard</button>
+          <button onClick={() => setC((l) => void l.push({ id: newId("c"), label: tr("Neuer Verbraucher"), watts: 10, hoursPerDay: 1, duty: 1, voltage: 12, cableM: 2, enabled: true }))}>{tr("＋ Verbraucher")}</button>
+          <button onClick={() => setP({ consumers: defaultConsumers() })}>{tr("Standard")}</button>
         </div>
-        <h4>Leitungen und Sicherungen (12 V)</h4>
+        <h4>{tr("Leitungen und Sicherungen (12 V)")}</h4>
         <table className="bom compact" data-testid="cable-table">
           <thead>
             <tr>
-              <th>Leitung</th>
-              <th className="num">Strom</th>
-              <th className="num">Länge</th>
-              <th className="num">Querschnitt</th>
-              <th className="num">Sicherung</th>
-              <th className="num">Spannungsfall</th>
+              <th>{tr("Leitung")}</th>
+              <th className="num">{tr("Strom")}</th>
+              <th className="num">{tr("Länge")}</th>
+              <th className="num">{tr("Querschnitt")}</th>
+              <th className="num">{tr("Sicherung")}</th>
+              <th className="num">{tr("Spannungsfall")}</th>
             </tr>
           </thead>
           <tbody>
             {r.cables.map((c) => (
               <tr key={c.id} title={c.note}>
-                <td>{c.label}</td>
+                <td>{tr(c.label)}</td>
                 <td className="num">{fmtNum(c.currentA, 1)} A</td>
                 <td className="num">{fmtNum(c.lengthM, 1)} m</td>
                 <td className="num">
@@ -354,27 +354,27 @@ function PowerTab() {
             ))}
           </tbody>
         </table>
-        <p className="hint">Querschnitt nach 3 % Spannungsfall (Kupfer) und Belastbarkeit, Sicherung ≥ 1,25 × Strom und ≤ Belastbarkeit. Länge = einfache Strecke. Richtwerte – 230-V-Teil und Landstrom von einer Elektrofachkraft prüfen lassen.</p>
+        <p className="hint">{tr("Querschnitt nach 3 % Spannungsfall (Kupfer) und Belastbarkeit, Sicherung ≥ 1,25 × Strom und ≤ Belastbarkeit. Länge = einfache Strecke. Richtwerte – 230-V-Teil und Landstrom von einer Elektrofachkraft prüfen lassen.")}</p>
       </div>
       <div>
-        <h4>Speicher und Laden</h4>
-        <p className="hint">Quelle: {s.batterySource}</p>
-        <NumberField label="Akku" unit="Wh" value={s.batteryWh} min={0} onCommit={(v) => setP({ batteryWh: v })} testId="p-battery" />
-        <NumberField label="Nutzbar" unit="%" value={s.usablePct} min={10} max={100} onCommit={(v) => setP({ usablePct: v })} />
-        <NumberField label="Wechselrichter" unit="W" value={s.inverterW} min={0} onCommit={(v) => setP({ inverterW: v })} />
-        <NumberField label="12-V-Ausgang max." unit="A" value={s.dc12MaxA} min={0} onCommit={(v) => setP({ dc12MaxA: v })} />
-        <NumberField label="Solar" unit="W" value={s.solarW} min={0} onCommit={(v) => setP({ solarW: v })} testId="p-solar" />
-        <NumberField label="Sonnenstunden (Volllast)" unit="h" value={s.sunHours} min={0} max={12} step={0.5} onCommit={(v) => setP({ sunHours: v })} />
+        <h4>{tr("Speicher und Laden")}</h4>
+        <p className="hint">{tr("Quelle: {0}", s.batterySource)}</p>
+        <NumberField label={tr("Akku")} unit={tr("Wh")} value={s.batteryWh} min={0} onCommit={(v) => setP({ batteryWh: v })} testId="p-battery" />
+        <NumberField label={tr("Nutzbar")} unit="%" value={s.usablePct} min={10} max={100} onCommit={(v) => setP({ usablePct: v })} />
+        <NumberField label={tr("Wechselrichter")} unit="W" value={s.inverterW} min={0} onCommit={(v) => setP({ inverterW: v })} />
+        <NumberField label={tr("12-V-Ausgang max.")} unit="A" value={s.dc12MaxA} min={0} onCommit={(v) => setP({ dc12MaxA: v })} />
+        <NumberField label={tr("Solar")} unit="W" value={s.solarW} min={0} onCommit={(v) => setP({ solarW: v })} testId="p-solar" />
+        <NumberField label={tr("Sonnenstunden (Volllast)")} unit="h" value={s.sunHours} min={0} max={12} step={0.5} onCommit={(v) => setP({ sunHours: v })} />
         <div className="presets">
           {Object.entries(SEASONS).map(([k, v]) => (
             <button key={k} className={s.sunHours === v.sunHours ? "active" : ""} onClick={() => setP({ sunHours: v.sunHours })}>
-              {v.label}
+              {tr(v.label)}
             </button>
           ))}
         </div>
-        <NumberField label="Laden während der Fahrt" unit="Wh" value={s.driveWhPerDay} min={0} onCommit={(v) => setP({ driveWhPerDay: v })} />
-        <p className="hint">Solar mit 75 % Systemwirkungsgrad, 230-V-Geräte mit 88 % Wechselrichter-Wirkungsgrad. Sonnenstunden = Volllaststunden in Deutschland bei flach liegendem Modul (Richtwerte).</p>
-        <p className="hint">Tipp: Induktion braucht den größten Teil. Ein Wasserkocher oder ein 2.300-W-Kochfeld überlastet den 1.200-W-Wechselrichter.</p>
+        <NumberField label={tr("Laden während der Fahrt")} unit={tr("Wh")} value={s.driveWhPerDay} min={0} onCommit={(v) => setP({ driveWhPerDay: v })} />
+        <p className="hint">{tr("Solar mit 75 % Systemwirkungsgrad, 230-V-Geräte mit 88 % Wechselrichter-Wirkungsgrad. Sonnenstunden = Volllaststunden in Deutschland bei flach liegendem Modul (Richtwerte).")}</p>
+        <p className="hint">{tr("Tipp: Induktion braucht den größten Teil. Ein Wasserkocher oder ein 2.300-W-Kochfeld überlastet den 1.200-W-Wechselrichter.")}</p>
       </div>
     </div>
   );
@@ -388,7 +388,7 @@ function SheetSvg({ g, index }: { g: CutGroup; index: number }) {
   const s = g.sheets[index]!;
   const groups = [...new Set(s.placements.map((p) => p.piece.assembly))];
   return (
-    <svg viewBox={`-5 -5 ${g.sheetLength + 10} ${g.sheetWidth + 10}`} className="sheet-svg" role="img" aria-label={`Platte ${s.index}`}>
+    <svg viewBox={`-5 -5 ${g.sheetLength + 10} ${g.sheetWidth + 10}`} className="sheet-svg" role="img" aria-label={tr("Platte {0}", s.index)}>
       <rect x={0} y={0} width={g.sheetLength} height={g.sheetWidth} className="sheet-bg" />
       {s.placements.map((p, i) => (
         <g key={i}>
@@ -397,14 +397,14 @@ function SheetSvg({ g, index }: { g: CutGroup; index: number }) {
               <rect x={p.x} y={p.y} width={p.w} height={p.h} className="sheet-piece-box" />
               <path d={cutSvgPath(p.rotated ? rotateCut90(p.piece.cut, p.piece.length) : p.piece.cut, p.h, p.x, p.y)} fillRule="evenodd" fill={SHEET_COLORS[groups.indexOf(p.piece.assembly) % SHEET_COLORS.length]} className="sheet-piece" data-testid="sheet-cut-shape">
                 <title>
-                  {p.piece.partNo} {p.piece.name} – {fmtNum(p.piece.length, 1)} × {fmtNum(p.piece.width, 1)} mm, {p.piece.shape} ({p.piece.assembly})
+                  {tr("{0} {1} – {2} × {3} mm, {4} ({5})", p.piece.partNo, tr(p.piece.name), fmtNum(p.piece.length, 1), fmtNum(p.piece.width, 1), p.piece.shape, p.piece.assembly)}
                 </title>
               </path>
             </>
           ) : (
             <rect x={p.x} y={p.y} width={p.w} height={p.h} fill={SHEET_COLORS[groups.indexOf(p.piece.assembly) % SHEET_COLORS.length]} className="sheet-piece">
               <title>
-                {p.piece.partNo} {p.piece.name} – {fmtNum(p.piece.length, 1)} × {fmtNum(p.piece.width, 1)} mm ({p.piece.assembly})
+                {tr("{0} {1} – {2} × {3} mm ({4})", p.piece.partNo, tr(p.piece.name), fmtNum(p.piece.length, 1), fmtNum(p.piece.width, 1), p.piece.assembly)}
               </title>
             </rect>
           )}
@@ -425,39 +425,39 @@ function CutTab() {
   const toast = useStore((s) => s.toast);
   const plan = useMemo(() => computeCutPlan(project), [project]);
   const cs = resolveCut(project.planning?.cut);
-  const setCut = (patch: Partial<NonNullable<PlanningData["cut"]>>) => pc("Zuschnitt", (pl) => void (pl.cut = { ...(pl.cut ?? {}), ...patch }));
+  const setCut = (patch: Partial<NonNullable<PlanningData["cut"]>>) => pc(tr("Zuschnitt"), (pl) => void (pl.cut = { ...(pl.cut ?? {}), ...patch }));
   const totalSheets = plan.groups.reduce((s, g) => s + g.sheets.length, 0);
   const csv = async () => {
-    const r = await exportFile(`${project.meta.name} – Zuschnitt.csv`, cutPlanToCsv(plan, project.meta.name), "CSV (Excel)", "csv");
-    if (r) toast("success", `Zuschnittliste exportiert: ${r}`);
+    const r = await exportFile(tr("{0} – Zuschnitt.csv", tr(project.meta.name)), cutPlanToCsv(plan, tr(project.meta.name)), tr("CSV (Excel)"), "csv");
+    if (r) toast("success", tr("Zuschnittliste exportiert: {0}", r));
   };
   const pdf = async () => {
-    const r = await exportFile(`${project.meta.name} – Zuschnitt.pdf`, cutPlanPdf(plan, project.meta.name), "PDF", "pdf");
-    if (r) toast("success", `Zuschnittplan exportiert: ${r}`);
+    const r = await exportFile(tr("{0} – Zuschnitt.pdf", tr(project.meta.name)), cutPlanPdf(plan, tr(project.meta.name)), "PDF", "pdf");
+    if (r) toast("success", tr("Zuschnittplan exportiert: {0}", r));
   };
   const templates = useMemo(() => cutTemplates(plan), [plan]);
   const exportTemplates = async (kind: "svg" | "dxf") => {
     const r =
       kind === "svg"
-        ? await exportFile(`${project.meta.name} – Schablonen.svg`, templatesToSvg(templates, `Schablonen ${project.meta.name}`), "SVG (1:1 in mm)", "svg")
-        : await exportFile(`${project.meta.name} – Schablonen.dxf`, templatesToDxf(templates), "DXF (CNC/Laser)", "dxf");
-    if (r) toast("success", `Schablonen exportiert: ${r}`);
+        ? await exportFile(tr("{0} – Schablonen.svg", tr(project.meta.name)), templatesToSvg(templates, tr("Schablonen {0}", tr(project.meta.name))), tr("SVG (1:1 in mm)"), "svg")
+        : await exportFile(tr("{0} – Schablonen.dxf", tr(project.meta.name)), templatesToDxf(templates), tr("DXF (CNC/Laser)"), "dxf");
+    if (r) toast("success", tr("Schablonen exportiert: {0}", r));
   };
   return (
     <div>
       <div className="cut-head">
         <div className="big-figures">
           <div className="fig-card" data-testid="cut-sheets">
-            <small>Platten gesamt</small>
+            <small>{tr("Platten gesamt")}</small>
             <b>{totalSheets}</b>
-            <small>{plan.groups.map((g) => `${g.sheets.length} × ${g.materialName} ${fmtNum(g.thickness, 0)} mm`).join(" · ") || "keine Platten im Ausbau"}</small>
+            <small>{plan.groups.map((g) => `${g.sheets.length} × ${g.materialName} ${fmtNum(g.thickness, 0)} mm`).join(" · ") || tr("keine Platten im Ausbau")}</small>
           </div>
         </div>
         <div className="cut-settings">
-          <NumberField label="Schnittfuge" unit="mm" value={cs.kerf} min={0} max={10} step={0.5} onCommit={(v) => setCut({ kerf: v })} />
-          <NumberField label="Besäumung" unit="mm" value={cs.trim} min={0} max={50} onCommit={(v) => setCut({ trim: v })} />
+          <NumberField label={tr("Schnittfuge")} unit="mm" value={cs.kerf} min={0} max={10} step={0.5} onCommit={(v) => setCut({ kerf: v })} />
+          <NumberField label={tr("Besäumung")} unit="mm" value={cs.trim} min={0} max={50} onCommit={(v) => setCut({ trim: v })} />
           <label className="chk">
-            <input type="checkbox" checked={cs.respectGrain} onChange={() => setCut({ respectGrain: !cs.respectGrain })} /> Maserung beachten
+            <input type="checkbox" checked={cs.respectGrain} onChange={() => setCut({ respectGrain: !cs.respectGrain })} /> {tr("Maserung beachten")}
           </label>
         </div>
       </div>
@@ -466,16 +466,15 @@ function CutTab() {
         return (
           <section key={`${g.materialId}${g.thickness}`} className="cut-group">
             <h4>
-              {g.materialName} {fmtNum(g.thickness, 1)} mm – {g.sheets.length} Platte(n) {fmtNum(g.sheetLength, 0)} × {fmtNum(g.sheetWidth, 0)} mm · Ausnutzung {n0(g.areaM2 ? (used / g.areaM2) * 100 : 0)} % · Verschnitt {fmtNum(g.wasteM2, 2)} m²
-              {g.costEur != null ? ` · ${n0(g.costEur)} €` : ""}
+              {tr("{0} {1} mm – {2} Platte(n) {3} × {4} mm · Ausnutzung {5} % · Verschnitt {6} m² {7}", g.materialName, fmtNum(g.thickness, 1), g.sheets.length, fmtNum(g.sheetLength, 0), fmtNum(g.sheetWidth, 0), n0(g.areaM2 ? (used / g.areaM2) * 100 : 0), fmtNum(g.wasteM2, 2), g.costEur != null ? ` · ${n0(g.costEur)} €` : "")}
             </h4>
-            {g.tooLarge.length > 0 && <div className="issue error">Zu groß für das Plattenformat: {g.tooLarge.map((p) => `${p.partNo} ${p.name} (${n0(p.length)} × ${n0(p.width)})`).join(", ")}</div>}
+            {g.tooLarge.length > 0 && <div className="issue error">{tr("Zu groß für das Plattenformat:")} {g.tooLarge.map((p) => `${p.partNo} ${tr(p.name)} (${n0(p.length)} × ${n0(p.width)})`).join(", ")}</div>}
             <div className="sheets">
               {g.sheets.map((s, i) => (
                 <figure key={s.index}>
                   <SheetSvg g={g} index={i} />
                   <figcaption>
-                    Platte {s.index}: {s.placements.length} Teile, {n0(s.yieldPct)} %
+                    {tr("Platte {0}: {1} Teile, {2} %", s.index, s.placements.length, n0(s.yieldPct))}
                   </figcaption>
                 </figure>
               ))}
@@ -485,31 +484,31 @@ function CutTab() {
       })}
       {plan.unplanned.length > 0 && (
         <p className="hint">
-          {plan.unplanned.length} Teile ohne Plattenformat (z. B. Massivholz-Lamellen) stehen nur in der Liste: {[...new Set(plan.unplanned.map((p) => p.name.replace(/\s*\d+$/, "")))].join(", ")}.
+          {tr("{0} Teile ohne Plattenformat (z. B. Massivholz-Lamellen) stehen nur in der Liste:", plan.unplanned.length)} {[...new Set(plan.unplanned.map((p) => p.name.replace(/\s*\d+$/, "")))].join(", ")}.
         </p>
       )}
-      <p className="hint">Längenangabe = Maserrichtung. Plattenformate kommen aus der Materialbibliothek (Birke/Pappel 2.500 × 1.250 mm). Für Online-Zuschnitt die CSV hochladen oder abtippen; im Baumarkt den PDF-Plan mitnehmen.</p>
+      <p className="hint">{tr("Längenangabe = Maserrichtung. Plattenformate kommen aus der Materialbibliothek (Birke/Pappel 2.500 × 1.250 mm). Für Online-Zuschnitt die CSV hochladen oder abtippen; im Baumarkt den PDF-Plan mitnehmen.")}</p>
       {templates.length > 0 && (
         <p className="hint" data-testid="cut-shaped-info">
-          {templates.length} Teil{templates.length > 1 ? "e" : ""} mit freiem Zuschnitt ({templates.map((t) => t.partNo).join(", ")}): im Plan als Kontur auf dem Hüllrechteck. Für das genaue Anzeichnen die Schablonen 1:1 exportieren (SVG zum Drucken, DXF für CNC/Laser).
+          {tr("{0} Teil{1} mit freiem Zuschnitt (", templates.length, templates.length > 1 ? "e" : "")}{templates.map((t) => t.partNo).join(", ")}{tr("): im Plan als Kontur auf dem Hüllrechteck. Für das genaue Anzeichnen die Schablonen 1:1 exportieren (SVG zum Drucken, DXF für CNC/Laser).")}
         </p>
       )}
       <div className="modal-foot">
         {templates.length > 0 && (
           <>
             <button onClick={() => void exportTemplates("svg")} data-testid="cut-templates-svg">
-              Schablonen SVG 1:1
+              {tr("Schablonen SVG 1:1")}
             </button>
             <button onClick={() => void exportTemplates("dxf")} data-testid="cut-templates-dxf">
-              Schablonen DXF
+              {tr("Schablonen DXF")}
             </button>
           </>
         )}
         <button onClick={() => void csv()} data-testid="cut-csv">
-          Zuschnittliste CSV
+          {tr("Zuschnittliste CSV")}
         </button>
         <button className="primary" onClick={() => void pdf()} data-testid="cut-pdf">
-          Schnittplan als PDF
+          {tr("Schnittplan als PDF")}
         </button>
       </div>
     </div>
@@ -533,11 +532,11 @@ function RegistrationTab() {
     <div>
       <div className="big-figures">
         <div className={`fig-card lvl-${level}`} data-testid="reg-summary">
-          <small>Pflichtpunkte Wohnmobil (M1, Einzelabnahme § 21 StVZO)</small>
+          <small>{tr("Pflichtpunkte Wohnmobil (M1, Einzelabnahme § 21 StVZO)")}</small>
           <b>
-            {done} / {req.length} erfüllt
+            {tr("{0} / {1} erfüllt", done, req.length)}
           </b>
-          <small>{fails ? `${fails} fehlen` : done === req.length ? "bereit für die Vorabsprache mit dem Prüfer" : "Rest bitte bestätigen"}</small>
+          <small>{fails ? `${fails} fehlen` : done === req.length ? tr("bereit für die Vorabsprache mit dem Prüfer") : tr("Rest bitte bestätigen")}</small>
         </div>
       </div>
       <div className="checks">
@@ -546,21 +545,21 @@ function RegistrationTab() {
             <span className="check-icon">{CHECK_ICON[c.status]}</span>
             <div>
               <b>
-                {c.title}
+                {tr(c.title)}
                 {!c.required && <small> (empfohlen)</small>}
               </b>
               <div className="hint">{c.detail}</div>
             </div>
             {c.manual && (
               <label className="chk">
-                <input type="checkbox" checked={c.status === "ok"} onChange={(e) => pc("Zulassung", (pl) => void (pl.registration = { ...(pl.registration ?? {}), [c.id]: e.target.checked }))} /> erledigt
+                <input type="checkbox" checked={c.status === "ok"} onChange={(e) => pc(tr("Zulassung"), (pl) => void (pl.registration = { ...(pl.registration ?? {}), [c.id]: e.target.checked }))} /> erledigt
               </label>
             )}
           </div>
         ))}
       </div>
       <p className="hint">
-        Grundlage: Pflichtausstattung nach Anhang I Teil A Nr. 5.1 VO (EU) 2018/858 (Sitze und Tisch, Schlafgelegenheit, Kochgelegenheit, Stauraum, fest im Wohnteil) und TÜV-Merkblatt FZMO 740 (Mindestzuladung 10 · (n + L) kg, Vorderachse ≥ 30 %). Die Prüforganisation entscheidet im Einzelfall – vorher anrufen und Bilder zeigen.
+        {tr("Grundlage: Pflichtausstattung nach Anhang I Teil A Nr. 5.1 VO (EU) 2018/858 (Sitze und Tisch, Schlafgelegenheit, Kochgelegenheit, Stauraum, fest im Wohnteil) und TÜV-Merkblatt FZMO 740 (Mindestzuladung 10 · (n + L) kg, Vorderachse ≥ 30 %). Die Prüforganisation entscheidet im Einzelfall – vorher anrufen und Bilder zeigen.")}
       </p>
     </div>
   );
@@ -579,27 +578,27 @@ function InstructionsTab() {
   const pdf = async () => {
     const blob = instructionsPdf({
       projectName: project.meta.name,
-      vehicle: `Toyota Proace City ${project.vehicle.variant}`,
+      vehicle: tr("Toyota Proace City {0}", project.vehicle.variant),
       steps,
       weight: computeWeight(project, measurements, geometry),
       power: computePower(project),
       registration: computeRegistration(project, measurements, geometry),
       cut: computeCutPlan(project),
     });
-    const r = await exportFile(`${project.meta.name} – Bauanleitung.pdf`, blob, "PDF", "pdf");
-    if (r) toast("success", `Bauanleitung exportiert: ${r}`);
+    const r = await exportFile(tr("{0} – Bauanleitung.pdf", tr(project.meta.name)), blob, "PDF", "pdf");
+    if (r) toast("success", tr("Bauanleitung exportiert: {0}", r));
   };
   return (
     <div>
-      <p className="hint">Reihenfolge aus deinem Ausbau: erst Karosserie und Leitungen, dann Dämmung, Verkleidung und Möbel von hinten nach vorne. Kleinteile sind geschätzt. Das PDF enthält zusätzlich Überblick, Zulassungs-Check, Leitungsliste und Zuschnittpläne.</p>
+      <p className="hint">{tr("Reihenfolge aus deinem Ausbau: erst Karosserie und Leitungen, dann Dämmung, Verkleidung und Möbel von hinten nach vorne. Kleinteile sind geschätzt. Das PDF enthält zusätzlich Überblick, Zulassungs-Check, Leitungsliste und Zuschnittpläne.")}</p>
       <ol className="steps" data-testid="steps">
         {steps.map((s) => (
           <li key={s.no} className={open === s.no ? "open" : ""}>
             <button className="step-head" onClick={() => setOpen(open === s.no ? null : s.no)}>
               <span className="step-no">{s.no}</span>
-              <span className="step-title">{s.title}</span>
-              <span className="tag">{s.phase}</span>
-              <span className="hint">{s.parts.reduce((t, p) => t + p.count, 0) || ""}{s.parts.length ? " Teile" : ""}</span>
+              <span className="step-title">{tr(s.title)}</span>
+              <span className="tag">{tr(s.phase)}</span>
+              <span className="hint">{s.parts.reduce((t, p) => t + p.count, 0) || ""}{s.parts.length ? tr(" Teile") : ""}</span>
             </button>
             {open === s.no && (
               <div className="step-body">
@@ -612,16 +611,16 @@ function InstructionsTab() {
                   <table className="bom compact">
                     <thead>
                       <tr>
-                        <th>Bauteil</th>
-                        <th className="num">Anz.</th>
-                        <th>Maße (mm)</th>
-                        <th>Material</th>
+                        <th>{tr("Bauteil")}</th>
+                        <th className="num">{tr("Anz.")}</th>
+                        <th>{tr("Maße (mm)")}</th>
+                        <th>{tr("Material")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {s.parts.map((p) => (
                         <tr key={p.partNos.join()}>
-                          <td title={p.partNos.join(", ")}>{p.name}</td>
+                          <td title={p.partNos.join(", ")}>{tr(p.name)}</td>
                           <td className="num">{p.count}</td>
                           <td>{p.dims}</td>
                           <td>{p.material}</td>
@@ -633,8 +632,8 @@ function InstructionsTab() {
                 {s.hardware.length > 0 && (
                   <ul className="hardware">
                     {s.hardware.map((h) => (
-                      <li key={h.label}>
-                        {h.label}: <b>{h.qty}</b>
+                      <li key={tr(h.label)}>
+                        {tr(h.label)}: <b>{h.qty}</b>
                       </li>
                     ))}
                   </ul>
@@ -646,7 +645,7 @@ function InstructionsTab() {
                       setUi({ dialog: null, focusNonce: useStore.getState().ui.focusNonce + 1 });
                     }}
                   >
-                    Im Modell zeigen
+                    {tr("Im Modell zeigen")}
                   </button>
                 )}
               </div>
@@ -656,7 +655,7 @@ function InstructionsTab() {
       </ol>
       <div className="modal-foot">
         <button className="primary" onClick={() => void pdf()} data-testid="instr-pdf">
-          Bauanleitung als PDF
+          {tr("Bauanleitung als PDF")}
         </button>
       </div>
     </div>
@@ -682,7 +681,7 @@ function ShareTab() {
     let alive = true;
     encodeShare(project)
       .then((c) => alive && setCode(c))
-      .catch((e) => toast("error", `Link konnte nicht erzeugt werden: ${(e as Error).message}`));
+      .catch((e) => toast("error", tr("Link konnte nicht erzeugt werden: {0}", (e as Error).message)));
     return () => {
       alive = false;
     };
@@ -691,59 +690,59 @@ function ShareTab() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      toast("success", "Link kopiert.");
+      toast("success", tr("Link kopiert."));
     } catch {
-      toast("info", "Kopieren nicht erlaubt – Link im Feld markieren und mit Strg+C kopieren.");
+      toast("info", tr("Kopieren nicht erlaubt – Link im Feld markieren und mit Strg+C kopieren."));
     }
   };
   const viewer = async () => {
     if (!code) return;
     const html = viewerHtml(code, project.meta.name);
     if (!html) return;
-    const r = await exportFile(`${project.meta.name} – Ansicht.html`, new Blob([html], { type: "text/html" }), "HTML", "html");
-    if (r) toast("success", `Ansichtsdatei gespeichert: ${r}`);
+    const r = await exportFile(tr("{0} – Ansicht.html", tr(project.meta.name)), new Blob([html], { type: "text/html" }), "HTML", "html");
+    if (r) toast("success", tr("Ansichtsdatei gespeichert: {0}", r));
   };
   const openIncoming = async () => {
     const c = extractShareCode(incoming);
     if (!c) {
-      toast("error", "Kein VanForge-Link erkannt.");
+      toast("error", tr("Kein VanForge-Link erkannt."));
       return;
     }
     try {
       const p = await decodeShare(c);
       replaceProject(p, null);
       setUi({ dialog: null, sharedView: true });
-      toast("success", `Geteilter Ausbau geöffnet: ${p.meta.name}`);
+      toast("success", tr("Geteilter Ausbau geöffnet: {0}", tr(p.meta.name)));
     } catch (e) {
-      toast("error", `Link ist beschädigt: ${(e as Error).message}`);
+      toast("error", tr("Link ist beschädigt: {0}", (e as Error).message));
     }
   };
   return (
     <div className="share">
-      <h4>Link zu diesem Ausbau</h4>
-      <p className="hint">Der ganze Ausbau steckt im Link (komprimiert, {code ? `${fmtNum(code.length / 1024, 0)} KB` : "…"}). Es wird nichts hochgeladen. Wer den Link öffnet, sieht den Ausbau in der Browser-Version und kann ihn drehen, Schubladen öffnen und Tag/Nacht umschalten.</p>
+      <h4>{tr("Link zu diesem Ausbau")}</h4>
+      <p className="hint">{tr("Der ganze Ausbau steckt im Link (komprimiert, {0}). Es wird nichts hochgeladen. Wer den Link öffnet, sieht den Ausbau in der Browser-Version und kann ihn drehen, Schubladen öffnen und Tag/Nacht umschalten.", code ? `${fmtNum(code.length / 1024, 0)} KB` : "…")}</p>
       <textarea className="share-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} data-testid="share-url" />
       <div className="row-btns">
         <button className="primary" onClick={() => void copy()} disabled={!code} data-testid="share-copy">
-          Link kopieren
+          {tr("Link kopieren")}
         </button>
         {canMakeViewerFile() && (
           <button onClick={() => void viewer()} disabled={!code} data-testid="share-file">
-            Ansichtsdatei speichern (HTML)
+            {tr("Ansichtsdatei speichern (HTML)")}
           </button>
         )}
       </div>
       <label className="field">
-        <span className="field-label">Adresse der Browser-Version</span>
+        <span className="field-label">{tr("Adresse der Browser-Version")}</span>
         <input className="text wide" value={base} onChange={(e) => setBase(e.target.value)} />
       </label>
       <p className="hint">
-        Standard ist die Online-Kopie. Damit Freunde den Link dort öffnen können, die Seite auf claude.ai über „Teilen“ freigeben. Ohne Freigabe ist die <b>Ansichtsdatei</b> am einfachsten: eine HTML-Datei, die man per Messenger oder Mail schickt und mit jedem Browser öffnet{canMakeViewerFile() ? "" : " (nur in der Browser-Version verfügbar)"}.
+        {tr("Standard ist die Online-Kopie. Damit Freunde den Link dort öffnen können, die Seite auf claude.ai über „Teilen“ freigeben. Ohne Freigabe ist die")} <b>{tr("Ansichtsdatei")}</b> {tr("am einfachsten: eine HTML-Datei, die man per Messenger oder Mail schickt und mit jedem Browser öffnet{0}.", canMakeViewerFile() ? "" : tr(" (nur in der Browser-Version verfügbar)"))}
       </p>
-      <h4>Geteilten Link öffnen</h4>
+      <h4>{tr("Geteilten Link öffnen")}</h4>
       <div className="row-btns">
-        <input className="text wide" placeholder="Link oder Code einfügen" value={incoming} onChange={(e) => setIncoming(e.target.value)} data-testid="share-incoming" />
-        <button onClick={() => void openIncoming()}>Öffnen</button>
+        <input className="text wide" placeholder={tr("Link oder Code einfügen")} value={incoming} onChange={(e) => setIncoming(e.target.value)} data-testid="share-incoming" />
+        <button onClick={() => void openIncoming()}>{tr("Öffnen")}</button>
       </div>
     </div>
   );
@@ -752,19 +751,19 @@ function ShareTab() {
 /* ---------------- Dialog ---------------- */
 
 const TABS: [PlanningTab, string][] = [
-  ["weight", "⚖ Gewicht & Achslast"],
-  ["power", "⚡ Strom"],
-  ["cut", "✂ Zuschnitt"],
-  ["registration", "✓ Zulassung"],
-  ["instructions", "☰ Bauanleitung"],
-  ["share", "🔗 Teilen"],
+  ["weight", tr("⚖ Gewicht & Achslast")],
+  ["power", tr("⚡ Strom")],
+  ["cut", tr("✂ Zuschnitt")],
+  ["registration", tr("✓ Zulassung")],
+  ["instructions", tr("☰ Bauanleitung")],
+  ["share", tr("🔗 Teilen")],
 ];
 
 export function PlanningDialog() {
   const tab = useStore((s) => s.ui.planningTab);
   const setUi = useStore((s) => s.setUi);
   return (
-    <Modal title="Planung" onClose={() => setUi({ dialog: null })} wide>
+    <Modal title={tr("Planung")} onClose={() => setUi({ dialog: null })} wide>
       <div className="tabs plan-tabs" role="tablist">
         {TABS.map(([k, l]) => (
           <button key={k} className={tab === k ? "active" : ""} onClick={() => setUi({ planningTab: k })} role="tab" aria-selected={tab === k} data-testid={`plan-tab-${k}`}>

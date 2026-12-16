@@ -3,8 +3,9 @@
 ## Language
 
 Everything in the repository is written in **English**: code, comments, test names, docs, commit messages, branch
-names, pull requests and issues. The **app UI stays German** (labels, messages, PDF texts); UI strings in the code are
-the only German text that should be added.
+names, pull requests and issues. The **app UI is German by default and can be switched to English**. UI strings in the
+code are written in German, wrapped in `tr()`, with the English text in `src/core/i18n/en.ts`; they are the only
+German text that should be added (see [docs/architecture.md](docs/architecture.md#rules)).
 
 Older files still have German comments. Translate the comments of a file when you change that file anyway; don't open
 pull requests that only translate comments.

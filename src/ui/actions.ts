@@ -13,10 +13,11 @@ import { buildVehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
 import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
-import { clearAutosave, exportFile, openProjectFile, saveProjectFile } from "../io/files";
+import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutosave } from "../io/files";
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
 import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
+import { getLang, persistLang, tr, type Lang } from "../core/i18n";
 
 const st = () => useStore.getState();
 
@@ -27,7 +28,7 @@ function vehicleNow() {
     const measurements = resolveMeasurements(getDefinition(p.vehicle.definitionId), p.vehicle.variant, p.vehicle.overrides);
     return { measurements, geometry: buildVehicleGeometry(measurements, p.layers) };
   } catch (e) {
-    st().toast("error", `Fahrzeuggeometrie nicht verfügbar: ${(e as Error).message}`);
+    st().toast("error", tr("Fahrzeuggeometrie nicht verfügbar: {0}", (e as Error).message));
     return null;
   }
 }
@@ -46,7 +47,7 @@ export function isGenerated(id: string): boolean {
 
 async function confirmDiscard(): Promise<boolean> {
   if (!st().dirty) return true;
-  return askConfirm("Ungespeicherte Änderungen gehen verloren. Fortfahren?");
+  return askConfirm(tr("Ungespeicherte Änderungen gehen verloren. Fortfahren?"));
 }
 
 export const actions = {
@@ -59,7 +60,7 @@ export const actions = {
   async loadPreset(id: PresetId) {
     const label = PRESETS.find((x) => x.id === id)!.label;
     const prev = st().project;
-    if (prev.nodes.length > 0 && !(await askConfirm(`„${label}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.`))) return;
+    if (prev.nodes.length > 0 && !(await askConfirm(tr("„{0}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.", label)))) return;
     const ui = st().ui;
     st().replaceProject(buildPresetProject(id, "day"), null);
     useStore.setState((s) => ({
@@ -68,7 +69,7 @@ export const actions = {
       // Ansichts-Einstellungen (Maße, ausgeblendete Bereiche, Röntgen …) bleiben, wie sie waren
       ui: { ...ui, leftTab: "tree", dialog: null },
     }));
-    st().toast("info", `${label} geladen – unten links zwischen ☀ Tag und ☾ Nacht umschalten.${prev.nodes.length > 0 ? " Strg+Z holt den vorherigen Ausbau zurück." : ""}`);
+    st().toast("info", tr("{0} geladen – unten links zwischen ☀ Tag und ☾ Nacht umschalten.{1}", label, prev.nodes.length > 0 ? tr(" Strg+Z holt den vorherigen Ausbau zurück.") : ""));
   },
   async open() {
     if (!(await confirmDiscard())) return;
@@ -76,9 +77,9 @@ export const actions = {
       const r = await openProjectFile();
       if (!r) return;
       st().replaceProject(r.project, r.path);
-      st().toast("success", `Projekt geöffnet: ${r.path}`);
+      st().toast("success", tr("Projekt geöffnet: {0}", r.path));
     } catch (e) {
-      st().toast("error", `Öffnen fehlgeschlagen: ${(e as Error).message}`);
+      st().toast("error", tr("Öffnen fehlgeschlagen: {0}", (e as Error).message));
     }
   },
   async save(saveAs = false) {
@@ -86,14 +87,14 @@ export const actions = {
       const path = await saveProjectFile(st().project, st().filePath, saveAs);
       if (!path) return;
       st().markSaved(path);
-      st().toast("success", `Gespeichert: ${path}`);
+      st().toast("success", tr("Gespeichert: {0}", path));
     } catch (e) {
-      st().toast("error", `Speichern fehlgeschlagen: ${(e as Error).message}`);
+      st().toast("error", tr("Speichern fehlgeschlagen: {0}", (e as Error).message));
     }
   },
   addPanel(thickness: number, orientation: "horizontal" | "vertical" = "horizontal", at?: Vec3) {
     let id = "";
-    st().commit("Platte hinzufügen", (d) => {
+    st().commit(tr("Platte hinzufügen"), (d) => {
       const floor = 0;
       const size = orientation === "horizontal" ? { x: 600, y: 400, z: thickness } : { x: thickness, y: 400, z: 500 };
       const n = addPanel(d, { name: `Holzplatte ${thickness} mm`, size, thicknessAxis: orientation === "horizontal" ? "z" : "x", position: at ?? { x: -300, y: 900, z: floor } });
@@ -106,7 +107,7 @@ export const actions = {
     const geo = vehicleNow();
     if (!geo) return;
     let id = "";
-    st().commit("Armaflex aufkleben", (d) => {
+    st().commit(tr("Armaflex aufkleben"), (d) => {
       const surface = at ? nearestSurface(geo.geometry, at) : "wallLeft";
       const matId = d.materials.some((m) => m.id === "armaflex-sk") ? "armaflex-sk" : "armaflex";
       const n = addPanel(d, { name: `Armaflex ${thickness} mm`, size: { x: thickness, y: len, z: height }, thicknessAxis: "x", materialId: matId, position: at ? { x: at.x, y: at.y - len / 2, z: at.z - height / 2 } : { x: 0, y: 900, z: 450 }, grain: "none" });
@@ -124,10 +125,10 @@ export const actions = {
       return n?.type === "part" && n.parentId === null && !n.locked;
     });
     if (!sel.length) {
-      st().toast("error", "Nur freie Einzelteile (nicht in einer Baugruppe) lassen sich ankleben.");
+      st().toast("error", tr("Nur freie Einzelteile (nicht in einer Baugruppe) lassen sich ankleben."));
       return;
     }
-    st().commit("Ankleben", (d) => {
+    st().commit(tr("Ankleben"), (d) => {
       for (const id of sel) {
         const n = findNode(d, id);
         if (n && n.type === "part") glueToSurface(n, geo.geometry, surface);
@@ -139,7 +140,7 @@ export const actions = {
     const geo = vehicleNow();
     if (!geo) return;
     let id = "";
-    st().commit("Verkleidungsplatte", (d) => {
+    st().commit(tr("Verkleidungsplatte"), (d) => {
       const { materialId, thickness } = claddingMaterial(d);
       const n = addPanel(d, { name: `Verkleidung ${thickness} mm`, size: { x: thickness, y: 500, z: 400 }, thicknessAxis: "x", materialId, position: at ? { x: at.x, y: at.y - 250, z: at.z - 200 } : { x: 0, y: 900, z: 400 } });
       const s = at ? nearestSurface(geo.geometry, at) : "wallLeft";
@@ -154,23 +155,23 @@ export const actions = {
     if (!geo) return;
     let gid = "";
     let count = 0;
-    st().commit(mode === "fields" ? "Blechfelder verkleiden" : "Seitenwände verkleiden", (d) => {
+    st().commit(mode === "fields" ? tr("Blechfelder verkleiden") : tr("Seitenwände verkleiden"), (d) => {
       const { materialId, thickness } = claddingMaterial(d);
       const panels = buildWallCladding(geo.geometry, geo.measurements, mode, thickness, 5, gluedWallDepth(d, geo.geometry));
       if (!panels.length) return;
       gid = newId("g");
-      d.nodes.push({ id: gid, type: "group", name: mode === "fields" ? "Verkleidung Blechfelder" : "Wandverkleidung (Zuschnitt)", parentId: null, transform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } }, visible: true, locked: false });
+      d.nodes.push({ id: gid, type: "group", name: mode === "fields" ? tr("Verkleidung Blechfelder") : tr("Wandverkleidung (Zuschnitt)"), parentId: null, transform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } }, visible: true, locked: false });
       for (const p of panels) addPanel(d, { name: p.name, parentId: gid, size: { x: thickness, y: p.w, z: p.h }, thicknessAxis: "x", materialId, position: { x: p.x, y: p.y, z: p.z }, mount: "body", ...(p.cut ? { cut: p.cut } : {}) });
       count = panels.length;
     });
     if (gid) {
       st().select([gid]);
-      st().toast("success", `${count} Verkleidungsplatten erzeugt – jede lässt sich einzeln zuschneiden (Platte wählen, „✂ Zuschnitt bearbeiten“).`);
+      st().toast("success", tr("{0} Verkleidungsplatten erzeugt – jede lässt sich einzeln zuschneiden (Platte wählen, „✂ Zuschnitt bearbeiten“).", count));
     }
   },
   addSolid(at?: Vec3) {
     let id = "";
-    st().commit("Quader hinzufügen", (d) => {
+    st().commit(tr("Quader hinzufügen"), (d) => {
       id = addSolid(d, { position: at ?? { x: -150, y: 900, z: 0 } }).id;
     });
     if (id) st().select([id]);
@@ -180,7 +181,7 @@ export const actions = {
     const pr = findProduct(productId);
     if (!pr) return;
     let id = "";
-    st().commit("Bauteil einfügen", (d) => {
+    st().commit(tr("Bauteil einfügen"), (d) => {
       id = addSolid(d, { name: `${pr.manufacturer} ${pr.model}`, size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
     });
     if (id) st().select([id]);
@@ -189,7 +190,7 @@ export const actions = {
   startFastenerTool(fastenerId: string | null) {
     const f = findFastener(fastenerId ?? undefined);
     st().setUi({ fastenerTool: f ? f.id : null, ...(f ? { sketchTool: null, measureMode: false, measurePoints: [] } : {}) });
-    if (f) st().toast("info", `${f.label}: auf ein Bauteil oder die Karosserie klicken, um zu setzen. Esc beendet.`);
+    if (f) st().toast("info", tr("{0}: auf ein Bauteil oder die Karosserie klicken, um zu setzen. Esc beendet.", tr(f.label)));
   },
   /** Setzt einen Befestiger auf eine Fläche (Treffer aus der 3D-Ansicht). */
   placeFastener(fastenerId: string, hit: { at: Vec3; normal: Vec3; parentId: string | null }) {
@@ -197,25 +198,25 @@ export const actions = {
     let parentId = hit.parentId;
     // Gesperrte Teile bleiben unverändert: dann an der Karosserie/Welt setzen
     if (parentId && findNode(st().project, parentId)?.locked) parentId = null;
-    st().commit("Befestiger setzen", (d) => {
+    st().commit(tr("Befestiger setzen"), (d) => {
       id = addFastener(d, fastenerId, { parentId, at: hit.at, normal: hit.normal })?.id ?? "";
     });
     if (id) st().select([id]);
   },
   changeFastenerType(id: string, fastenerId: string) {
-    st().commit("Befestiger tauschen", (d) => void changeFastener(d, id, fastenerId));
+    st().commit(tr("Befestiger tauschen"), (d) => void changeFastener(d, id, fastenerId));
   },
   /** Reihe aus count Befestigern im Abstand spacing (inkl. des gewählten) */
   fastenerRow(id: string, count: number, spacing: number, dir: "u" | "v") {
     let ids: string[] = [];
-    st().commit("Befestiger-Reihe", (d) => {
+    st().commit(tr("Befestiger-Reihe"), (d) => {
       ids = fastenerRow(d, id, count, spacing, dir);
     });
-    if (ids.length) st().toast("success", `${ids.length} weitere gesetzt (Abstand ${spacing} mm).`);
+    if (ids.length) st().toast("success", tr("{0} weitere gesetzt (Abstand {1} mm).", ids.length, spacing));
   },
   addCabinet(params: CabinetParams, name?: string, at?: Vec3) {
     let id = "";
-    st().commit("Möbel hinzufügen", (d) => {
+    st().commit(tr("Möbel hinzufügen"), (d) => {
       id = addCabinet(d, params, { ...(name ? { name } : {}), position: at ?? { x: -params.width / 2, y: 800, z: 0 } }).id;
     });
     if (id) st().select([id]);
@@ -224,7 +225,7 @@ export const actions = {
   nudgeSelection(dx: number, dy: number, dz: number) {
     const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked && !isGenerated(id));
     if (!sel.length) return;
-    st().commit("Verschieben", (d) => {
+    st().commit(tr("Verschieben"), (d) => {
       for (const id of sel) {
         const n = findNode(d, id);
         if (!n) continue;
@@ -236,7 +237,7 @@ export const actions = {
   rotateSelection(deg: number) {
     const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked && !isGenerated(id));
     if (!sel.length) return;
-    st().commit("Drehen", (d) => {
+    st().commit(tr("Drehen"), (d) => {
       for (const id of sel) {
         const n = findNode(d, id);
         if (!n) continue;
@@ -246,20 +247,20 @@ export const actions = {
   },
   /** Skizze übernehmen (ein Undo-Schritt) */
   addSketch(sk: Omit<Sketch, "id" | "name">) {
-    st().commit("Skizze", (d) => {
+    st().commit(tr("Skizze"), (d) => {
       const list = (d.sketches ??= []);
-      const label = sk.kind === "free" ? "Freihand" : sk.kind === "rect" ? "Rechteck" : "Linie";
+      const label = sk.kind === "free" ? tr("Freihand") : sk.kind === "rect" ? tr("Rechteck") : tr("Linie");
       const n = list.filter((x) => x.kind === sk.kind).length + 1;
       list.push({ ...sk, id: newId("s"), name: `${label} ${n}` });
     });
   },
   deleteSketch(id: string) {
-    st().commit("Skizze löschen", (d) => {
+    st().commit(tr("Skizze löschen"), (d) => {
       d.sketches = (d.sketches ?? []).filter((x) => x.id !== id);
     });
   },
   toggleSketch(id: string) {
-    st().commit("Skizze ein/aus", (d) => {
+    st().commit(tr("Skizze ein/aus"), (d) => {
       const s = d.sketches?.find((x) => x.id === id);
       if (s) s.visible = !s.visible;
     });
@@ -270,7 +271,7 @@ export const actions = {
     if (sk && !rectInfo(sk) && sk.closed && sk.points.length >= 3) {
       // geschlossene Skizze beliebiger Form -> zugeschnittene Platte (Kontur = Skizze)
       let nid = "";
-      st().commit("Formplatte aus Skizze", (d) => {
+      st().commit(tr("Formplatte aus Skizze"), (d) => {
         const pl = sk.plane;
         const uv = sk.points.map((p) => toUV(pl, p));
         const wall = pl.kind === "wallLeft" || pl.kind === "wallRight";
@@ -286,7 +287,7 @@ export const actions = {
     const r = sk ? rectInfo(sk) : null;
     if (!sk || !r) return;
     let nid = "";
-    st().commit("Platte aus Skizze", (d) => {
+    st().commit(tr("Platte aus Skizze"), (d) => {
       const pl = sk.plane;
       if (pl.kind === "floor" || pl.kind === "height") {
         nid = addPanel(d, { name: `Platte aus ${sk.name}`, size: { x: r.w, y: r.h, z: thickness }, position: { x: r.min.u, y: r.min.v, z: pl.offset }, thicknessAxis: "z" }).id;
@@ -303,17 +304,17 @@ export const actions = {
     // Generierte Teile können nicht einzeln gelöscht werden
     const generated = sel.filter((id) => isGenerated(id));
     if (generated.length) {
-      st().toast("error", "Teile einer parametrischen Baugruppe werden über deren Parameter gesteuert. Bitte die Baugruppe löschen oder auflösen.");
+      st().toast("error", tr("Teile einer parametrischen Baugruppe werden über deren Parameter gesteuert. Bitte die Baugruppe löschen oder auflösen."));
       return;
     }
-    st().commit("Löschen", (d) => deleteNodes(d, sel));
+    st().commit(tr("Löschen"), (d) => deleteNodes(d, sel));
     st().select([]);
   },
   duplicateSelection() {
     const sel = st().selection;
     if (sel.length !== 1) return;
     let nid: string | null = null;
-    st().commit("Duplizieren", (d) => {
+    st().commit(tr("Duplizieren"), (d) => {
       nid = duplicateNode(d, sel[0]!);
     });
     if (nid) st().select([nid]);
@@ -321,11 +322,11 @@ export const actions = {
   groupSelection() {
     const sel = st().selection;
     if (sel.length < 2) {
-      st().toast("info", "Zum Gruppieren mindestens zwei Elemente mit Strg+Klick auswählen.");
+      st().toast("info", tr("Zum Gruppieren mindestens zwei Elemente mit Strg+Klick auswählen."));
       return;
     }
     let gid: string | null = null;
-    st().commit("Gruppieren", (d) => {
+    st().commit(tr("Gruppieren"), (d) => {
       gid = groupNodes(d, sel);
     });
     if (gid) st().select([gid]);
@@ -335,12 +336,12 @@ export const actions = {
     const n = sel.length === 1 ? findNode(st().project, sel[0]!) : undefined;
     if (!n || n.type !== "group") return;
     if (n.joint) {
-      st().toast("error", "Bewegliche Unterbaugruppen (Schubladen) können nicht aufgelöst werden.");
+      st().toast("error", tr("Bewegliche Unterbaugruppen (Schubladen) können nicht aufgelöst werden."));
       return;
     }
-    if (n.generator && !(await askConfirm("Die parametrische Baugruppe wird zu freien Einzelteilen. Parameter (z. B. Plattenstärke) wirken danach nicht mehr. Fortfahren?"))) return;
+    if (n.generator && !(await askConfirm(tr("Die parametrische Baugruppe wird zu freien Einzelteilen. Parameter (z. B. Plattenstärke) wirken danach nicht mehr. Fortfahren?")))) return;
     let kids: string[] = [];
-    st().commit("Auflösen", (d) => {
+    st().commit(tr("Auflösen"), (d) => {
       // generierte Kinder erhalten freie IDs, damit sie normal bearbeitbar sind
       kids = ungroup(d, n.id);
     });
@@ -350,22 +351,22 @@ export const actions = {
     const sel = st().selection;
     if (sel.length !== 1) return;
     let ok = false;
-    st().commit("Spiegeln", (d) => {
+    st().commit(tr("Spiegeln"), (d) => {
       ok = mirrorAcrossCenter(d, sel[0]!);
     });
     if (!ok) {
       st().undo();
-      st().toast("info", "Spiegeln ist für Platten und parametrische Möbel auf oberster Ebene möglich, die nur um Z gedreht sind.");
+      st().toast("info", tr("Spiegeln ist für Platten und parametrische Möbel auf oberster Ebene möglich, die nur um Z gedreht sind."));
     }
   },
   toggleVisibility(id: string) {
-    st().commit("Sichtbarkeit", (d) => {
+    st().commit(tr("Sichtbarkeit"), (d) => {
       const n = findNode(d, id);
       if (n) n.visible = !n.visible;
     });
   },
   toggleLock(id: string) {
-    st().commit("Sperren", (d) => {
+    st().commit(tr("Sperren"), (d) => {
       const n = findNode(d, id);
       if (n) n.locked = !n.locked;
     });
@@ -376,13 +377,23 @@ export const actions = {
   async exportBomCsv() {
     const p = st().project;
     const csv = bomToCsv(computeBom(p), p.meta.name);
-    const r = await exportFile(`${p.meta.name} – Stückliste.csv`, csv, "CSV (Excel)", "csv");
-    if (r) st().toast("success", `Stückliste exportiert: ${r}`);
+    const r = await exportFile(tr("{0} – Stückliste.csv", tr(p.meta.name)), csv, tr("CSV (Excel)"), "csv");
+    if (r) st().toast("success", tr("Stückliste exportiert: {0}", r));
+  },
+  /** Switches the UI language: the current state goes to the autosave, which the reloaded app restores. */
+  async switchLanguage(lang: Lang) {
+    if (lang === getLang()) return;
+    await writeAutosave(useStore.getState().project).catch(() => {});
+    persistLang(lang);
+    useStore.setState({ dirty: false });
+    const url = new URL(location.href);
+    url.searchParams.delete("lang");
+    location.replace(url.toString());
   },
   async exportJson() {
     const p = st().project;
     const r = await exportFile(`${p.meta.name}.json`, serializeProject(p), "JSON", "json");
-    if (r) st().toast("success", `JSON exportiert: ${r}`);
+    if (r) st().toast("success", tr("JSON exportiert: {0}", r));
   },
   async exportGlb() {
     const root = sceneRootRef.current;
@@ -391,10 +402,10 @@ export const actions = {
       const exporter = new GLTFExporter();
       const result = await exporter.parseAsync(root, { binary: true, onlyVisible: true });
       const blob = new Blob([result as ArrayBuffer], { type: "model/gltf-binary" });
-      const r = await exportFile(`${st().project.meta.name}.glb`, blob, "glTF binär", "glb");
-      if (r) st().toast("success", `GLB exportiert (Meter, Y-oben): ${r}`);
+      const r = await exportFile(`${st().project.meta.name}.glb`, blob, tr("glTF binär"), "glb");
+      if (r) st().toast("success", tr("GLB exportiert (Meter, Y-oben): {0}", r));
     } catch (e) {
-      st().toast("error", `GLB-Export fehlgeschlagen: ${(e as Error).message}`);
+      st().toast("error", tr("GLB-Export fehlgeschlagen: {0}", (e as Error).message));
     }
   },
 };

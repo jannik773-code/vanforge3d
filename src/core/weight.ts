@@ -6,6 +6,7 @@ import { findProduct } from "./products";
 import { areaFactor } from "./panelCut";
 import { fastenerGrams, findFastener } from "./fasteners";
 import { indexNodes, topLevelAncestor, worldMatrix } from "./transforms";
+import { tr } from "./i18n";
 
 /**
  * Gewicht und Achslasten.
@@ -73,11 +74,11 @@ export const WEIGHT_DEFAULTS = {
 /** Positionen im Fahrzeugsystem: Sitzreihe vorne ca. 250 mm vor der Trennwandebene (GESCHÄTZT). */
 export function defaultLoads(cargoLength = 2167): LoadItem[] {
   return [
-    { id: "beifahrer", label: "Beifahrer (75 kg)", kg: 75, y: cargoLength + 250, enabled: true },
-    { id: "hund", label: "Hund", kg: 30, y: 1700, enabled: true },
-    { id: "gepaeck", label: "Kleidung, Bettzeug, Gepäck", kg: 40, y: 900, enabled: true },
-    { id: "kueche", label: "Lebensmittel, Geschirr, Kochzeug", kg: 20, y: 300, enabled: true },
-    { id: "zubehoer", label: "Campingstühle, Werkzeug, Kabeltrommel", kg: 20, y: 200, enabled: true },
+    { id: "beifahrer", label: tr("Beifahrer (75 kg)"), kg: 75, y: cargoLength + 250, enabled: true },
+    { id: "hund", label: tr("Hund"), kg: 30, y: 1700, enabled: true },
+    { id: "gepaeck", label: tr("Kleidung, Bettzeug, Gepäck"), kg: 40, y: 900, enabled: true },
+    { id: "kueche", label: tr("Lebensmittel, Geschirr, Kochzeug"), kg: 20, y: 300, enabled: true },
+    { id: "zubehoer", label: tr("Campingstühle, Werkzeug, Kabeltrommel"), kg: 20, y: 200, enabled: true },
   ];
 }
 

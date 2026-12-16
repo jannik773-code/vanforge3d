@@ -1,6 +1,7 @@
 import { defaultCabinetParams } from "../core/generators";
 import { addCabinet, addPanel, createProject } from "../core/project";
 import type { Project } from "../core/model";
+import { tr } from "../core/i18n";
 
 /**
  * Beispielprojekt: Proace City L2 mit
@@ -11,7 +12,7 @@ import type { Project } from "../core/model";
  */
 export function buildExampleProject(): Project {
   const p = createProject("Beispiel: Proace City L2 Basis-Ausbau");
-  p.meta.notes = "Beispielprojekt zum Ausprobieren. Maße der Möbel frei gewählt.";
+  p.meta.notes = tr("Beispielprojekt zum Ausprobieren. Maße der Möbel frei gewählt.");
   addCabinet(
     p,
     { ...defaultCabinetParams(), width: 800, depth: 450, height: 700, drawerCount: 2, extension: 380, drawerDepth: 400 },

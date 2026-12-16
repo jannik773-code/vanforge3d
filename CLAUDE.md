@@ -7,7 +7,7 @@ React Three Fiber/drei + zustand + zod. Desktop app and single-file browser buil
 
 - Structure and rules: `docs/architecture.md`. Open work: `docs/status.md`. Vehicle facts: `docs/vehicle-data.md`.
 - Conventions (branches, commits, PRs, language): `CONTRIBUTING.md`. Releases and CI: `docs/building.md`.
-- Owner writes German; reply in German. Repository content is English; the app UI stays German.
+- Owner writes German; reply in German. Repository content is English; the app UI is German by default with an English translation (`tr()`, `src/core/i18n`).
 
 ## Commands
 

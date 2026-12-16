@@ -16,6 +16,7 @@ import { ArmaflexPill, PlanningDialog, WeightPill } from "./ui/Planning";
 import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
 import { GeminiChat } from "./ui/GeminiChat";
+import { numberLocale, tr } from "./core/i18n";
 
 function StatusBar() {
   const { issues, enabled: collisionOn } = useAnalysis();
@@ -34,29 +35,28 @@ function StatusBar() {
   return (
     <div className="statusbar" data-testid="statusbar">
       <span>
-        Toyota Proace City {variant} · {filePath ?? "nicht gespeichert"}
-        {dirty ? " •" : ""}
+        {tr("Toyota Proace City {0} · {1} {2}", variant, filePath ?? tr("nicht gespeichert"), dirty ? " •" : "")}
       </span>
       {collisionOn ? (
         <>
           <span className={errs.length ? "st-err" : "st-ok"} data-testid="status-errors">
-            {errs.length} Konflikte
+            {tr("{0} Konflikte", errs.length)}
           </span>
-          <span className={warns.length ? "st-warn" : ""}>{warns.length} Warnungen</span>
+          <span className={warns.length ? "st-warn" : ""}>{tr("{0} Warnungen", warns.length)}</span>
         </>
       ) : (
-        <span className="st-info" data-testid="status-errors" title="Kollisionsprüfung ist ausgeschaltet – mit K oder dem Toolbar-Schalter wieder einschalten">
-          Kollisionsprüfung aus (K)
+        <span className="st-info" data-testid="status-errors" title={tr("Kollisionsprüfung ist ausgeschaltet – mit K oder dem Toolbar-Schalter wieder einschalten")}>
+          {tr("Kollisionsprüfung aus (K)")}
         </span>
       )}
-      <span className="st-warn" title="Für die Fahrzeuggeometrie verwendete Maße mit Status GESCHÄTZT/UNBEKANNT">
-        {unconfirmed} unbestätigte Fahrzeugmaße
+      <span className="st-warn" title={tr("Für die Fahrzeuggeometrie verwendete Maße mit Status GESCHÄTZT/UNBEKANNT")}>
+        {tr("{0} unbestätigte Fahrzeugmaße", unconfirmed)}
       </span>
       <WeightPill />
       <ArmaflexPill />
-      {measure && <span className="st-info">Messen: zwei Punkte anklicken (Esc beendet)</span>}
+      {measure && <span className="st-info">{tr("Messen: zwei Punkte anklicken (Esc beendet)")}</span>}
       <span className="grow" />
-      <span>{isTauri() ? "Desktop" : "Browser"} · offline</span>
+      <span>{tr("{0} · offline", isTauri() ? tr("Desktop") : tr("Browser"))}</span>
     </div>
   );
 }
@@ -121,7 +121,7 @@ function useKeyboard() {
       else if (k === "k") {
         const on = !st.ui.collisionEnabled;
         st.setUi({ collisionEnabled: on });
-        st.toast("info", on ? "Kollisionsprüfung eingeschaltet." : "Kollisionsprüfung ausgeschaltet – Konflikte werden nicht mehr gemeldet (K schaltet wieder ein).");
+        st.toast("info", on ? tr("Kollisionsprüfung eingeschaltet.") : tr("Kollisionsprüfung ausgeschaltet – Konflikte werden nicht mehr gemeldet (K schaltet wieder ein)."));
       }
       else if (k === "j") st.setUi({ chatOpen: !st.ui.chatOpen });
       else if (k === "l") st.setUi({ scenery: !st.ui.scenery });
@@ -137,7 +137,7 @@ function useAutosave() {
   useEffect(() => {
     // Jeder Projektstand wird gesichert (auch frisch geladene Presets), damit ein Neuladen der Seite nichts verliert
     const t = setTimeout(() => {
-      writeAutosave(project).catch((e) => useStore.getState().toast("error", `Automatische Sicherung fehlgeschlagen: ${(e as Error).message}`));
+      writeAutosave(project).catch((e) => useStore.getState().toast("error", tr("Automatische Sicherung fehlgeschlagen: {0}", (e as Error).message)));
     }, 800);
     return () => clearTimeout(t);
   }, [project]);
@@ -173,7 +173,7 @@ function useRestoreOnStart() {
     if (st.project.nodes.length > 0) return;
     st.replaceProject(auto.project, null);
     useStore.setState({ dirty: true });
-    st.toast("info", `Letzter Stand wiederhergestellt (${auto.project.meta.name}, ${new Date(auto.savedAt).toLocaleString("de-DE")}).`);
+    st.toast("info", tr("Letzter Stand wiederhergestellt ({0}, {1}).", tr(auto.project.meta.name), new Date(auto.savedAt).toLocaleString(numberLocale())));
   }, []);
 }
 
@@ -187,9 +187,9 @@ function useSharedLink() {
         const st = useStore.getState();
         st.replaceProject(p, null);
         st.setUi({ sharedView: true, leftTab: "tree" });
-        st.toast("success", `Geteilter Ausbau geöffnet: ${p.meta.name}`);
+        st.toast("success", tr("Geteilter Ausbau geöffnet: {0}", tr(p.meta.name)));
       } catch (e) {
-        useStore.getState().toast("error", `Geteilter Link ist beschädigt: ${(e as Error).message}`);
+        useStore.getState().toast("error", tr("Geteilter Link ist beschädigt: {0}", (e as Error).message));
       }
     };
     void load(sharedCodeFromWindow() ?? fragmentToCode(location.hash));
@@ -208,9 +208,9 @@ function SharedBanner() {
   if (!shared) return null;
   return (
     <div className="banner shared-banner" data-testid="shared-banner">
-      Geteilter Ausbau „{name}“ – du kannst alles ansehen und ausprobieren. Speichern legt eine eigene Kopie an.
-      <button onClick={() => setUi({ dialog: "planning", planningTab: "weight" })}>Planung ansehen</button>
-      <button onClick={() => setUi({ sharedView: false })}>Ausblenden</button>
+      {tr("Geteilter Ausbau „{0}“ – du kannst alles ansehen und ausprobieren. Speichern legt eine eigene Kopie an.", name)}
+      <button onClick={() => setUi({ dialog: "planning", planningTab: "weight" })}>{tr("Planung ansehen")}</button>
+      <button onClick={() => setUi({ sharedView: false })}>{tr("Ausblenden")}</button>
     </div>
   );
 }

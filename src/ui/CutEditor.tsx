@@ -21,8 +21,9 @@ import { newId } from "../core/ids";
 import { useStore } from "../state/store";
 import { Modal } from "./Dialogs";
 import { NumberField, fmtNum } from "./NumberField";
+import { tr } from "../core/i18n";
 
-const AXIS_HINT: Record<string, string> = { x: "X (quer)", y: "Y (längs)", z: "Z (Höhe)" };
+const AXIS_HINT: Record<string, string> = { x: tr("X (quer)"), y: tr("Y (längs)"), z: tr("Z (Höhe)") };
 
 type Sel = { kind: "pt"; i: number } | { kind: "hole"; id: string } | null;
 
@@ -37,8 +38,8 @@ export function CutEditor() {
   const close = () => setUi({ dialog: null, cutEditorTarget: null });
   if (!node || node.type !== "part" || node.category !== "panel") {
     return (
-      <Modal title="Zuschnitt" onClose={close}>
-        <p className="hint">Bitte zuerst eine Platte auswählen.</p>
+      <Modal title={tr("Zuschnitt")} onClose={close}>
+        <p className="hint">{tr("Bitte zuerst eine Platte auswählen.")}</p>
       </Modal>
     );
   }
@@ -124,14 +125,14 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
     setSel({ kind: "hole", id: h.id });
   };
   const apply = () => {
-    commit("Zuschnitt", (d) => {
+    commit(tr("Zuschnitt"), (d) => {
       const n = findNode(d, node.id);
       if (n && n.type === "part") setPanelCut(n, cut);
     });
     close();
   };
   const reset = () => {
-    commit("Zuschnitt entfernen", (d) => {
+    commit(tr("Zuschnitt entfernen"), (d) => {
       const n = findNode(d, node.id);
       if (n && n.type === "part") setPanelCut(n, null);
     });
@@ -144,21 +145,21 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
   const fs = 13 * px;
 
   return (
-    <Modal title={`Zuschnitt: ${node.partNo} ${node.name}`} onClose={close} wide>
+    <Modal title={tr("Zuschnitt: {0} {1}", node.partNo, tr(node.name))} onClose={close} wide>
       <div className="cut-editor" data-testid="cut-editor">
         <div className="cut-canvas">
           <div className="cut-tools">
             {CUT_TEMPLATES.map((t) => (
-              <button key={t.id} title={t.hint} onClick={() => applyTemplate(t.id)} data-testid={`cut-tpl-${t.id}`}>
-                {t.label}
+              <button key={t.id} title={tr(t.hint)} onClick={() => applyTemplate(t.id)} data-testid={`cut-tpl-${t.id}`}>
+                {tr(t.label)}
               </button>
             ))}
             <span className="sep" />
-            <button onClick={() => addHole("rect")} data-testid="cut-add-rect" title="Rechteckiger Ausschnitt, z. B. für Schalter, Lüftungsgitter, Durchgriff">
-              + Ausschnitt eckig
+            <button onClick={() => addHole("rect")} data-testid="cut-add-rect" title={tr("Rechteckiger Ausschnitt, z. B. für Schalter, Lüftungsgitter, Durchgriff")}>
+              {tr("+ Ausschnitt eckig")}
             </button>
-            <button onClick={() => addHole("circle")} data-testid="cut-add-circle" title="Runder Ausschnitt, Standard Ø 68 mm (Unterputzdose)">
-              + Ausschnitt rund
+            <button onClick={() => addHole("circle")} data-testid="cut-add-circle" title={tr("Runder Ausschnitt, Standard Ø 68 mm (Unterputzdose)")}>
+              {tr("+ Ausschnitt rund")}
             </button>
           </div>
           <svg
@@ -190,7 +191,7 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
               return (
                 <g key={`e${i}`}>
                   <line x1={p.u} y1={-p.v} x2={q.u} y2={-q.v} className="cut-edge" strokeWidth={12 * px} onPointerDown={(e) => insertOnEdge(i, e)} data-testid={`cut-edge-${i}`}>
-                    <title>Klicken: hier eine Ecke einfügen</title>
+                    <title>{tr("Klicken: hier eine Ecke einfügen")}</title>
                   </line>
                   {len > 60 * px && (
                     <text x={mu} y={-mv} fontSize={fs} className="cut-dim" textAnchor="middle" dominantBaseline="middle">
@@ -237,10 +238,10 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
               → {AXIS_HINT[ua]}   ↑ {AXIS_HINT[va]}
             </text>
           </svg>
-          <p className="hint">Ecken ziehen · Kante anklicken = neue Ecke · Ausschnitt ziehen zum Verschieben · Umschalt = 1-mm-Schritte</p>
+          <p className="hint">{tr("Ecken ziehen · Kante anklicken = neue Ecke · Ausschnitt ziehen zum Verschieben · Umschalt = 1-mm-Schritte")}</p>
         </div>
         <div className="cut-side">
-          <h4>Raster</h4>
+          <h4>{tr("Raster")}</h4>
           <div className="presets">
             {[1, 5, 10, 50].map((g) => (
               <button key={g} className={grid === g ? "active" : ""} onClick={() => setGrid(g)}>
@@ -248,20 +249,20 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
               </button>
             ))}
           </div>
-          <h4>Alle Ecken</h4>
+          <h4>{tr("Alle Ecken")}</h4>
           <div className="row">
-            <NumberField label="Radius" value={allR} min={0} max={1000} onCommit={setAllR} testId="cut-all-r" />
+            <NumberField label={tr("Radius")} value={allR} min={0} max={1000} onCommit={setAllR} testId="cut-all-r" />
             <button onClick={() => update((c) => c.outline.forEach((p) => (allR > 0 ? (p.r = allR) : delete p.r)))} data-testid="cut-all-r-apply">
-              Runden
+              {tr("Runden")}
             </button>
           </div>
           {selPt && sel?.kind === "pt" && (
             <section className="cut-sel" data-testid="cut-sel-pt">
-              <h4>Ecke {sel.i + 1}</h4>
-              <NumberField label={`Lage ${AXIS_HINT[ua]}`} value={selPt.u} onCommit={(v) => update((c) => void (c.outline[sel.i]!.u = v))} testId="cut-pt-u" />
-              <NumberField label={`Lage ${AXIS_HINT[va]}`} value={selPt.v} onCommit={(v) => update((c) => void (c.outline[sel.i]!.v = v))} testId="cut-pt-v" />
-              <NumberField label="Eckradius" value={selPt.r ?? 0} min={0} onCommit={(v) => update((c) => void (v > 0 ? (c.outline[sel.i]!.r = v) : delete c.outline[sel.i]!.r))} testId="cut-pt-r" />
-              <small className="hint">größter möglicher Radius hier: {fmtNum(maxRadiusAt(cut.outline, sel.i), 0)} mm</small>
+              <h4>{tr("Ecke {0}", sel.i + 1)}</h4>
+              <NumberField label={tr("Lage {0}", AXIS_HINT[ua])} value={selPt.u} onCommit={(v) => update((c) => void (c.outline[sel.i]!.u = v))} testId="cut-pt-u" />
+              <NumberField label={tr("Lage {0}", AXIS_HINT[va])} value={selPt.v} onCommit={(v) => update((c) => void (c.outline[sel.i]!.v = v))} testId="cut-pt-v" />
+              <NumberField label={tr("Eckradius")} value={selPt.r ?? 0} min={0} onCommit={(v) => update((c) => void (v > 0 ? (c.outline[sel.i]!.r = v) : delete c.outline[sel.i]!.r))} testId="cut-pt-r" />
+              <small className="hint">{tr("größter möglicher Radius hier: {0} mm", fmtNum(maxRadiusAt(cut.outline, sel.i), 0))}</small>
               <button
                 disabled={cut.outline.length <= 3}
                 onClick={() => {
@@ -270,22 +271,22 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
                 }}
                 data-testid="cut-pt-del"
               >
-                Ecke löschen
+                {tr("Ecke löschen")}
               </button>
             </section>
           )}
           {selHole && (
             <section className="cut-sel" data-testid="cut-sel-hole">
-              <h4>Ausschnitt {selHole.kind === "circle" ? "rund" : "eckig"}</h4>
-              <NumberField label={`Mitte ${AXIS_HINT[ua]}`} value={selHole.u} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.u = v))} testId="cut-hole-u" />
-              <NumberField label={`Mitte ${AXIS_HINT[va]}`} value={selHole.v} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.v = v))} testId="cut-hole-v" />
+              <h4>{tr("Ausschnitt {0}", selHole.kind === "circle" ? "rund" : "eckig")}</h4>
+              <NumberField label={tr("Mitte {0}", AXIS_HINT[ua])} value={selHole.u} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.u = v))} testId="cut-hole-u" />
+              <NumberField label={tr("Mitte {0}", AXIS_HINT[va])} value={selHole.v} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.v = v))} testId="cut-hole-v" />
               {selHole.kind === "circle" ? (
-                <NumberField label="Durchmesser" value={selHole.w} min={1} onCommit={(v) => update((c) => void Object.assign(c.holes!.find((h) => h.id === selHole.id)!, { w: v, h: v }))} testId="cut-hole-d" />
+                <NumberField label={tr("Durchmesser")} value={selHole.w} min={1} onCommit={(v) => update((c) => void Object.assign(c.holes!.find((h) => h.id === selHole.id)!, { w: v, h: v }))} testId="cut-hole-d" />
               ) : (
                 <>
-                  <NumberField label="Breite" value={selHole.w} min={1} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.w = v))} testId="cut-hole-w" />
-                  <NumberField label="Höhe" value={selHole.h} min={1} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.h = v))} testId="cut-hole-h" />
-                  <NumberField label="Eckradius" value={selHole.r ?? 0} min={0} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.r = v))} testId="cut-hole-r" />
+                  <NumberField label={tr("Breite")} value={selHole.w} min={1} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.w = v))} testId="cut-hole-w" />
+                  <NumberField label={tr("Höhe")} value={selHole.h} min={1} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.h = v))} testId="cut-hole-h" />
+                  <NumberField label={tr("Eckradius")} value={selHole.r ?? 0} min={0} onCommit={(v) => update((c) => void (c.holes!.find((h) => h.id === selHole.id)!.r = v))} testId="cut-hole-r" />
                 </>
               )}
               <button
@@ -295,23 +296,23 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
                 }}
                 data-testid="cut-hole-del"
               >
-                Ausschnitt löschen
+                {tr("Ausschnitt löschen")}
               </button>
             </section>
           )}
-          <h4>Ergebnis</h4>
+          <h4>{tr("Ergebnis")}</h4>
           <div className="kv">
-            <span>Hüllmaß</span>
+            <span>{tr("Hüllmaß")}</span>
             <b data-testid="cut-bounds">
-              {fmtNum(nb.u1 - nb.u0, 1)} × {fmtNum(nb.v1 - nb.v0, 1)} mm
+              {tr("{0} × {1} mm", fmtNum(nb.u1 - nb.u0, 1), fmtNum(nb.v1 - nb.v0, 1))}
             </b>
           </div>
           <div className="kv">
-            <span>Fläche</span>
+            <span>{tr("Fläche")}</span>
             <b>{fmtNum(cutAreaMm2(cut) / 1e6, 3)} m²</b>
           </div>
           <div className="kv">
-            <span>Umfang (Kante)</span>
+            <span>{tr("Umfang (Kante)")}</span>
             <b>{fmtNum(outlineLength(cut) / 1000, 2)} m</b>
           </div>
           {issues.map((m) => (
@@ -322,13 +323,13 @@ function CutEditorBody({ node, close }: { node: PartNode; close: () => void }) {
         </div>
       </div>
       <div className="modal-foot">
-        <button onClick={reset} disabled={!node.cut} data-testid="cut-reset" title="Zuschnitt entfernen, Platte wieder als Rechteck">
-          Rechteck (Zuschnitt entfernen)
+        <button onClick={reset} disabled={!node.cut} data-testid="cut-reset" title={tr("Zuschnitt entfernen, Platte wieder als Rechteck")}>
+          {tr("Rechteck (Zuschnitt entfernen)")}
         </button>
         <span style={{ flex: 1 }} />
-        <button onClick={close}>Abbrechen</button>
+        <button onClick={close}>{tr("Abbrechen")}</button>
         <button className="primary" onClick={apply} disabled={issues.length > 0} data-testid="cut-apply">
-          Übernehmen
+          {tr("Übernehmen")}
         </button>
       </div>
     </Modal>

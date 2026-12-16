@@ -9,6 +9,7 @@ import { useStore } from "../state/store";
 import { actions } from "../ui/actions";
 import { FastenerModel } from "./fastenerModel";
 import { sceneRootRef } from "./registry";
+import { tr } from "../core/i18n";
 
 /** Treffer beim Setzen: Punkt und Flächennormale (Fahrzeugkoordinaten), Trägerknoten (null = Karosserie) */
 export interface SurfaceHit {
@@ -77,7 +78,7 @@ export function FastenerPlacer() {
           at: { x: r(p.x), y: r(p.y), z: r(p.z) },
           normal: { x: nc.x, y: nc.y, z: nc.z },
           parentId: owner,
-          label: node ? node.name : String(h.object.userData.label ?? "Karosserie"),
+          label: node ? node.name : String(h.object.userData.label ?? tr("Karosserie")),
         };
       }
       return null;
