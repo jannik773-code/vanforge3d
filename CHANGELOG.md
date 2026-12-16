@@ -45,6 +45,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   for one-digit numbers).
 
 ### Changed
+- **Bright, shadow-free planning view.** Inside the van everything is evenly lit again: shadowless fill lights
+  along the roof and in the cab, stronger sky fill, sun/moon shadows only in the photo render, lighter ambient
+  occlusion and vignette. A soft contact shadow under the van keeps it grounded. Textures are unchanged.
 - Viewport rendering: HDRI image-based lighting in the studio, ambient occlusion (N8AO), soft contact-hardening
   shadows, filmic tone mapping, bloom and SMAA; furniture without CAD outlines in high quality (outlines stay for
   selection and conflicts).
