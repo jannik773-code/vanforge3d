@@ -8,6 +8,12 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Wall cladding preset "felt + wood inlays".** Library (Verkleidung & Dämmung) and Material tab → Wände: the
+  recesses between the body ribs stay; Alubutyl patches (~28 % of each field), Armaflex 19 mm in the fields and 6 mm
+  around them, 4 mm birch plywood (or poplar) inlays, grey 4-way stretch felt on pillars, edges and wheel arches,
+  removable service covers low on the walls (rear ones with a black vent grille). Fixing with M4 rivet nuts or
+  U-clips, black countersunk screws and finish washers (new fasteners in the catalogue). Pieces appear in the BOM and
+  cut list; an estimated cost breakdown is added to the project notes. Applying it again replaces the earlier build.
 - **English user interface.** A language switch in the toolbar (Deutsch/English) translates the whole app: menus,
   dialogs, library, materials, presets and their concepts, bill of materials, cut list, build instructions, planning
   tabs and PDFs. German stays the default; the choice is remembered, and switching reloads the app with the current
