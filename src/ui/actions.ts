@@ -9,6 +9,7 @@ import { rectInfo, toUV, type Sketch } from "../core/sketch";
 import { setPanelCut } from "../core/project";
 import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
 import { buildWallCladding, claddingMaterial, gluedWallDepth, type CladdingMode } from "../core/wallCladding";
+import { applyFeltInlayCladding, type FeltInlayOptions } from "../core/claddingPresets";
 import { buildVehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
 import { findFastener } from "../core/fasteners";
@@ -168,6 +169,23 @@ export const actions = {
       st().select([gid]);
       st().toast("success", tr("{0} Verkleidungsplatten erzeugt – jede lässt sich einzeln zuschneiden (Platte wählen, „✂ Zuschnitt bearbeiten“).", count));
     }
+  },
+  /** Wall cladding preset "felt + wood inlays": replaces earlier wall cladding, one undo step. */
+  applyFeltInlayCladding(opts?: FeltInlayOptions) {
+    const geo = vehicleNow();
+    if (!geo) return;
+    let res: ReturnType<typeof applyFeltInlayCladding> | null = null;
+    st().commit(tr("Wandverkleidung: Filz + Holzeinlagen"), (d) => {
+      res = applyFeltInlayCladding(d, geo.measurements, opts);
+    });
+    const r = res as ReturnType<typeof applyFeltInlayCladding> | null;
+    if (!r) return;
+    st().select([r.groupId]);
+    st().toast(
+      "success",
+      tr("Wandverkleidung angelegt: {0} Holzeinlagen, {1} Serviceblenden, Filz auf Säulen und Radkästen – ca. {2} € (Aufstellung im Reiter „Projekt“).", r.panels, r.covers, Math.round(r.total).toLocaleString()) +
+        (r.replacedGroups || r.disabledLayers ? " " + tr("Vorherige Wandverkleidung bzw. Wandschichten ersetzt (Strg+Z macht es rückgängig).") : ""),
+    );
   },
   addSolid(at?: Vec3) {
     let id = "";

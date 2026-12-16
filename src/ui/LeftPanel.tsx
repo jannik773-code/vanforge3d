@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
 import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
 import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
+import type { InlayFixing, InlayPanelMaterial } from "../core/claddingPresets";
 import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
 import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
@@ -46,6 +47,7 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
       items: [
         { key: "clad-fields", sub: tr("Wandverkleidung"), label: tr("Blechfelder verkleiden (beide Seiten)"), hint: tr("je Prägefeld eine Platte mit runden Ecken – passt genau ins Feld"), run: () => actions.addWallCladding("fields") },
         { key: "clad-full", sub: tr("Wandverkleidung"), label: tr("Seitenwände ganz verkleiden"), hint: tr("an den Säulen gestoßen, Ausklinkung über dem Radkasten, Schiebetür frei"), run: () => actions.addWallCladding("full") },
+        { key: "clad-felt-inlay", sub: tr("Wandverkleidung"), label: tr("Preset: Filz + Holzeinlagen (Vertiefungen bleiben)"), hint: tr("Alubutyl punktuell, Armaflex 19/6 mm, Birke Multiplex 4 mm in den Feldern, Stretchfilz auf Säulen und Radkästen, Serviceblenden mit Lüftungsgitter"), run: () => actions.applyFeltInlayCladding() },
         { key: "clad-panel", sub: tr("Wandverkleidung"), label: tr("Verkleidungsplatte (an Wand)"), hint: tr("500 × 400 mm, an die nächste Wand geklebt – frei zuschneidbar"), run: (at) => actions.addCladdingPanel(at) },
         ...ARMAFLEX_THICKNESSES.map((t) => ({ key: `arma-${t}`, sub: tr("Armaflex aufkleben"), label: tr("Armaflex {0} mm Stück", t), hint: tr("500 × 300 mm, selbstklebend aufs Blech (Wand, Dach oder Boden) – Maße frei"), run: (at?: { x: number; y: number; z: number }) => actions.addArmaflex(t, 500, 300, at) })),
       ],
@@ -292,6 +294,7 @@ export function handleLibraryDrop(e: React.DragEvent) {
   else if (key === "clad-panel") actions.addCladdingPanel(at);
   else if (key === "clad-fields") actions.addWallCladding("fields");
   else if (key === "clad-full") actions.addWallCladding("full");
+  else if (key === "clad-felt-inlay") actions.applyFeltInlayCladding();
   else if (key.startsWith("product-")) actions.addProduct(key.slice(8), at);
   else if (key.startsWith("drawertpl-")) {
     const tpl = findTemplate(key.slice(10));
@@ -662,6 +665,47 @@ const ZONES: { zone: Zone; label: string; newLabel: string; hint: string }[] = [
   { zone: "wheelarch", label: tr("Radkästen"), newLabel: tr("Radkastenverkleidung"), hint: tr("Verkleidung der Radkästen") },
 ];
 
+/** Wall build-up presets (complete cladding with insulation, panels, felt and fasteners). */
+function WallPresetBox() {
+  const [panelMaterial, setPanel] = useState<InlayPanelMaterial>("birch");
+  const [fixing, setFixing] = useState<InlayFixing>("rivnut");
+  return (
+    <div className="wall-preset" data-testid="wall-preset">
+      <b>{tr("Wandaufbau-Preset: Filz + Holzeinlagen")}</b>
+      <p className="hint">{tr("Vertiefungen zwischen den Sicken bleiben (mehr Innenbreite). Alubutyl punktuell, Armaflex 19 mm in den Feldern und 6 mm auf schmalen Bereichen, Holzeinlagen 4 mm, Säulen und Radkästen mit grauem 4-Wege-Stretchfilz, unten abnehmbare Serviceblenden mit Lüftungsgitter.")}</p>
+      <div className="mat-current-row" role="group" aria-label={tr("Sichtpaneele")}>
+        <span className="field-label">{tr("Paneele")}</span>
+        {(
+          [
+            ["birch", "Birke Multiplex 4 mm"],
+            ["poplar", "Pappel 4 mm (leichter)"],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} className={`small ${panelMaterial === k ? "active" : ""}`} onClick={() => setPanel(k)} data-testid={`wall-preset-panel-${k}`}>
+            {tr(l)}
+          </button>
+        ))}
+      </div>
+      <div className="mat-current-row" role="group" aria-label={tr("Befestigung")}>
+        <span className="field-label">{tr("Befestigung")}</span>
+        {(
+          [
+            ["rivnut", "M4-Einnietmuttern"],
+            ["uclip", "U-Clips"],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} className={`small ${fixing === k ? "active" : ""}`} onClick={() => setFixing(k)} data-testid={`wall-preset-fix-${k}`}>
+            {tr(l)}
+          </button>
+        ))}
+      </div>
+      <button className="primary" onClick={() => actions.applyFeltInlayCladding({ panelMaterial, fixing })} data-testid="wall-preset-apply">
+        {tr("Wandverkleidung anlegen")}
+      </button>
+    </div>
+  );
+}
+
 /** Material-Reiter: sichtbare Oberflächen von Wänden, Decke, Boden und Radkästen wählen. */
 function MaterialTab() {
   const layers = useStore((s) => s.project.layers);
@@ -822,6 +866,7 @@ function MaterialTab() {
           )}
         </div>
       </div>
+      {zone === "wall" && <WallPresetBox />}
       <p className="hint">{tr("{0}. Dämmung und weitere Schichten stellst du im Reiter „Ausbau“ ein.", z.hint)}</p>
       <MaterialGallery key={zone} materials={materials} value={useParts ? partMatId : layer?.enabled ? (zone === "wall" && layer.upperMaterialId && part === "upper" ? layer.upperMaterialId : layer.materialId) : undefined} onPick={pick} categories={ZONE_CATEGORIES[zone]} testIdPrefix={`mat-${zone}`} />
     </div>

@@ -417,3 +417,8 @@ input.text.wide { flex: 1; min-width: 260px; }
 .cut-preview path { fill: #e6cfa6; stroke: #6b4f2a; stroke-width: 1.2; }
 .glue-row { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .arma-pill .arma-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: #2d3035; margin-right: 5px; vertical-align: -1px; }
+
+/* Wall build-up preset in the Material tab */
+.wall-preset { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+.wall-preset .hint { margin: 0; }
+.wall-preset .mat-current-row { flex-wrap: wrap; }

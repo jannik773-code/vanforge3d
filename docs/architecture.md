@@ -19,7 +19,8 @@ src/
     analysis.ts        Static check and motion check
     generators.ts      Parametric cabinet with drawers
     bom.ts, cutlist.ts, weight.ts, power.ts, registration.ts, instructions.ts   Planning
-    panelCut.ts, wallCladding.ts, glue.ts, floorBuild.ts, insulation.ts          Build-up and panels
+    panelCut.ts, wallCladding.ts, claddingPresets.ts, glue.ts, floorBuild.ts,
+    insulation.ts                                                              Build-up and panels
     fasteners.ts, products.ts, materials.ts                                     Catalogues
     modes.ts, modeAnimation.ts   Day/night layouts and conversion animation
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
