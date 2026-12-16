@@ -185,10 +185,22 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
+  /** Measuring tool ("Zollstock") on/off; switches the drawing and fastener tools off. Finished lines stay. */
+  setMeasureMode(on: boolean) {
+    st().setUi(on ? { measureMode: true, measureStart: null, sketchTool: null, fastenerTool: null } : { measureMode: false, measureStart: null });
+  },
+  /** Finishes a measuring line from the pending start point to b. */
+  addMeasureLine(a: Vec3, b: Vec3) {
+    const ui = st().ui;
+    st().setUi({ measureStart: null, measureLines: [...ui.measureLines, { id: newId("m"), a, b }] });
+  },
+  removeMeasureLine(id: string | null) {
+    st().setUi({ measureLines: id ? st().ui.measureLines.filter((l) => l.id !== id) : [] });
+  },
   /** Befestiger-Werkzeug ein (Typ wählen) bzw. aus */
   startFastenerTool(fastenerId: string | null) {
     const f = findFastener(fastenerId ?? undefined);
-    st().setUi({ fastenerTool: f ? f.id : null, ...(f ? { sketchTool: null, measureMode: false, measurePoints: [] } : {}) });
+    st().setUi({ fastenerTool: f ? f.id : null, ...(f ? { sketchTool: null, measureMode: false, measureStart: null } : {}) });
     if (f) st().toast("info", `${f.label}: auf ein Bauteil oder die Karosserie klicken, um zu setzen. Esc beendet.`);
   },
   /** Setzt einen Befestiger auf eine Fläche (Treffer aus der 3D-Ansicht). */

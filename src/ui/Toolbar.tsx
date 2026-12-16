@@ -1,5 +1,6 @@
 import { useStore, type ViewPreset } from "../state/store";
 import { actions } from "./actions";
+import { MEASURE_TEXT } from "./measureText";
 
 function Btn({ label, title, onClick, active, disabled, testId }: { label: string; title: string; onClick: () => void; active?: boolean; disabled?: boolean; testId?: string }) {
   return (
@@ -73,7 +74,7 @@ export function Toolbar() {
           label="✎ Zeichnen"
           title="Skizzieren auf Boden/Wand: Linie mit Lineal, Freihand, Rechteck; Längen direkt eintippen (B)"
           active={ui.sketchTool !== null}
-          onClick={() => setUi({ sketchTool: ui.sketchTool ? null : "line", measureMode: false, measurePoints: [] })}
+          onClick={() => setUi({ sketchTool: ui.sketchTool ? null : "line", measureMode: false, measureStart: null })}
           testId="tb-sketch"
         />
       </div>
@@ -106,7 +107,7 @@ export function Toolbar() {
           onClick={() => setUi({ collisionEnabled: !ui.collisionEnabled })}
           testId="tb-collision"
         />
-        <Btn label="Messen" title="Abstand zwischen zwei angeklickten Punkten messen (M)" active={ui.measureMode} onClick={() => setUi({ measureMode: !ui.measureMode, measurePoints: [] })} testId="tb-measure" />
+        <Btn label={MEASURE_TEXT.toolbarLabel} title={MEASURE_TEXT.toolbarTitle} active={ui.measureMode} onClick={() => actions.setMeasureMode(!ui.measureMode)} testId="tb-measure" />
         <Btn label="Maße" title="Fahrzeugmaßlinien ein/aus" active={ui.showDimensions} onClick={() => setUi({ showDimensions: !ui.showDimensions })} />
       </div>
       <div className="tb-group">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVanShape } from "./windowModel";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerformanceMonitor, PerspectiveCamera, TransformControls } from "@react-three/drei";
+import { GizmoHelper, GizmoViewport, Grid, OrbitControls, OrthographicCamera, PerformanceMonitor, PerspectiveCamera, TransformControls } from "@react-three/drei";
 import { BackSide, Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } from "../core/units";
@@ -12,11 +12,11 @@ import { NodesView } from "./NodesView";
 import { ModeAnimator } from "./ModeAnimator";
 import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
 import { findNode } from "../core/project";
-import { formatMm } from "../core/units";
 import { SketchLayer } from "./SketchLayer";
 import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
-import { FastenerBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
+import { FastenerBar, MeasureBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
+import { MeasureTool } from "./MeasureTool";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
@@ -342,40 +342,6 @@ function SelectionGizmo() {
   );
 }
 
-function MeasureOverlay() {
-  const pts = useStore((s) => s.ui.measurePoints);
-  const active = useStore((s) => s.ui.measureMode);
-  if (!active || pts.length === 0) return null;
-  const a = pts[0]!;
-  const b = pts[1];
-  return (
-    <group>
-      <mesh position={[a.x, a.y, a.z]}>
-        <sphereGeometry args={[8, 12, 12]} />
-        <meshBasicMaterial color="#ffd166" depthTest={false} />
-      </mesh>
-      {b && (
-        <>
-          <mesh position={[b.x, b.y, b.z]}>
-            <sphereGeometry args={[8, 12, 12]} />
-            <meshBasicMaterial color="#ffd166" depthTest={false} />
-          </mesh>
-          <Line points={[[a.x, a.y, a.z], [b.x, b.y, b.z]]} color="#ffd166" lineWidth={2} depthTest={false} />
-          <Html position={[(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-            <div className="scene-label measure">
-              {formatMm(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z))}
-              <br />
-              <small>
-                ΔX {formatMm(b.x - a.x)} · ΔY {formatMm(b.y - a.y)} · ΔZ {formatMm(b.z - a.z)}
-              </small>
-            </div>
-          </Html>
-        </>
-      )}
-    </group>
-  );
-}
-
 /** Ablage per Drag & Drop aus der Bibliothek: Strahl gegen den fertigen Boden */
 export const dropRef: { toCad: ((clientX: number, clientY: number) => { x: number; y: number; z: number } | null) | null } = { toCad: null };
 
@@ -491,7 +457,7 @@ export function Viewport() {
           {geometry && <VehicleView geometry={geometry} measurements={measurements} night={night && scenery} />}
           <MmGrid />
           <NodesView />
-          <MeasureOverlay />
+          <MeasureTool />
           <SketchLayer />
           <FastenerPlacer />
         </group>
@@ -502,6 +468,7 @@ export function Viewport() {
       </Canvas>
       <SketchPalette />
       <FastenerBar />
+      <MeasureBar />
       <VehicleControls />
       <div className="axis-legend">
         X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte

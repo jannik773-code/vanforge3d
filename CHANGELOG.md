@@ -8,6 +8,10 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Zollstock (measuring tool, key M or toolbar "📏 Zollstock")**: click a start and an end point to draw a measuring
+  line drawn like a folding rule in 10 cm links, with the length in mm and cm and ΔX/ΔY/ΔZ. Points snap to corners,
+  edge midpoints, edges and the ends of other lines; Shift keeps the line parallel to an axis, Alt turns snapping off.
+  Lines stay visible after leaving the tool and can be removed one by one or all at once (they are not saved).
 - **Six storage presets (7–12)** that use every small gap as storage and plan Mika's (the collie's) place by day and
   by night: slim lockers in the roof taper, a roof shelf above the passage to the cab, a luggage net in the cab, felt
   wall pockets, a tall pharmacy pull-out behind the driver's seat (8), a roll-up slatted base instead of a pull-out
