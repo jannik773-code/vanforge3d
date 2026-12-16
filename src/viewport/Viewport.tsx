@@ -20,6 +20,7 @@ import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
 import { HdriEnvironment } from "./render/environment";
+import { photoListeners, texturesFor, tileOf } from "./materialLook";
 import { Effects } from "./render/Effects";
 import { useRenderInfo } from "./render/quality";
 import { PhotoRenderer } from "./render/PhotoRenderer";
@@ -39,6 +40,22 @@ function StudioSky({ dark, groundY }: { dark: boolean; groundY: number }) {
   );
   const hex = (c: string) => new Vector3(parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255);
   uniforms.uTop.value.copy(hex(dark ? "#0e1117" : "#a9c4e2"));
+  // Studio floor: light concrete at real scale (2 m per texture tile on a 280 m disc)
+  const ground = useMemo(() => {
+    const t = texturesFor("concrete", "#b9bbb8");
+    if (!t) return null;
+    const out = { map: t.map.clone(), normal: t.normal.clone(), roughness: t.roughness.clone() };
+    const rep = (280 * 1000) / tileOf("concrete")[0];
+    for (const x of Object.values(out)) x.repeat.set(rep, rep);
+    return out;
+  }, []);
+  // the clones share the canvases; refresh them when the photographed scan has been painted in
+  useEffect(() => {
+    if (!ground) return;
+    const fn = () => Object.values(ground).forEach((t) => (t.needsUpdate = true));
+    photoListeners.add(fn);
+    return () => void photoListeners.delete(fn);
+  }, [ground]);
   uniforms.uHorizon.value.copy(hex(dark ? "#262b33" : "#eef2f5"));
   return (
     <group>
@@ -54,7 +71,7 @@ function StudioSky({ dark, groundY }: { dark: boolean; groundY: number }) {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY - 0.002, 0]} receiveShadow raycast={() => {}}>
         <circleGeometry args={[140, 64]} />
-        <meshStandardMaterial color={dark ? "#2a2f36" : "#cfd3d1"} roughness={0.95} />
+        <meshStandardMaterial color={dark ? "#3a3f46" : "#ffffff"} map={ground?.map ?? null} normalMap={ground?.normal ?? null} roughnessMap={ground?.roughness ?? null} roughness={0.95} />
       </mesh>
     </group>
   );
