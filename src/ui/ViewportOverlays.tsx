@@ -5,6 +5,7 @@ import { actions } from "./actions";
 import { useSketchDraft } from "../viewport/SketchLayer";
 import type { SketchPlaneKind, SketchTool } from "../core/sketch";
 import { tr } from "../core/i18n";
+import { usePhotoProgress } from "../viewport/render/PhotoRenderer";
 
 const TOOLS: { t: SketchTool; label: string; title: string }[] = [
   { t: "line", label: tr("📏 Lineal"), title: tr("Gerade Linien / Linienzug. Klick setzt Punkte, 15°-Winkelfang (Umschalt = frei), Länge eintippen + Enter") },
@@ -154,6 +155,48 @@ export function VehicleControls() {
         <input type="range" min={0} max={100} step={5} value={transparency} onChange={(e) => setUi({ bodyTransparency: Number(e.target.value) })} data-testid="body-transparency" />
         <span className="vc-val">{transparency} %</span>
       </label>
+    </div>
+  );
+}
+
+/** Status and actions while the path-traced photo render runs: progress, save as PNG, back to planning. */
+export function PhotoBar() {
+  const active = useStore((s) => s.ui.photoRender);
+  const setUi = useStore((s) => s.setUi);
+  const samples = usePhotoProgress((s) => s.samples);
+  const preparing = usePhotoProgress((s) => s.preparing);
+  const error = usePhotoProgress((s) => s.error);
+  if (!active) return null;
+  const target = 300;
+  const pct = Math.min(100, Math.round((samples / target) * 100));
+  const save = () => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".viewport canvas");
+    if (!canvas) return;
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `${useStore.getState().project.meta.name || "VanForge"} – ${tr("Foto")}.png`;
+    a.click();
+  };
+  return (
+    <div className="photo-bar" data-testid="photo-bar">
+      <div className="pb-title">
+        <span className="pb-dot" /> {tr("Foto-Rendering")}
+      </div>
+      <div className="pb-progress" title={tr("Jeder Durchgang verfolgt neue Lichtstrahlen; das Bild wird mit der Zeit rauschfrei.")}>
+        <div className="pb-track">
+          <div className="pb-fill" style={{ width: `${preparing ? 0 : pct}%` }} />
+        </div>
+        <span className="pb-label" data-testid="photo-samples">
+          {error ? tr("Fehler: {0}", error) : preparing ? tr("Szene wird vorbereitet …") : samples >= target ? tr("fertig · {0} Durchgänge", samples) : tr("{0} / {1} Durchgänge", samples, target)}
+        </span>
+      </div>
+      <button className="tb" onClick={save} disabled={preparing} data-testid="photo-save" title={tr("Aktuelles Bild als PNG speichern")}>
+        {tr("Bild speichern")}
+      </button>
+      <button className="tb primary" onClick={() => setUi({ photoRender: false })} data-testid="photo-close" title={tr("Zurück zur Planungsansicht")}>
+        {tr("Fertig")}
+      </button>
+      <div className="pb-hint">{tr("Kamera bewegen startet das Rendering neu. Am schönsten in der Fotoansicht oder im Innenraum.")}</div>
     </div>
   );
 }

@@ -20,12 +20,17 @@
     "@pmndrs/assets": "^1.7.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "jspdf": "^4.2.1",
+    "lucide-react": "^1.93.0",
+    "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
+    "three-gpu-pathtracer": "0.0.28",
+    "three-mesh-bvh": "^0.10.1",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
@@ -42,5 +47,8 @@
     "vite": "^8.4.2",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "three-mesh-bvh": "^0.10.1"
   }
 }
