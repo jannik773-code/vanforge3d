@@ -13,6 +13,11 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 - **Photographed surface textures**: CC0 PBR scans (ambientCG) with colour, normal and roughness maps for wood,
   plywood, felt, fabrics, leather, cork, stone, metal, plastics and Armaflex; tinted to the chosen material colour.
 - **Graphics quality** setting (automatic / high / fast), remembered locally.
+- **Six storage presets (7–12)** that use every small gap as storage and plan Mika's (the collie's) place by day and
+  by night: slim lockers in the roof taper, a roof shelf above the passage to the cab, a luggage net in the cab, felt
+  wall pockets, a tall pharmacy pull-out behind the driver's seat (8), a roll-up slatted base instead of a pull-out
+  (10), a hole-free modular variant (11) and a podium with cross drawers into the sliding door (12). Mika sleeps on a
+  bridge over the passenger footwell; tests check the size of and the headroom above both of Mika's places.
 
 ### Changed
 - Viewport rendering: HDRI image-based lighting in the studio, ambient occlusion (N8AO), soft contact-hardening

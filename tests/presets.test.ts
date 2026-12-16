@@ -4,7 +4,7 @@ import { computeBom } from "../src/core/bom";
 import { applyMode } from "../src/core/modes";
 import type { GroupNode, LivingMode, PartNode, Project } from "../src/core/model";
 import { parseProjectFile, serializeProject } from "../src/core/serialization";
-import { PRESETS, buildPresetProject, presetCosts } from "../src/examples/presets";
+import { NO_BODY_HOLES, PRESETS, STORAGE_PRESETS, buildPresetProject, presetCosts } from "../src/examples/presets";
 import { buildVehicleGeometry } from "../src/vehicle/geometry";
 import { PROACE_CITY, resolveMeasurements } from "../src/vehicle/resolve";
 import { indexNodes, worldMatrix } from "../src/core/transforms";
@@ -13,7 +13,7 @@ import { hasLivingModes, isActiveInMode } from "../src/core/modes";
 
 const geom = (p: Project) => buildVehicleGeometry(resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides), p.layers);
 
-/** Welt-AABB aller aktiven Teile, deren Name zum Muster passt. */
+/** World AABB of all active parts whose name matches the pattern. */
 function bounds(p: Project, re: RegExp, mode: LivingMode): Box3 {
   const idx = indexNodes(p.nodes);
   const b = new Box3();
@@ -48,8 +48,8 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
     const p = buildPresetProject(id);
     const prod = p.nodes.filter((n): n is PartNode => n.type === "part" && !!n.productId).map((n) => n.productId);
     for (const need of ["induction-1zone-1000", "sink-round-260", "canister-10l", "berger-beps-1200"]) expect(prod).toContain(need);
-    // Preset 5 kommt bewusst ohne Blechausschnitt aus (keine Dachhaube, keine Fenster)
-    const holes = id !== "boxen";
+    // Presets 5 and 11 deliberately need no cut-out in the body (no roof vent, no windows)
+    const holes = !NO_BODY_HOLES.includes(id);
     expect(prod.includes("berger-plus-fan-40")).toBe(holes);
     expect(prod.filter((x) => x === "reimo-rw-style-500x300")).toHaveLength(holes ? 2 : 0);
     expect(p.layers.filter((l) => l.enabled).map((l) => l.materialId)).toEqual(expect.arrayContaining(["alubutyl", "armaflex", "felt-light"]));
@@ -66,7 +66,7 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
   it("day/night switches joints; save and open keeps modes", () => {
     const p = buildPresetProject(id, "day");
     const modal = p.nodes.filter((n): n is GroupNode => n.type === "group" && !!n.joint?.modes);
-    // Umbau über Gelenke (Auszug, Klapplehne) oder über umgelegte Teile (Polster, Einlegeplatten)
+    // Conversion via joints (pull-out, folding backrest) or via relocated parts (cushions, infill boards)
     expect(hasLivingModes(p)).toBe(true);
     const moved = p.nodes.filter((n) => n.modeTransforms);
     applyMode(p, "night");
@@ -77,8 +77,8 @@ describe.each(PRESETS.map((x) => x.id))("Preset %s", (id) => {
     expect(back.nodes.filter((n) => n.modeOnly).length).toBe(p.nodes.filter((n) => n.modeOnly).length);
   });
 
-  it("budget: sum of guide prices ≤ 4,500 €; BOM counts cushions only once", () => {
-    expect(presetCosts(id).total).toBeLessThanOrEqual(4500);
+  it("budget: sum of guide prices ≤ 4,500 € (storage presets ≤ 4,850 €); BOM counts cushions only once", () => {
+    expect(presetCosts(id).total).toBeLessThanOrEqual(STORAGE_PRESETS.includes(id) ? 4850 : 4500);
     const bom = computeBom(buildPresetProject(id));
     expect(bom.rows.some((r) => /Sitzpolster Sofa|Rückenpolster vorne/.test(r.name))).toBe(false);
   });
@@ -135,5 +135,48 @@ describe("Day/night for custom builds", () => {
     expect(part.transform.position).toEqual(dayPos);
     applyMode(p, "night");
     expect(part.transform.position.z).toBeCloseTo(dayPos.z + 100);
+  });
+});
+
+/** Names of active parts in `mode` that reach into the space above a mat (its footprint, from its top up to `clear` mm). */
+function intrudersAbove(p: Project, mat: Box3, clear: number, mode: LivingMode): string[] {
+  const idx = indexNodes(p.nodes);
+  const space = new Box3(new Vector3(mat.min.x + 1, mat.min.y + 1, mat.max.z + 1), new Vector3(mat.max.x - 1, mat.max.y - 1, mat.max.z + clear));
+  const out: string[] = [];
+  for (const n of p.nodes) {
+    if (n.type !== "part" || /^Mika-Platz/.test(n.name) || !isActiveInMode(n, idx, mode)) continue;
+    const m = worldMatrix(n.id, idx);
+    const b = new Box3().setFromPoints([new Vector3(0, 0, 0).applyMatrix4(m), new Vector3(n.size.x, n.size.y, n.size.z).applyMatrix4(m)]);
+    if (b.intersectsBox(space)) out.push(n.name);
+  }
+  return out;
+}
+
+describe.each([...STORAGE_PRESETS])("Mika in storage preset %s", (id) => {
+  it("day: a mat of at least 0.35 m² (shortest side ≥ 450 mm) with ≥ 600 mm free above it", () => {
+    const p = buildPresetProject(id, "day");
+    const mat = bounds(p, /^Mika-Platz Tag/, "day");
+    expect(mat.isEmpty()).toBe(false);
+    const w = mat.max.x - mat.min.x;
+    const l = mat.max.y - mat.min.y;
+    expect(Math.min(w, l)).toBeGreaterThanOrEqual(450);
+    expect(w * l).toBeGreaterThanOrEqual(350_000);
+    expect(intrudersAbove(p, mat, 600, "day")).toEqual([]);
+    expect(bounds(p, /^Mika-Platz Nacht/, "day").isEmpty()).toBe(true);
+  });
+
+  it("night: a dog bed of at least 450 × 450 mm with ≥ 450 mm free above it", () => {
+    const p = buildPresetProject(id, "night");
+    const bed = bounds(p, /^Mika-Platz Nacht/, "night");
+    expect(bed.isEmpty()).toBe(false);
+    expect(Math.min(bed.max.x - bed.min.x, bed.max.y - bed.min.y)).toBeGreaterThanOrEqual(450);
+    expect(intrudersAbove(p, bed, 450, "night")).toEqual([]);
+    expect(bounds(p, /^Mika-Platz Tag/, "night").isEmpty()).toBe(true);
+  });
+
+  it("adds storage: cab net always, taper lockers only where the body may be drilled", () => {
+    const p = buildPresetProject(id);
+    expect(p.nodes.some((n) => n.type === "group" && /Gepäcknetz im Fahrerhaus/.test(n.name))).toBe(true);
+    expect(p.nodes.some((n) => n.type === "group" && /^Dachkantenschrank/.test(n.name))).toBe(!NO_BODY_HOLES.includes(id));
   });
 });
