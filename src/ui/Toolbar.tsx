@@ -306,7 +306,7 @@ export function Toolbar() {
               </option>
             ))}
           </select>
-          <Btn label={tr("Fokus")} icon={<Crosshair {...I} />} iconOnly title={tr("Kamera auf Auswahl ausrichten (F)")} onClick={() => setUi({ focusNonce: ui.focusNonce + 1 })} disabled={selection.length === 0} />
+          <Btn label={tr("Fokus")} icon={<Crosshair {...I} />} iconOnly title={tr("Kamera auf Auswahl ausrichten (G)")} onClick={() => setUi({ focusNonce: ui.focusNonce + 1 })} disabled={selection.length === 0} />
           <Btn label={tr("Reset")} icon={<Home {...I} />} iconOnly title={tr("Kamera zurücksetzen")} onClick={() => setUi({ view: "persp", viewNonce: ui.viewNonce + 1 })} />
           <Btn label={tr("Röntgen")} icon={<ScanEye {...I} />} iconOnly title={tr("Karosserie transparent darstellen (Röntgen)")} active={ui.xray} onClick={() => setUi({ xray: !ui.xray })} />
         </div>

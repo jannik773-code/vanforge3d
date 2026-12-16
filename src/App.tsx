@@ -106,7 +106,7 @@ function useKeyboard() {
       if (k === "delete" || k === "backspace") {
         if (!st.ui.sketchTool) actions.deleteSelection();
       }
-      else if (k === "r" && st.selection.length > 0) actions.rotateSelection(e.shiftKey ? -90 : 90);
+      else if (k === "x" && st.selection.length > 0) actions.rotateSelection(e.shiftKey ? -90 : 90);
       else if (k === "n") st.setUi({ dialog: "newPart" });
       else if (k === "escape") {
         if (st.ui.dialog) st.setUi({ dialog: null });
@@ -118,7 +118,7 @@ function useKeyboard() {
           else actions.setMeasureMode(false);
         }
         else st.select([]);
-      } else if (k === "f") st.setUi({ focusNonce: st.ui.focusNonce + 1 });
+      } else if (k === "g") st.setUi({ focusNonce: st.ui.focusNonce + 1 });
       else if (k === "v") st.setUi({ transformMode: "translate" });
       else if (k === "t") st.setUi({ transformMode: "rotate" });
       else if (k === "b") st.setUi({ sketchTool: st.ui.sketchTool ? null : "line", fastenerTool: null, measureMode: false, measureStart: null });

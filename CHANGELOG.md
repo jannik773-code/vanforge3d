@@ -46,6 +46,14 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 - New toolbar: two compact rows with icons, segmented controls for day/night, tools and side panels, visibility
   chips; floating glass panels in the viewport.
 
+### Changed
+- **Calmer close-range camera:** the mouse wheel zooms towards the cursor and slows down in front of surfaces instead
+  of diving through them; pressing a mouse button puts the orbit pivot on the surface in the middle of the view, so
+  looking around up close no longer swings the camera far away. Rotation and WASD speed scale with the distance,
+  WASD accelerates and brakes smoothly, and the camera stays above the ground and the van floor.
+- **Keyboard zoom:** hold R to zoom in and F to zoom out (Shift = faster). Rotating the selection by 90° moves from
+  R to X (Shift+X = −90°), focusing the selection from F to G.
+
 ## [0.2.0] - 2026-12-14
 
 First tagged release. Bundles everything built since 0.1.0 (pull requests #1–#12).

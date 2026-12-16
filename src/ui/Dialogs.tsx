@@ -384,7 +384,7 @@ export function AboutDialog() {
         <li>{tr("Möbel mit gedrückter")} <b>rechter</b> {tr("Maustaste ziehen = verschieben (mit")} <b>{tr("Strg")}</b> {tr("oder Umschalt: Höhe)")}</li>
         <li>{tr("Klick auf Möbel: Baugruppe · zweiter Klick: Einzelteil · Strg+Klick: Mehrfachauswahl")}</li>
         <li>{tr("Schublade mit der rechten Maustaste ziehen oder auf den Griff klicken")}</li>
-        <li>{tr("Tastatur: Strg+Z/Y, Strg+S, Strg+D, Strg+G, Entf, F (Fokus), V/T (Verschieben/Drehen), B (Zeichnen), M (Messen), K (Kollisionsprüfung an/aus), N (Neues Bauteil), W/A/S/D/Q/E (Kamera), Esc")}</li>
+        <li>{tr("Tastatur: Strg+Z/Y, Strg+S, Strg+D, Strg+G, Entf, G (Fokus), X (90° drehen), V/T (Verschieben/Drehen), B (Zeichnen), M (Messen), K (Kollisionsprüfung an/aus), N (Neues Bauteil), W/A/S/D/Q/E (Kamera), R/F (Zoom rein/raus), Esc")}</li>
       </ul>
       <h4>{tr("Farben im Fahrzeug")}</h4>
       <ul>

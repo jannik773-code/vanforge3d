@@ -659,7 +659,7 @@ test("B1: floor board rests on battens with Armaflex (build tab), BOM shows cut 
 test("BF: screws/rivets – pick type, click on panel, row, BOM", async ({ page }) => {
   // Platte in die Mitte, Kamera darauf
   await page.getByTestId("lib-panel-18").click();
-  await page.keyboard.press("f");
+  await page.keyboard.press("g");
   await page.waitForTimeout(800);
   await page.getByTestId("lib-head-fasteners").click();
   await page.getByTestId("lib-fastener-spax-4x30").click();

@@ -561,7 +561,7 @@ export function RightPanel() {
             {primary.type === "part" && primary.fastenerId && <FastenerEditor node={primary} project={project} />}
             {!(primary.type === "part" && primary.fastenerId) && !primary.locked && !isGenerated(primary.id) && (
               <p className="hint move-hint">
-                <b>{tr("Verschieben:")}</b> {tr("Möbel mit gedrückter rechter Maustaste ziehen (mit Strg oder Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, R: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch.")}
+                <b>{tr("Verschieben:")}</b> {tr("Möbel mit gedrückter rechter Maustaste ziehen (mit Strg oder Umschalt: Höhe). Pfeiltasten: ein Rasterschritt (mit Umschalt ×10), Bild↑/↓: Höhe, X: 90° drehen. Kamera: W/A/S/D, Q/E runter/hoch, R/F zoomen.")}
               </p>
             )}
             {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && !(primary.type === "part" && primary.fastenerId) && <TransformEditor node={primary} expert={expert} />}
