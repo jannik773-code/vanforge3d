@@ -18,6 +18,16 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   wall pockets, a tall pharmacy pull-out behind the driver's seat (8), a roll-up slatted base instead of a pull-out
   (10), a hole-free modular variant (11) and a podium with cross drawers into the sliding door (12). Mika sleeps on a
   bridge over the passenger footwell; tests check the size of and the headroom above both of Mika's places.
+- **Six summer presets (13–18)** for trips where you live outside and only sleep in the van: raised bed with a garage
+  and a cave for Mika underneath (13), kitchen pull-out into the sliding door with a flip-up foot part (14), roof tent
+  with the cargo area as storage and Mika's room (15), Mika's folding transport box with crates on an aluminium frame
+  (16), kitchen box and awning for living outside (17) and a bed half that flips up into a sofa backrest with a lane
+  for Mika (18). Every one has a compressor cooler box that opens by day and at night; tests check the cooler access,
+  Mika's places and the seating group for the camper registration.
+
+### Fixed
+- Presets 10–12 now get the project name "Ausbau: …" like presets 1–9 (the preset number prefix was only stripped
+  for one-digit numbers).
 
 ## [0.2.0] - 2026-12-14
 
