@@ -2,6 +2,7 @@ import { useStore } from "../state/store";
 import { findProduct } from "../core/products";
 import { FASTENERS, FASTENER_KIND_LABEL, fastenerHint, findFastener, type FastenerKind } from "../core/fasteners";
 import { actions } from "./actions";
+import { MEASURE_TEXT } from "./measureText";
 import { useSketchDraft } from "../viewport/SketchLayer";
 import type { SketchPlaneKind, SketchTool } from "../core/sketch";
 import { tr } from "../core/i18n";
@@ -197,6 +198,35 @@ export function PhotoBar() {
         {tr("Fertig")}
       </button>
       <div className="pb-hint">{tr("Kamera bewegen startet das Rendering neu. Am schönsten in der Fotoansicht oder im Innenraum.")}</div>
+    </div>
+  );
+}
+
+/** Bar of the measuring tool ("Zollstock"): hint, number of lines, clear all, done. */
+export function MeasureBar() {
+  const active = useStore((s) => s.ui.measureMode);
+  const hasStart = useStore((s) => s.ui.measureStart !== null);
+  const count = useStore((s) => s.ui.measureLines.length);
+  if (!active) return null;
+  return (
+    <div className="sketch-palette" data-testid="measure-bar" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="sp-row">
+        <b>{MEASURE_TEXT.barTitle}</b>
+        <span className="sp-sep" />
+        <span className="sp-hint" data-testid="measure-count">
+          {MEASURE_TEXT.count(count)}
+        </span>
+        <button className="tb" title={MEASURE_TEXT.clearAllTitle} disabled={count === 0} onClick={() => actions.removeMeasureLine(null)} data-testid="measure-clear">
+          {MEASURE_TEXT.clearAll}
+        </button>
+        <button className="tb primary" title={MEASURE_TEXT.doneTitle} onClick={() => actions.setMeasureMode(false)} data-testid="measure-done">
+          {MEASURE_TEXT.done}
+        </button>
+      </div>
+      <div className="sp-hint">
+        {hasStart ? MEASURE_TEXT.hintEnd : MEASURE_TEXT.hintStart}
+        <span className="sp-mouse"> · {MEASURE_TEXT.hintMouse}</span>
+      </div>
     </div>
   );
 }

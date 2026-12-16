@@ -46,6 +46,7 @@ import {
 import { useStore, type RenderQuality, type ViewPreset } from "../state/store";
 import { actions } from "./actions";
 import { getLang, LANGUAGES, tr, type Lang } from "../core/i18n";
+import { MEASURE_TEXT } from "./measureText";
 
 /**
  * Toolbar button. With `iconOnly` the label stays in the DOM (screen readers, tests, tooltip) but is hidden visually.
@@ -256,7 +257,7 @@ export function Toolbar() {
             icon={<Pencil {...I} />}
             title={tr("Skizzieren auf Boden/Wand: Linie mit Lineal, Freihand, Rechteck; Längen direkt eintippen (B)")}
             active={ui.sketchTool !== null}
-            onClick={() => setUi({ sketchTool: ui.sketchTool ? null : "line", measureMode: false, measurePoints: [] })}
+            onClick={() => setUi({ sketchTool: ui.sketchTool ? null : "line", measureMode: false, measureStart: null })}
             testId="tb-sketch"
           />
         </div>
@@ -282,7 +283,7 @@ export function Toolbar() {
             onClick={() => setUi({ collisionEnabled: !ui.collisionEnabled })}
             testId="tb-collision"
           />
-          <Btn label={tr("Messen")} icon={<Ruler {...I} />} iconOnly title={tr("Abstand zwischen zwei angeklickten Punkten messen (M)")} active={ui.measureMode} onClick={() => setUi({ measureMode: !ui.measureMode, measurePoints: [] })} testId="tb-measure" />
+          <Btn label={MEASURE_TEXT.toolbarLabel} icon={<Ruler {...I} />} iconOnly title={MEASURE_TEXT.toolbarTitle} active={ui.measureMode} onClick={() => actions.setMeasureMode(!ui.measureMode)} testId="tb-measure" />
           <Btn label={tr("Maße")} icon={<RulerDimensionLine {...I} />} iconOnly title={tr("Fahrzeugmaßlinien ein/aus")} active={ui.showDimensions} onClick={() => setUi({ showDimensions: !ui.showDimensions })} />
         </div>
         <div className="tb-group">

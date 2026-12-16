@@ -42,7 +42,7 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
   near them are intentional until measured.
 - Joint values (drawer open/closed) are UI state and create no undo step.
 - The motion check runs on the main thread; many drawers with a fine step size can stall the UI briefly.
-- The measuring tool measures between clicked surface points, without edge snapping.
+- Measuring lines (Zollstock) are session-only: they are not saved with the project and are not undoable.
 - No in-app auto-update: the repository is private, the Tauri updater would need a public update source and a signing
   key.
 - The Gemini chat cannot work inside the claude.ai artifact (external requests are blocked there).

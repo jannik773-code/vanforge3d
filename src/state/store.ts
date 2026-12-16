@@ -2,7 +2,8 @@ import { create } from "zustand";
 import { createProject } from "../core/project";
 import { withBuiltinMaterials } from "../core/materials";
 import { migrateFloorBattens } from "../core/floorBuild";
-import type { LivingMode, Project, SceneNode } from "../core/model";
+import type { LivingMode, Project, SceneNode, Vec3 } from "../core/model";
+import type { MeasureLine } from "../core/measure";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
 import { applyMode, projectMode, splitModeEdit, isActiveInMode } from "../core/modes";
@@ -30,8 +31,10 @@ export interface UiState {
   hidden: Record<VehicleZoneToggle, boolean>;
   expert: boolean;
   theme: "dark" | "light";
+  /** Measuring tool ("Zollstock", key M): first point of the line being drawn, finished lines (session only, not saved) */
   measureMode: boolean;
-  measurePoints: { x: number; y: number; z: number }[];
+  measureStart: Vec3 | null;
+  measureLines: MeasureLine[];
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
@@ -178,7 +181,8 @@ export const useStore = create<State>((set, get) => ({
     expert: false,
     theme: "light",
     measureMode: false,
-    measurePoints: [],
+    measureStart: null,
+    measureLines: [],
     showDimensions: true,
     section: { enabled: false, axis: "y", value: 1000, flip: false },
     leftTab: "library",
