@@ -155,6 +155,7 @@ export function defaultMaterials(): Material[] {
     m("felt-bordeaux", tr("Nadelfilz bordeaux"), 220, "#6a2c34", "textile", "Filz & Teppich (Wand)", "felt", 3),
     m("felt-mustard", tr("Nadelfilz senfgelb"), 220, "#c49a3c", "textile", "Filz & Teppich (Wand)", "felt", 3),
     m("felt-terracotta", tr("Nadelfilz terrakotta"), 220, "#a95e44", "textile", "Filz & Teppich (Wand)", "felt", 3),
+    m("felt-stretch-grey", tr("4-Wege-Stretchfilz grau meliert"), 250, "#8f9195", "textile", "Filz & Teppich (Wand)", "felt-melange", 3),
     m("felt-wool", tr("Wollfilz natur meliert"), 300, "#d8cfbf", "textile", "Filz & Teppich (Wand)", "felt-melange", 5),
     m("vanliner-grey", tr("Van-Liner Teppich (dehnbar), grau"), 250, "#5b5e63", "textile", "Filz & Teppich (Wand)", "velour", 3),
     m("vanliner-black", tr("Van-Liner Teppich (dehnbar), schwarz"), 250, "#2c2d30", "textile", "Filz & Teppich (Wand)", "velour", 3),

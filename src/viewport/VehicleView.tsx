@@ -11,6 +11,7 @@ import { windowHolePatch } from "./windowModel";
 import { CargoInterior } from "./CargoInterior";
 import { CabInterior, VanExterior, vanDims } from "./VanModel";
 import { lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
+import { FELT_INLAY_ROLE } from "../core/claddingPresets";
 import { tr } from "../core/i18n";
 
 /** Ruhige, helle Fahrzeugdarstellung: Karosserie hellgrau, unbestätigte Teile warm getönt. */
@@ -126,6 +127,8 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
     return () => document.body.classList.remove("vf-no-dims");
   }, [showDims]);
   const layers = useStore((s) => s.project.layers);
+  // The felt + inlay cladding preset covers pillars and wall details with felt pieces (not a layer)
+  const feltLined = useStore((s) => s.project.nodes.some((n) => n.type === "group" && n.role === FELT_INLAY_ROLE && n.visible));
   const materials = useStore((s) => s.project.materials);
   const layerMat = (s: VehicleSolid): Material | undefined => {
     const l = layers.find((x) => x.id === s.layerId);
@@ -171,7 +174,7 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
           // Deckenverkleidung vorhanden: Dachblech mit Spriegeln liegt dahinter und würde durchragen
           hidden={layers.some((l) => l.zone === "ceiling" && l.enabled && l.visible !== false) ? { ...hidden, roof: true } : hidden}
           // Wandverkleidung vorhanden: Säulen und Original-Verkleidung liegen dahinter
-          wallLined={layers.some((l) => l.zone === "wall" && l.enabled && l.visible !== false)}
+          wallLined={feltLined || layers.some((l) => l.zone === "wall" && l.enabled && l.visible !== false)}
         />
       )}
       {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}
