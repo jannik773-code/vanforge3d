@@ -98,7 +98,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
         // Realistischer Laderaum sichtbar: Planungsquader nur noch als unsichtbare Klickfläche (Messen, Auswahl)
         <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
       ) : (
-      <meshStandardMaterial key={map ? "tex" : "plain"} onBeforeCompile={holePatch} customProgramCacheKey={() => "vf-wh"} color={color} map={map} bumpMap={tex?.bump ?? null} bumpScale={surf?.bump ?? 1} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : map && surf ? surf.roughness : 0.55} metalness={map && surf ? surf.metalness : 0} envMapIntensity={0.5} />
+      <meshStandardMaterial key={map ? "tex" : "plain"} onBeforeCompile={holePatch} customProgramCacheKey={() => "vf-wh"} color={color} map={map} normalMap={tex?.normal ?? null} roughnessMap={tex?.roughness ?? null} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : map && surf ? surf.roughness : 0.55} metalness={map && surf ? surf.metalness : 0} envMapIntensity={0.5} />
       )}
       {!ghost && s.kind !== "opening" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
       {!ghost && envelope && <Edges color="#c3b59f" threshold={15} transparent opacity={0.45} />}

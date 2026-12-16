@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useVanShape } from "./windowModel";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Grid, Html, Line, OrbitControls, OrthographicCamera, PerformanceMonitor, PerspectiveCamera, TransformControls } from "@react-three/drei";
-import { BackSide, Box3, MOUSE, NeutralToneMapping, PMREMGenerator, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { BackSide, Box3, MOUSE, NeutralToneMapping, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
 import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } from "../core/units";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
@@ -16,10 +15,15 @@ import { formatMm } from "../core/units";
 import { SketchLayer } from "./SketchLayer";
 import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
-import { FastenerBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
+import { FastenerBar, PhotoBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
+import { HdriEnvironment } from "./render/environment";
+import { Effects } from "./render/Effects";
+import { useRenderInfo } from "./render/quality";
+import { PhotoRenderer } from "./render/PhotoRenderer";
+import { SoftShadows } from "@react-three/drei";
 
 /**
  * Studio ohne Natur-Szenerie: heller Himmelsverlauf und Boden mit sichtbarem Horizont,
@@ -54,22 +58,6 @@ function StudioSky({ dark, groundY }: { dark: boolean; groundY: number }) {
       </mesh>
     </group>
   );
-}
-
-/** Prozedurale Studio-Umgebung (offline) für realistische Spiegelungen auf Metall und Holz. */
-function StudioEnvironment() {
-  const { gl, scene } = useThree();
-  useEffect(() => {
-    const pmrem = new PMREMGenerator(gl);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = env;
-    return () => {
-      scene.environment = null;
-      env.dispose();
-      pmrem.dispose();
-    };
-  }, [gl, scene]);
-  return null;
 }
 
 /** Kamera-Voreinstellungen in Fahrzeugkoordinaten (mm): Ziel = Laderaummitte */
@@ -260,6 +248,7 @@ function DevHook() {
       });
       return { tris: Math.round(tris), meshes, shadowTris: Math.round(shadowTris), ...gl.info.render, geometries: gl.info.memory.geometries };
     };
+    (window as unknown as { __vfScene?: unknown }).__vfScene = scene;
     (window as unknown as { __vfCam?: (p: number[], t: number[]) => void }).__vfCam = (p, t) => {
       const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
       camera.position.set(p[0]!, p[1]!, p[2]!);
@@ -436,6 +425,10 @@ export function Viewport() {
   const [maxDpr, setMaxDpr] = useState(1.75);
   // Software-Rendering (keine Grafikkarte): reduzierte Auflösung, damit Bedienung und Planung flüssig bleiben
   const [software, setSoftware] = useState(false);
+  const qualityPref = useStore((s) => s.ui.renderQuality);
+  const photo = useStore((s) => s.ui.photoRender);
+  const high = qualityPref === "high" || (qualityPref === "auto" && !software);
+  useEffect(() => useRenderInfo.setState({ high, software }), [high, software]);
   return (
     <div className="viewport" data-testid="viewport" onContextMenu={(e) => e.preventDefault()}>
       {geometryError && <div className="viewport-error">Fahrzeuggeometrie konnte nicht erzeugt werden: {geometryError}</div>}
@@ -472,6 +465,9 @@ export function Viewport() {
         <Animator />
         <ModeAnimator />
         <DevHook />
+        {high && !photo && <Effects interior={view === "eye"} night={night} />}
+        {high && <SoftShadows size={18} samples={10} focus={0.6} />}
+        {photo && <PhotoRenderer />}
         {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
         <SectionPlane />
         <DropBridge floorZ={floorZ} />
@@ -479,10 +475,22 @@ export function Viewport() {
           <Scenery center={sceneCenter} night={night} interior={interiorLight} />
         ) : (
           <>
-            <StudioEnvironment />
-            <hemisphereLight args={["#ffffff", "#b9b2a6", 0.3]} />
-            <directionalLight position={[3, 6, 2]} intensity={1.15} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
-            <directionalLight position={[-4, 3, -3]} intensity={0.35} />
+            {/* Studio: real outdoor HDRI for reflections and sky light, one sun for crisp but soft shadows */}
+            <HdriEnvironment name={theme === "dark" ? "night" : "sky"} intensity={theme === "dark" ? 0.35 : 0.9} rotationY={0.6} />
+            <hemisphereLight args={["#ffffff", "#b9b2a6", theme === "dark" ? 0.12 : 0.18]} />
+            <directionalLight
+              position={[3.2, 6, 2.2]}
+              intensity={theme === "dark" ? 0.5 : 1.6}
+              color="#fff4e6"
+              castShadow
+              shadow-mapSize={[2048, 2048]}
+              shadow-camera-left={-4}
+              shadow-camera-right={4}
+              shadow-camera-top={4}
+              shadow-camera-bottom={-4}
+              shadow-bias={-0.0002}
+              shadow-normalBias={0.02}
+            />
             <StudioSky dark={theme === "dark"} groundY={groundY} />
             <Grid position={[0, groundY, 0]} args={[20, 20]} cellSize={0.1} sectionSize={1} cellColor={theme === "dark" ? "#2a2f37" : "#d3d7dc"} sectionColor={theme === "dark" ? "#3d4552" : "#b4bac2"} fadeDistance={18} infiniteGrid />
           </>
@@ -496,13 +504,13 @@ export function Viewport() {
           <FastenerPlacer />
         </group>
         <SelectionGizmo />
-        <GizmoHelper alignment="bottom-right" margin={[70, 70]}>
+        <GizmoHelper alignment="bottom-right" margin={[70, 70]} renderPriority={(high && !photo) || photo ? 2 : 1}>
           <GizmoViewport axisColors={["#d9534f", "#3aa76d", "#2f6fe0"]} labels={["X", "Z", "−Y"]} labelColor="#fff" />
         </GizmoHelper>
       </Canvas>
       <SketchPalette />
       <FastenerBar />
-      <VehicleControls />
+      {photo ? <PhotoBar /> : <VehicleControls />}
       <div className="axis-legend">
         X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte
       </div>

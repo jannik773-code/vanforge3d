@@ -7,6 +7,21 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ## [Unreleased]
 
+### Added
+- **Photo render** ("Foto rendern"): progressive path tracing of the current view (three-gpu-pathtracer) with real
+  indirect light, soft shadows and reflections; save the result as PNG.
+- **Photographed surface textures**: CC0 PBR scans (ambientCG) with colour, normal and roughness maps for wood,
+  plywood, felt, fabrics, leather, cork, stone, metal, plastics and Armaflex; tinted to the chosen material colour.
+- **Graphics quality** setting (automatic / high / fast), remembered locally.
+
+### Changed
+- Viewport rendering: HDRI image-based lighting in the studio, ambient occlusion (N8AO), soft contact-hardening
+  shadows, filmic tone mapping, bloom and SMAA; furniture without CAD outlines in high quality (outlines stay for
+  selection and conflicts).
+- Procedural finishes now produce normal and roughness maps instead of bump maps.
+- New toolbar: two compact rows with icons, segmented controls for day/night, tools and side panels, visibility
+  chips; floating glass panels in the viewport.
+
 ## [0.2.0] - 2026-12-14
 
 First tagged release. Bundles everything built since 0.1.0 (pull requests #1–#12).

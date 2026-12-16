@@ -18,16 +18,14 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
-  PMREMGenerator,
   type PointLight,
   RepeatWrapping,
   ShaderMaterial,
   SRGBColorSpace,
-  type Texture,
   Vector2,
   Vector3,
 } from "three";
-import { EXRLoader } from "three/examples/jsm/loaders/EXRLoader.js";
+import { HdriEnvironment } from "../render/environment";
 import { fbm, ridged, rng, smoothstep, vnoise } from "./noise";
 import { dirtMask, FIRE, LAKE, terrainHeight } from "./layout";
 import { Forest, GrassField } from "./Vegetation";
@@ -43,47 +41,6 @@ import { Forest, GrassField } from "./Vegetation";
 
 const noRaycast = () => null;
 const SKY_R = 2400;
-
-// ---------------------------------------------------------------- Umgebungslicht (HDRI)
-
-const hdriCache = new Map<string, Promise<Texture>>();
-function loadHdri(name: "forest" | "night"): Promise<Texture> {
-  let p = hdriCache.get(name);
-  if (!p) {
-    const mod = name === "forest" ? import("@pmndrs/assets/hdri/forest.exr.js") : import("@pmndrs/assets/hdri/night.exr.js");
-    p = mod.then((m) => new EXRLoader().loadAsync((m as { default: string }).default));
-    hdriCache.set(name, p);
-  }
-  return p;
-}
-
-function HdriEnvironment({ night }: { night: boolean }) {
-  const { gl, scene } = useThree();
-  useEffect(() => {
-    let disposed = false;
-    let env: Texture | null = null;
-    const pmrem = new PMREMGenerator(gl);
-    loadHdri(night ? "night" : "forest")
-      .then((tex) => {
-        if (disposed) return;
-        env = pmrem.fromEquirectangular(tex).texture;
-        scene.environment = env;
-        scene.environmentIntensity = night ? 0.16 : 0.85;
-        // Panorama so drehen, dass die hellste Stelle grob zur Sonne passt
-        scene.environmentRotation.set(0, night ? 0 : -1.1, 0);
-      })
-      .catch(() => {
-        /* ohne HDRI bleibt das Licht aus Sonne und Himmel */
-      });
-    return () => {
-      disposed = true;
-      if (env && scene.environment === env) scene.environment = null;
-      env?.dispose();
-      pmrem.dispose();
-    };
-  }, [gl, scene, night]);
-  return null;
-}
 
 // ---------------------------------------------------------------- Himmel
 
@@ -713,7 +670,7 @@ function Atmosphere({ night }: { night: boolean }) {
 export function Scenery({ center, night, interior }: { center: Vector3; night: boolean; interior: Vector3 }) {
   return (
     <group>
-      <HdriEnvironment night={night} />
+      <HdriEnvironment name={night ? "night" : "forest"} intensity={night ? 0.16 : 0.85} rotationY={night ? 0 : -1.1} />
       <Atmosphere night={night} />
       <group position={center}>
         <SkyDome sunDir={SUN_DIR} moonDir={MOON_DIR} night={night} />
