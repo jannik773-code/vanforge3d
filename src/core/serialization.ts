@@ -77,7 +77,15 @@ const part = z.object({
   mount: z.literal("body").optional(),
   fastenerId: z.string().optional(),
 });
-const group = z.object({ ...base, type: z.literal("group"), generator: cabinetParamsSchema.optional(), joint: joint.optional(), role: z.string().optional() });
+export const furnitureParamsSchema = z.object({
+  kind: z.literal("furniture"),
+  type: z.enum(["slatBed", "wheelArchCabinet", "coolerPullout", "storageBench", "rearKitchen", "campBox"]),
+  values: z.record(z.string(), z.number().finite()),
+  materialId: z.string(),
+  accentMaterialId: z.string().optional(),
+  productId: z.string().optional(),
+});
+const group = z.object({ ...base, type: z.literal("group"), generator: cabinetParamsSchema.optional(), furniture: furnitureParamsSchema.optional(), joint: joint.optional(), role: z.string().optional() });
 
 const sketch = z.object({
   id: z.string(),

@@ -1,4 +1,5 @@
 import { generateCabinet } from "../core/generators";
+import { furnitureType, generateFurniture } from "../core/furnitureKit";
 import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS } from "../core/materials";
 import { GLUE_LABEL, type GlueSurface } from "../core/glue";
 import type { Axis, CabinetParams, GroupNode, PartNode, Project, SceneNode, Transform } from "../core/model";
@@ -289,6 +290,41 @@ function PartEditor({ node, project, expert, generated }: { node: PartNode; proj
   );
 }
 
+/** Kit furniture in the properties panel: key values and the way back into the workbench. */
+function FurnitureSummary({ node }: { node: GroupNode }) {
+  const setUi = useStore((s) => s.setUi);
+  const materials = useStore((s) => s.project.materials);
+  const res = generateFurniture(node, node.furniture!, () => "", { materials });
+  return (
+    <section data-testid="furniture-summary">
+      <div className="presets cab-actions">
+        <button disabled={node.locked} onClick={() => setUi({ dialog: "workbench", workbenchTarget: node.id, workbenchType: null })} data-testid="furniture-open-workbench">
+          {tr("✎ In der Werkbank bearbeiten")}
+        </button>
+      </div>
+      <div className="kv">
+        <span>{tr("Außenmaß")}</span>
+        <b>
+          {fmtNum(res.envelope.x, 1)} × {fmtNum(res.envelope.y, 1)} × {fmtNum(res.envelope.z, 1)} mm
+        </b>
+      </div>
+      {res.metrics.slice(0, 4).map((m) => (
+        <div key={m.key} className="kv">
+          <span>{m.label}</span>
+          <b>{m.unit ? `${fmtNum(m.value, m.digits ?? 0)} ${m.unit}` : (m.hint ?? "")}</b>
+        </div>
+      ))}
+      {res.issues
+        .filter((i) => i.level !== "info")
+        .map((i) => (
+          <div key={i.message} className={`issue ${i.level}`}>
+            {i.message}
+          </div>
+        ))}
+    </section>
+  );
+}
+
 function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
   const commit = useStore((s) => s.commit);
   const materials = useStore((s) => s.project.materials);
@@ -555,7 +591,7 @@ export function RightPanel() {
             </label>
             <div className="kv">
               <span>{tr("Typ")}</span>
-              <b>{primary.type === "part" ? (primary.category === "panel" ? tr("Holzplatte") : primary.fastenerId ? tr("Befestiger") : primary.category === "hardware" ? tr("Beschlag") : tr("Körper")) : primary.joint ? tr("Bewegliche Baugruppe") : primary.generator ? tr("Parametrisches Möbel") : tr("Baugruppe")}</b>
+              <b>{primary.type === "part" ? (primary.category === "panel" ? tr("Holzplatte") : primary.fastenerId ? tr("Befestiger") : primary.category === "hardware" ? tr("Beschlag") : tr("Körper")) : primary.joint ? tr("Bewegliche Baugruppe") : primary.furniture ? furnitureType(primary.furniture.type).label : primary.generator ? tr("Parametrisches Möbel") : tr("Baugruppe")}</b>
             </div>
             {primary.locked && <p className="hint">{tr("Gesperrt – zum Bearbeiten im Projektbaum entsperren.")}</p>}
             {primary.type === "part" && primary.fastenerId && <FastenerEditor node={primary} project={project} />}
@@ -567,6 +603,7 @@ export function RightPanel() {
             {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && !(primary.type === "part" && primary.fastenerId) && <TransformEditor node={primary} expert={expert} />}
             {primary.type === "part" && !primary.fastenerId && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
             {primary.type === "group" && primary.generator && <CabinetEditor node={primary} expert={expert} />}
+            {primary.type === "group" && primary.furniture && <FurnitureSummary node={primary} />}
             {jointNode && <JointEditor node={jointNode} expert={expert} motion={motion.find((m) => m.jointId === jointNode!.id)} />}
             <DayNightEditor node={primary} jointNode={jointNode} />
             {drawerJoints.map((d) => (
