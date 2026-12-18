@@ -9,16 +9,18 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
   realistic interior from the owner's photos. Contours are still estimated until measured.
 - **Phase 3 – Furniture:** mostly. Parametric cabinets, groups, materials, free panel cuts, fasteners, collision check.
 - **Phase 4 – Mechanics:** core. Linear and rotary joints, drawers, motion check, day/night positions.
-- **Phase 5 – Manufacturing:** partly. BOM, cut list, weight, power, registration check, build instructions PDF.
+- **Phase 5 – Manufacturing:** mostly. BOM, optimised cut list with offcuts, weight and axle loads, costs (target vs
+  actual), power, registration check, build manual PDF with exploded views and assembly steps, screws and fittings
+  list.
 
 ## Next steps
 
 1. Measure the real vehicle (list in [vehicle-data.md](vehicle-data.md#4-measurements-to-take-measurement-assistant))
    and enter the values in the measurement assistant.
 2. Test save/open (acceptance test A) and calibration (D) in the Windows app UI.
-3. Assembly mode (phase 5): `AssemblyStep { parts, from, to, duration, description, fasteners, tools, dependsOn }` in
-   `src/core/model.ts`, order suggested by the cabinet generator (bottom → sides → back → top → slides → drawers),
-   timeline with play/pause/scrubbing in a new `src/ui/AssemblyPanel.tsx`.
+3. Assembly mode (phase 5): the order per piece of furniture, exploded views and a 2D step player exist
+   (`core/assembly.ts`, `ui/AssemblyViewer.tsx`, PDF manual). Next: the same stages as an animation in the 3D
+   viewport, and custom order/notes per stage stored in the project.
 
 ## Smart build assistant (roadmap)
 
@@ -57,7 +59,10 @@ Planned next steps, in this order:
    paths (moving figures through the van), a seated figure at the hob for inside kitchens.
 7. **Build comparison:** done (`core/versions.ts`, Planning → "⇄ Varianten"): named versions in the project file,
    measured with the generator engine and the cost planner, weighted scores, strengths/weaknesses.
-   **Cut optimisation and step-by-step build manual** (extends cut list and instructions PDF): next.
+   **Cut optimisation and step-by-step build manual:** done (multi-strategy packing with offcuts in
+   `core/cutlist.ts`; `core/assembly.ts` for stages, exploded offsets and isometric drawings; screws and fittings list
+   in `core/instructions.ts`; manual pages in `io/pdf.ts`). Next: drilling templates 1:1 for placed fasteners and
+   hinge/slide positions, exploded view in the 3D viewport.
 8. **Cost planner and weight manager:** done (`core/costs.ts`, Planning → "€ Kosten"; `lateralBalance`/`savingIdeas`
    in `core/weight.ts`). Next: own prices per material in the UI (data model exists), receipts as attachments.
 9. Later: product library with real dimensions and prices, electrics planner (cable routes), insulation planner.
@@ -74,7 +79,7 @@ Planned next steps, in this order:
 | Geometry | Cylinders, tubes, profiles, bevel cuts, CSG |
 | Mechanics | UI for custom joints (hinges/flaps); mouse drag only for linear slides |
 | Groups | Reusable group library across projects; mirroring creates no left/right variants |
-| Assembly | Assembly mode, assembly animation, exploded view |
+| Assembly | Exploded view and assembly animation in the 3D viewport (2D isometric player and PDF exist), drilling templates |
 | Material | Editor for custom materials and prices in the UI (data model exists) |
 | Export | STL, OBJ, dimensioned views; STEP only with a real CAD kernel |
 | Project | Opening a project by double-clicking the file (association registered, start argument not yet read) |

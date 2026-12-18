@@ -8,6 +8,17 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Build manual with step-by-step assembly** (Planning → "Bauanleitung"). Every piece of furniture gets numbered
+  positions and an assembly order in stages (base, frame, sides, dividers, back, shelves, top, fittings, drawers,
+  fronts, handles, cushions, appliances). A player shows the exploded view with position balloons and then each
+  stage as an isometric drawing: earlier stages assembled, the new parts highlighted and flying in, later ones pale;
+  play/pause or step through. Parts list per piece with positions, part numbers, dimensions and material. A screws
+  and fittings list collects placed fasteners (exact count, pack size), modelled fittings (slides, hinges, handles)
+  and the estimated consumables of every build step. The PDF is now a build manual: per piece an exploded drawing,
+  the parts table and every stage with its drawing, plus the screws and fittings list.
+- **Better cut optimisation:** the cut plan tries twelve combinations of piece order and placement rule and keeps
+  the one with the fewest sheets and the largest reusable rest piece. Offcuts (from 10 cm wide) are drawn dashed with
+  their size on the plans, in the app and in the PDF.
 - **Project versions and build comparison** (Planning → "⇄ Varianten"). Save the current build as a named version
   (stored in the project file, loading a preset keeps them), load a version back (Ctrl+Z undoes it) and compare any
   versions with the current state side by side: top view by day and night, weighted scores (same criteria and

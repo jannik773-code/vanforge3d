@@ -712,3 +712,19 @@ input.text.wide { flex: 1; min-width: 260px; }
 .cmp-weaknesses { color: var(--err); }
 .compare .gen-plans { grid-template-columns: 1fr; }
 .compare .gen-plan { max-height: 150px; }
+
+/* Assembly player */
+.assembly { margin-bottom: 14px; }
+.assembly-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.assembly-head .seg { margin: 0; }
+.assembly-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
+.assembly-svg { width: 100%; height: 380px; background: var(--panel2); border-radius: 10px; }
+.assembly-stages { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.assembly-stages button { width: 100%; text-align: left; border: none; background: none; padding: 3px 6px; border-radius: 6px; font-size: 12.5px; }
+.assembly-stages li.active button { background: #f5a3281f; box-shadow: inset 3px 0 0 #f59628; font-weight: 600; }
+.assembly-stages li.done button { color: var(--muted); }
+.assembly-text { font-size: 12.5px; line-height: 1.45; margin-top: 8px; }
+.assembly-parts summary { cursor: pointer; font-size: 12.5px; margin: 6px 0; }
+.iso-balloon text { font-family: inherit; fill: #1f2329; }
+.sheet-offcut { fill: none; stroke: #6b7280; stroke-dasharray: 12 8; stroke-width: 3; }
+.sheet-offcut-text { fill: #6b7280; font-size: 30px; }
