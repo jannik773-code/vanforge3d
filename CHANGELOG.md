@@ -8,6 +8,13 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Phone and tablet use (touch).** On a phone the browser version switches to a compact layout: the 3D view fills
+  the screen, library, properties and a menu with all tools open as bottom sheets, and a bar for the selection offers
+  rotate 90°, duplicate, focus, delete and a height switch. Gestures: one finger turns the view, two fingers zoom and
+  pan, a tap selects, press and hold then drag moves furniture or pulls a drawer (with the height switch: up and
+  down). Phones render at a lower pixel ratio without post-processing and contact shadow, start without the workshop
+  hall and the dimension labels, and the portrait view steps back so the whole van fits. Added to the home screen
+  (Safari: Share → Add to Home Screen) the app opens full screen with its own icon.
 - **Storage & inventory panel** ("Stauraum" in the toolbar, key H). The storage analysis measures the build on a
   4 cm grid in day and night mode: storage in litres per compartment, how it is reached (drawer, flap, lid, open
   side), what is deeper than arm's reach or has no access at all, what the made bed blocks at night, drawers that

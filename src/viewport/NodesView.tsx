@@ -13,6 +13,8 @@ import { useStore } from "../state/store";
 import { WindowModel } from "./windowModel";
 import { FastenerModel } from "./fastenerModel";
 import { findFastener } from "../core/fasteners";
+import { useDevice } from "../state/device";
+import { LONG_PRESS_MS, classifyTouchHold } from "../core/touch";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
 import { tr } from "../core/i18n";
 
@@ -22,7 +24,7 @@ interface Ctx {
   materials: Map<string, Material>;
   selection: Set<string>;
   collided: Set<string>;
-  /** Knoten-ID → Eltern-ID */
+  /** Node id → parent id */
   parents: Map<string, string | null>;
 }
 
@@ -33,7 +35,7 @@ function jointPosition(n: GroupNode): [number, number, number] {
   return [(j.axis.x / l) * j.value, (j.axis.y / l) * j.value, (j.axis.z / l) * j.value];
 }
 
-/** Nächster Vorfahre (inkl. selbst) mit Gelenk */
+/** Nearest ancestor (including itself) with a joint */
 function jointAncestor(id: string): GroupNode | null {
   const nodes = useStore.getState().project.nodes;
   let cur = nodes.find((n) => n.id === id);
@@ -83,14 +85,14 @@ const PartMesh = memo(function PartMesh({ node, ctx }: { node: PartNode; ctx: Ct
   return <BoxPart node={node} ctx={ctx} />;
 });
 
-/** Schraube, Niete, Einnietmutter … maßstäblich (nicht als Quader) */
+/** Screw, rivet, rivet nut … to scale (not as a box) */
 function FastenerPart({ node, ctx }: { node: PartNode; ctx: Ctx }) {
   const onPointerDown = usePartPointer(node);
   const spec = findFastener(node.fastenerId)!;
   return <FastenerModel spec={spec} nodeId={node.id} selected={ctx.selection.has(node.id) || isAncestorSelected(node, ctx)} onPointerDown={onPointerDown} />;
 }
 
-/** Gesetzte Befestiger leuchten mit, wenn das Bauteil bzw. die Baugruppe gewählt ist, auf dem sie sitzen */
+/** Placed fasteners light up together with the selected part or assembly they sit on */
 function isAncestorSelected(node: PartNode, ctx: Ctx): boolean {
   if (ctx.selection.size === 0) return false;
   let pid = node.parentId;
@@ -115,7 +117,7 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [node.size.x, node.size.y, node.size.z, node.thicknessAxis, node.grain, node.id, look, shaped ? node.cut : null],
   );
-  // Zuschnitt: Geometrie liegt schon in 0 … size, Quader ist mittig
+  // Cut part: the geometry already spans 0 … size, a box is centred
   const meshPos: [number, number, number] = shaped ? [0, 0, 0] : [node.size.x / 2, node.size.y / 2, node.size.z / 2];
   useEffect(() => () => geometry.dispose(), [geometry]);
   const tex = useMemo(() => texturesFor(look, color), [look, color]);
@@ -124,7 +126,7 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
   // High quality: light and ambient occlusion show the edges, CAD outlines only for selection and conflicts
   const high = useRenderInfo((s) => s.high);
   if (product?.kind === "window") {
-    // Fenster: eigenes Modell an der Außenhaut; der Quader bleibt unsichtbar als Griff zum Auswählen/Verschieben
+    // Window: own model in the outer skin; the box stays invisible as a handle for selecting/moving
     return (
       <WindowModel node={node} selected={selected || collided}>
         <mesh position={[node.size.x / 2, node.size.y / 2, node.size.z / 2]} geometry={geometry} onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
@@ -206,34 +208,40 @@ function quatFromAxisAngle(a: Vector3, ang: number): [number, number, number, nu
 }
 
 /**
- * Zeigerlogik eines Bauteils:
+ * Pointer logic of a part:
  *  - measuring tool active: ignored (MeasureTool handles the clicks)
- *  - Teil gehört zu einem Gelenk: Ziehen bewegt das Gelenk entlang seiner Achse (begrenzt),
- *    Klick auf den Griff öffnet/schließt animiert
- *  - sonst Klick: Auswahl der Baugruppe; Doppelklick bzw. Alt-Klick: Einzelteil; Strg: Mehrfachauswahl
- *  - Verschieben (Möbel bzw. Schublade ziehen) nur mit der RECHTEN Maustaste; mit links gezogen dreht die Kamera
+ *  - part belongs to a joint: dragging moves the joint along its axis (clamped), a click on the handle
+ *    opens/closes it with an animation
+ *  - otherwise a click selects the assembly; double click or Alt-click selects the single part; Ctrl adds
+ *  - moving (dragging furniture or a drawer) only with the RIGHT mouse button; a left drag orbits the camera.
+ *    On touch screens a long press picks the part up instead, and a swipe orbits the camera.
  */
 function usePartPointer(node: PartNode) {
   const { camera, gl, controls } = useThree();
   return useCallback(
     (e: ThreeEvent<PointerEvent>) => {
       if (e.button !== 0 && e.button !== 2) return;
-      if (useStore.getState().ui.sketchTool) return; // Zeichenmodus: Klicks gehören dem Zeichenwerkzeug
-      if (useStore.getState().ui.fastenerTool) return; // Befestiger setzen: Klicks gehören dem Setzwerkzeug
+      if (useStore.getState().ui.sketchTool) return; // sketch mode: clicks belong to the sketch tool
+      if (useStore.getState().ui.fastenerTool) return; // placing fasteners: clicks belong to the placing tool
       if (useStore.getState().ui.measureMode) return; // measuring tool picks its points itself (MeasureTool)
-      const rightButton = e.button === 2;
+      const touch = e.pointerType === "touch";
+      // A finger picks a part up after a long press; until then (or if it swipes) it orbits the camera
+      let rightButton = e.button === 2;
       e.stopPropagation();
       partPointer.lastTimeStamp = e.nativeEvent.timeStamp;
       const st = useStore.getState();
       const joint = jointAncestor(node.id);
+      const pointerId = e.nativeEvent.pointerId;
       const startX = e.nativeEvent.clientX;
       const startY = e.nativeEvent.clientY;
+      const startPoint = e.point.clone();
+      const startEvent = { ctrlKey: e.nativeEvent.ctrlKey, shiftKey: e.nativeEvent.shiftKey, metaKey: e.nativeEvent.metaKey };
       let moved = false;
       let dragSetup: null | { axisWorld: Vector3; plane: Plane; startHit: Vector3; startValue: number; mmPerWorld: number } = null;
       const ctrl = controls as unknown as { enabled: boolean } | null;
       const rect = gl.domElement.getBoundingClientRect();
       const raycaster = new Raycaster();
-      /** Zugebene: waagerecht (Boden) oder senkrecht zur Kamera-Blickrichtung (Höhe). */
+      /** Drag plane: horizontal (floor) or facing the camera's view direction (height). */
       const dragPlane = (vertical: boolean, through: Vector3): Plane => {
         let normal = new Vector3(0, 1, 0);
         if (vertical) {
@@ -250,43 +258,80 @@ function usePartPointer(node: PartNode) {
         raycaster.setFromCamera(ndc, camera);
         return raycaster.ray.intersectPlane(plane, new Vector3());
       };
-      // Strg (oder Umschalt) + rechte Maustaste: ganze Baugruppe in der Höhe verschieben – auch wenn eine Schublade getroffen wurde
-      const heightKey = (ev: { ctrlKey: boolean; shiftKey: boolean; metaKey: boolean }) => ev.ctrlKey || ev.metaKey || ev.shiftKey;
-      const wantHeight = rightButton && heightKey(e.nativeEvent);
-      if (rightButton && !wantHeight && joint && joint.joint!.type === "prismatic" && !node.locked) {
-        const obj = objectRegistry.get(joint.id);
-        if (obj) {
-          obj.updateWorldMatrix(true, false);
-          const j = joint.joint!;
-          const axisWorld = new Vector3(j.axis.x, j.axis.y, j.axis.z).transformDirection(obj.matrixWorld);
-          const mmPerWorld = 1 / obj.matrixWorld.getMaxScaleOnAxis();
-          const camDir = new Vector3();
-          camera.getWorldDirection(camDir);
-          const side = new Vector3().crossVectors(axisWorld, camDir);
-          let normal = new Vector3().crossVectors(axisWorld, side).normalize();
-          if (normal.lengthSq() < 1e-8) normal = camDir.clone().negate();
-          const plane = new Plane().setFromNormalAndCoplanarPoint(normal, e.point.clone());
-          dragSetup = { axisWorld, plane, startHit: e.point.clone(), startValue: j.value, mmPerWorld };
-        }
-      }
-      // Freies Verschieben: Ziehen auf einem Möbel (nicht Schublade) verschiebt die ganze Baugruppe
-      // auf der Bodenebene mit Fangraster; mit gedrückter Strg- oder Umschalttaste in der Höhe.
-      // Die Taste darf auch während des Ziehens gedrückt/losgelassen werden.
+      // Ctrl (or Shift) + right mouse button, or the height switch on touch screens: move the whole assembly up and
+      // down, even when a drawer was hit
+      const heightKey = (ev: { ctrlKey: boolean; shiftKey: boolean; metaKey: boolean }) => ev.ctrlKey || ev.metaKey || ev.shiftKey || useDevice.getState().heightDrag;
       let moveSetup: null | { id: string; obj: Object3D; start: Vec3; plane: Plane; startHit: Vector3; vertical: boolean } = null;
-      if (rightButton && !dragSetup) {
-        const topId = topLevel(node.id);
-        const top = st.project.nodes.find((n) => n.id === topId);
-        const obj = objectRegistry.get(topId);
-        if (top && !top.locked && obj && !hasLockedAncestor(node.id)) {
-          const vertical = wantHeight;
-          const plane = dragPlane(vertical, e.point.clone());
-          moveSetup = { id: topId, obj, start: { ...top.transform.position }, plane, startHit: e.point.clone(), vertical };
+      const pickUp = () => {
+        const wantHeight = heightKey(startEvent);
+        if (!wantHeight && joint && joint.joint!.type === "prismatic" && !node.locked) {
+          const obj = objectRegistry.get(joint.id);
+          if (obj) {
+            obj.updateWorldMatrix(true, false);
+            const j = joint.joint!;
+            const axisWorld = new Vector3(j.axis.x, j.axis.y, j.axis.z).transformDirection(obj.matrixWorld);
+            const mmPerWorld = 1 / obj.matrixWorld.getMaxScaleOnAxis();
+            const camDir = new Vector3();
+            camera.getWorldDirection(camDir);
+            const side = new Vector3().crossVectors(axisWorld, camDir);
+            let normal = new Vector3().crossVectors(axisWorld, side).normalize();
+            if (normal.lengthSq() < 1e-8) normal = camDir.clone().negate();
+            const plane = new Plane().setFromNormalAndCoplanarPoint(normal, startPoint.clone());
+            dragSetup = { axisWorld, plane, startHit: startPoint.clone(), startValue: j.value, mmPerWorld };
+          }
         }
+        // Free move: dragging a piece of furniture (not a drawer) moves the whole assembly on the floor plane with
+        // grid snapping; with Ctrl or Shift held, in height. The key may be pressed or released while dragging.
+        if (!dragSetup) {
+          const topId = topLevel(node.id);
+          const top = st.project.nodes.find((n) => n.id === topId);
+          const obj = objectRegistry.get(topId);
+          if (top && !top.locked && obj && !hasLockedAncestor(node.id)) {
+            const plane = dragPlane(wantHeight, startPoint.clone());
+            moveSetup = { id: topId, obj, start: { ...top.transform.position }, plane, startHit: startPoint.clone(), vertical: wantHeight };
+          }
+        }
+        // Right mouse button on a movable part: lock the camera right away
+        if ((dragSetup || moveSetup) && ctrl) ctrl.enabled = false;
+      };
+      if (rightButton) pickUp();
+      let holdTimer: ReturnType<typeof setTimeout> | null = null;
+      let orbiting = false;
+      const cancelHold = () => {
+        if (holdTimer) clearTimeout(holdTimer);
+        holdTimer = null;
+      };
+      if (touch && !rightButton) {
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          if (orbiting || moved) return;
+          rightButton = true;
+          pickUp();
+          if (dragSetup || moveSetup) {
+            if (moveSetup) useStore.getState().select([moveSetup.id]);
+            navigator.vibrate?.(12);
+          }
+        }, LONG_PRESS_MS);
       }
-      // Rechte Maustaste auf einem verschiebbaren Teil: Kamera-Verschieben sofort sperren
-      if ((dragSetup || moveSetup) && ctrl) ctrl.enabled = false;
+      // A second finger (pinch) during the long press belongs to the camera
+      const onOtherDown = (ev: PointerEvent) => {
+        if (ev.pointerId === pointerId) return;
+        cancelHold();
+        orbiting = true;
+      };
       let lastPos: Vec3 | null = null;
       const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        if (holdTimer && classifyTouchHold(0, Math.hypot(ev.clientX - startX, ev.clientY - startY)) === "orbit") {
+          // The finger swiped before the long press: a camera orbit, not a pick-up
+          cancelHold();
+          orbiting = true;
+        }
+        if (orbiting) {
+          moved = true;
+          return;
+        }
+        if (holdTimer) return;
         if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
           moved = true;
           if (moveSetup) useStore.getState().select([moveSetup.id]);
@@ -294,7 +339,7 @@ function usePartPointer(node: PartNode) {
         if (moved && moveSetup) {
           const vertical = heightKey(ev);
           if (vertical !== moveSetup.vertical) {
-            // Modus gewechselt: von der aktuellen Lage aus mit neuer Ebene weiterziehen
+            // Mode switched: keep dragging from the current position on the new plane
             const here = hitAt(ev.clientX, ev.clientY, moveSetup.plane);
             if (here) {
               if (lastPos) moveSetup.start = lastPos;
@@ -324,8 +369,12 @@ function usePartPointer(node: PartNode) {
         }
       };
       const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        cancelHold();
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("pointerdown", onOtherDown);
         if (ctrl) ctrl.enabled = true;
         if (moved) {
           if (moveSetup && lastPos) {
@@ -353,7 +402,7 @@ function usePartPointer(node: PartNode) {
         }
         const additive = ev.ctrlKey || ev.metaKey || ev.shiftKey;
         const top = topLevel(node.id);
-        // zweiter Klick auf bereits gewählte Baugruppe bzw. Alt-Klick wählt das Einzelteil
+        // a second click on an already selected assembly, or Alt-click, selects the single part
         const single = ev.altKey || ev.detail >= 2 || s.selection.includes(top) || s.selection.includes(node.id);
         let target = single ? node.id : top;
         if (single && joint && !s.selection.includes(joint.id) && s.selection.includes(top) && !ev.altKey) target = joint.id;
@@ -361,6 +410,8 @@ function usePartPointer(node: PartNode) {
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("pointerdown", onOtherDown);
     },
     [node, camera, gl, controls],
   );
@@ -391,7 +442,7 @@ export function NodesView() {
   );
 }
 
-/** Von der Analyse gesetzte Liste kollidierender Bauteile (für die Einfärbung). */
+/** List of colliding parts set by the analysis (for highlighting). */
 export const useCollisionHighlight = create<{ ids: string[]; set: (ids: string[]) => void }>((set) => ({ ids: [], set: (ids) => set({ ids }) }));
 function useCollidedIds() {
   return useCollisionHighlight((s) => s.ids);

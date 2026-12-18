@@ -102,6 +102,8 @@ export function CameraNav({ groundY, cargoFloorY, roofY, footprint }: { groundY:
       const ctrl = controls as unknown as Orbit | null;
       if (!ctrl || isOrtho(camera)) return;
       e.preventDefault();
+      // On touch devices OrbitControls zoom is on for the pinch; a wheel (trackpad, mouse) stays ours
+      e.stopImmediatePropagation();
       // Trackpads send many small steps, mouse wheels few big ones
       const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
       const notches = Math.max(-3, Math.min(3, px / 100));
@@ -137,10 +139,11 @@ export function CameraNav({ groundY, cargoFloorY, roofY, footprint }: { groundY:
       ctrl.update();
     };
     probeCenter.current = () => castFrom(0, 0, pending.current);
-    el.addEventListener("wheel", onWheel, { passive: false });
+    // Capture phase: runs before the OrbitControls listener on the same element
+    el.addEventListener("wheel", onWheel, { passive: false, capture: true });
     el.addEventListener("pointerdown", onPointerDown, { capture: true });
     return () => {
-      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("wheel", onWheel, { capture: true });
       el.removeEventListener("pointerdown", onPointerDown, { capture: true });
     };
   }, [camera, gl, controls, scene, footprint, cargoFloorY, roofY]);

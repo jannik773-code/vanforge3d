@@ -11,6 +11,7 @@ import { stepsFor, animationLength } from "../core/modeAnimation";
 import { indexNodes } from "../core/transforms";
 import { modePlayback, type PlaybackItem } from "./modePlayback";
 import { tr } from "../core/i18n";
+import { startupBudget, useDevice } from "./device";
 
 export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
@@ -169,7 +170,7 @@ function writePref(key: string, value: boolean) {
 }
 let toastId = 0;
 
-/** Ansichts-Einstellungen, die einen Neustart/Neuladen der Seite überleben (nicht Teil des Projekts). */
+/** View settings that survive a restart or page reload (not part of the project). */
 const VIEW_PREFS_KEY = "vanforge.viewPrefs";
 const VIEW_PREF_FIELDS = ["showDimensions", "hidden", "xray", "expert", "bodyTransparency"] as const;
 type ViewPrefs = Partial<Pick<UiState, (typeof VIEW_PREF_FIELDS)[number]>>;
@@ -209,7 +210,8 @@ export const useStore = create<State>((set, get) => ({
     measureMode: false,
     measureStart: null,
     measureLines: [],
-    showDimensions: true,
+    // Phones: the dimension labels would cover most of the small view
+    showDimensions: !useDevice.getState().compact,
     section: { enabled: false, axis: "y", value: 1000, flip: false },
     leftTab: "library",
     dialog: null,
@@ -222,7 +224,7 @@ export const useStore = create<State>((set, get) => ({
     slideDoorOpen: false,
     rearDoorOpen: false,
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
-    scenery: readPref("vanforge.scenery", true),
+    scenery: readPref("vanforge.scenery", startupBudget.workshopDefault),
     windowsOpen: false,
     modeSplit: readPref("vanforge.modeSplit", false),
     chatOpen: readPref("vanforge.chatOpen", false),
