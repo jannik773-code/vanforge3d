@@ -31,12 +31,14 @@ Planned next steps, in this order:
    cooler pull-out, storage bench, removable modules) with parameters; changing e.g. the bed width regenerates all
    parts, slats, braces and cut sizes. With it the generator can vary dimensions and combine modules into new layouts
    instead of choosing among presets.
-2. **Storage analysis:** heatmap of the voxel grid the generator already computes (well used / improvable / wasted),
-   litres per compartment, reachability by day and night, suggestions for drawers and wheel-arch lockers.
+2. ~~**Storage analysis**~~ – done: `core/storage.ts`, panel "Stauraum" (heat map, compartments, reach by day and
+   night, unused cavities with suggestions).
 3. **Dynamic function check:** also check the day ↔ night conversion animation (moved parts, not only joints) along
    its path; access to the cab at night; service openings.
-4. **Inventory planning:** list of things to take (size, weight, how often needed); suggest where each goes, frequent
-   items within reach; check that the real gear fits the drawers.
+4. ~~**Inventory planning**~~ – done: `core/inventory.ts`, tab "Inventar" (items saved in `planning.inventory`,
+   packed into the reachable storage, reasons for items that fit nowhere). Next: feed the packed items into the
+   weight and axle-load calculation instead of the fixed load entries; let the generator score concepts by how much
+   of the inventory they take.
 5. **AI build advisor** in the editor: works on the project through the engine, shows changes as a preview to accept or
    discard.
 6. **Everyday simulation** (day, night, cooking, dog modes) with scale figures of the travellers and the dog.

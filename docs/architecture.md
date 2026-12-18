@@ -24,6 +24,9 @@ src/
     fasteners.ts, products.ts, materials.ts                                     Catalogues
     modes.ts, modeAnimation.ts   Day/night layouts and conversion animation
     buildGenerator.ts  Requirements → measured, scored and checked layout concepts (storage voxels, function checks)
+    storage.ts         Storage analysis: voxel classes (storage / open space / pockets), access and reach by day and
+                       night, compartments with packing boxes, unused cavities, heat map
+    inventory.ts       Inventory (things to take along) and packing them into the reachable storage
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
   examples/    Example project, build presets, presets as generator candidates (concepts.ts)

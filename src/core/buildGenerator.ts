@@ -177,7 +177,7 @@ const scale = (v: number, lo: number, hi: number) => Math.round(100 * clamp01((v
 /* Geometry helpers                                                                                             */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-interface WBox {
+export interface WBox {
   node: PartNode;
   topId: string;
   min: Vector3;
@@ -185,7 +185,7 @@ interface WBox {
 }
 
 /** World AABBs of the parts active in `mode` (the project must already be in that mode). */
-function worldBoxes(p: Project, mode: LivingMode): WBox[] {
+export function worldBoxes(p: Project, mode: LivingMode): WBox[] {
   const index = indexNodes(p.nodes);
   const out: WBox[] = [];
   const v = new Vector3();
@@ -204,7 +204,7 @@ function worldBoxes(p: Project, mode: LivingMode): WBox[] {
   return out;
 }
 
-function inMode(project: Project, mode: LivingMode): Project {
+export function inMode(project: Project, mode: LivingMode): Project {
   const p = structuredClone(project);
   applyMode(p, mode, true);
   return p;
@@ -225,12 +225,12 @@ export function interiorOf(geom: VehicleGeometry): Interior {
   return { x0: -u.clearWidthMax / 2, x1: u.clearWidthMax / 2, y0: 0, y1: u.cargoLength, z0: u.finishedFloorZ, z1: geom.dims.H - u.ceilingBuildUp };
 }
 
-const VOXEL = 40;
+export const VOXEL = 40;
 /** Covers up to this height above the floor count the whole space below them as storage. */
-const LOW_COVER = 720;
+export const LOW_COVER = 720;
 /** Groups whose underside is not storage: tables, ceiling, windows, the dog's places. */
-const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hundeplatz|Dachhaube)/;
-const isCushion = (n: PartNode) => /cushion|upholstery/.test(n.materialId) || /matratze|polster/i.test(n.name);
+export const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hundeplatz|Dachhaube)/;
+export const isCushion = (n: PartNode) => /cushion|upholstery/.test(n.materialId) || /matratze|polster/i.test(n.name);
 
 /**
  * Covered storage volume in litres and free floor area in m² (day mode), by voxelising the interior at 40 mm.

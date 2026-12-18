@@ -8,6 +8,17 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Storage & inventory panel** ("Stauraum" in the toolbar, key H). The storage analysis measures the build on a
+  4 cm grid in day and night mode: storage in litres per compartment, how it is reached (drawer, flap, lid, open
+  side), what is deeper than arm's reach or has no access at all, what the made bed blocks at night, drawers that
+  cannot open, and unused cavities (beside wheel arches, behind furniture, under the roof) with a suggestion what to
+  build there. A heat map in the 3D model shows well used (green), optimizable (orange) and wasted (red) space; a click
+  on a suggestion or compartment highlights it. The inventory lists the things you take along (size, weight, how
+  often, needed at night, upright, soft); the default list fits two people, Mika and summer trips. VanForge suggests
+  where each item goes – daily things in drawers near the opening, night things where the bed does not block them,
+  heavy things low – shows the items as boxes in the model and says why an item fits nowhere (too big for every
+  compartment, compartments full, or which unused cavity would take it). Cooler, power station and water canister
+  count as built in when they are in the model. The inventory is saved in the project file.
 - **Build generator** ("Generator" in the toolbar). Enter who travels (1 or 2 people, body height), the dog (name,
   lying length), bed system and width, material budget, whether holes in the body or a roof tent are acceptable, and
   how much each criterion matters (storage, sleeping comfort, dog comfort, room to move, low weight, easy conversion,

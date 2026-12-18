@@ -18,6 +18,7 @@ import { GeneratorDialog } from "./ui/GeneratorDialog";
 import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
 import { GeminiChat } from "./ui/GeminiChat";
+import { StoragePanel } from "./ui/StoragePanel";
 import { numberLocale, tr } from "./core/i18n";
 
 function StatusBar() {
@@ -130,6 +131,7 @@ function useKeyboard() {
         st.toast("info", on ? tr("Kollisionsprüfung eingeschaltet.") : tr("Kollisionsprüfung ausgeschaltet – Konflikte werden nicht mehr gemeldet (K schaltet wieder ein)."));
       }
       else if (k === "j") st.setUi({ chatOpen: !st.ui.chatOpen });
+      else if (k === "h") st.setUi({ storageOpen: !st.ui.storageOpen, storageFocus: null });
       else if (k === "l") st.setUi({ scenery: !st.ui.scenery });
       else if (k === "u") st.setLivingMode((st.project.mode ?? "day") === "day" ? "night" : "day");
     };
@@ -225,6 +227,7 @@ export function App() {
   const dialog = useStore((s) => s.ui.dialog);
   const theme = useStore((s) => s.ui.theme);
   const chatOpen = useStore((s) => s.ui.chatOpen);
+  const storageOpen = useStore((s) => s.ui.storageOpen);
   useKeyboard();
   useAutosave();
   useSharedLink();
@@ -233,13 +236,13 @@ export function App() {
       <Toolbar />
       <SharedBanner />
       {!sharedOnStart && <RestoreOnStart />}
-      <div className={`main ${chatOpen ? "with-chat" : ""}`}>
+      <div className={`main ${chatOpen || storageOpen ? "with-chat" : ""}`}>
         <LeftPanel />
         <div className="center" onDragOver={(e) => e.preventDefault()} onDrop={handleLibraryDrop}>
           <Viewport />
         </div>
         <RightPanel />
-        {chatOpen && <GeminiChat />}
+        {chatOpen ? <GeminiChat /> : storageOpen && <StoragePanel />}
       </div>
       <StatusBar />
       <Toasts />

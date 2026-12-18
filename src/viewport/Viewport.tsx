@@ -16,6 +16,7 @@ import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
 import { FastenerBar, MeasureBar, PhotoBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { MeasureTool } from "./MeasureTool";
+import { StorageOverlay } from "./StorageOverlay";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
@@ -384,6 +385,7 @@ export function Viewport() {
           <MmGrid />
           <NodesView />
           <MeasureTool />
+          <StorageOverlay />
           <SketchLayer />
           <FastenerPlacer />
         </group>
