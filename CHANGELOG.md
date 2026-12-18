@@ -101,6 +101,10 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   for one-digit numbers).
 
 ### Changed
+- **Workshop instead of the nature scenery**: the van now stands in a small, tidy workshop (workbench with pegboard
+  and tools, shelving, plywood sheet rack, tool trolley, sectional door, LED ceiling lights) instead of the meadow,
+  forest and lake. It is lit evenly and without any shadows, also in night mode. Walls hide themselves when the
+  camera orbits out of the hall, so the view always looks into the room. Toggle "Werkstatt" (key L).
 - **Bright, shadow-free planning view.** Inside the van everything is evenly lit again: shadowless fill lights
   along the roof and in the cab, stronger sky fill, sun/moon shadows only in the photo render, lighter ambient
   occlusion and vignette. A soft contact shadow under the van keeps it grounded. Textures are unchanged.

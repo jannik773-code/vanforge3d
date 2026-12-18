@@ -35,7 +35,7 @@ src/
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
   examples/    Example project, build presets, presets as generator candidates (concepts.ts), layout composer from kit furniture (composer.ts)
   state/       zustand store, undo/redo, derived analysis, animation playback
-  viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, scenery/
+  viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, workshop/ (hall around the van)
     render/            HDRI lighting, post-processing (quality levels), path-traced photo render
     materialLook.ts    Procedural finishes; photoTextures.ts adds photographed CC0 scans (src/assets/textures)
   ui/          Toolbar, side panels, dialogs, editors
