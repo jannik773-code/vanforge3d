@@ -9,16 +9,17 @@ import { HalfFloatType } from "three";
  * - neutral filmic tone mapping (keeps material colours true, rolls off highlights on the white van),
  * - SMAA edge smoothing and a very light vignette, like a camera lens.
  *
- * `interior` tightens the AO radius for close-up views inside the cargo area.
+ * AO and vignette are deliberately light: the planning view must keep every corner of the interior readable.
+ * `interior` tightens and weakens the AO further for close-up views inside the cargo area.
  */
 export function Effects({ interior, night }: { interior: boolean; night: boolean }) {
   return (
     <EffectComposer multisampling={0} frameBufferType={HalfFloatType} renderPriority={1}>
-      <N8AO aoRadius={interior ? 0.35 : 0.6} distanceFalloff={interior ? 0.6 : 1} intensity={night ? 2 : 2.6} quality="medium" halfRes depthAwareUpsampling />
+      <N8AO aoRadius={interior ? 0.2 : 0.4} distanceFalloff={interior ? 0.5 : 1} intensity={interior ? 0.7 : 1.2} quality="medium" halfRes depthAwareUpsampling />
       <Bloom mipmapBlur intensity={night ? 0.6 : 0.25} luminanceThreshold={night ? 0.7 : 1.0} luminanceSmoothing={0.2} />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       <SMAA />
-      <Vignette eskil={false} offset={0.32} darkness={0.42} />
+      <Vignette eskil={false} offset={0.4} darkness={0.2} />
     </EffectComposer>
   );
 }
