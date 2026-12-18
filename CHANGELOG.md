@@ -8,6 +8,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Delete build-out presets and edit their texts.** Each preset in the library now has ✎ (edit title and
+  description) and 🗑 (remove from the list). Changes are stored locally in the app, not in project files;
+  "restore deleted presets" at the bottom of the list and "Originaltext" in the edit form undo them.
 - **Workbench with a parametric furniture kit** ("Werkbank" in the toolbar, or the library section "Möbelbaukasten").
   Six complete furniture types – pull-out slatted bed (comb pull-out), storage bench, wheel-arch cabinet, cooler
   pull-out, rear kitchen and removable camping module – are set up in their own window with exact dimensions (0.5 mm

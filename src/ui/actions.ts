@@ -18,6 +18,7 @@ import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutos
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
 import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
+import { usePresetOverrides } from "../core/presetOverrides";
 import { getLang, persistLang, tr, type Lang } from "../core/i18n";
 
 const st = () => useStore.getState();
@@ -57,9 +58,9 @@ export const actions = {
     st().replaceProject(createProject(), null);
     clearAutosave();
   },
-  /** Preset laden: nur nach Rückfrage, wenn schon etwas gebaut ist; der vorige Stand bleibt per Rückgängig (Strg+Z) erreichbar. */
+  /** Loads a preset: asks first if something is already built; the previous state stays reachable via undo (Ctrl+Z). */
   async loadPreset(id: PresetId) {
-    const label = PRESETS.find((x) => x.id === id)!.label;
+    const label = usePresetOverrides.getState().overrides.texts[id]?.label ?? PRESETS.find((x) => x.id === id)!.label;
     const prev = st().project;
     if (prev.nodes.length > 0 && !(await askConfirm(tr("„{0}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.", label)))) return;
     const ui = st().ui;

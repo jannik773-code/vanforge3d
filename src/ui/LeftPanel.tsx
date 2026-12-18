@@ -8,7 +8,7 @@ import { useStore } from "../state/store";
 import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
 import { FASTENERS, FASTENER_KIND_LABEL, fastenerHint } from "../core/fasteners";
 import { surfacePick } from "../viewport/FastenerPlacer";
-import { PRESETS, presetCosts } from "../examples/presets";
+import { PRESETS, presetCosts, type PresetId } from "../examples/presets";
 import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
@@ -21,6 +21,7 @@ import { DEFAULT_BATTENS } from "../vehicle/geometry";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 import { numberLocale, tr } from "../core/i18n";
 import { FURNITURE_TYPES, furnitureType } from "../core/furnitureKit";
+import { hidePreset, resetPresetText, restoreHidden, setPresetText, usePresetOverrides } from "../core/presetOverrides";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
   drawer1: { label: tr("Schrank mit Schublade"), name: "Schubladenschrank", params: defaultCabinetParams() },
@@ -173,7 +174,11 @@ function Library() {
   const q = query.trim();
   const searching = q.length > 0;
 
-  const presetItems = PRESETS.filter((pr) => !searching || matches(q, pr.label, pr.short));
+  const presetOv = usePresetOverrides((s) => s.overrides);
+  const presetItems = PRESETS.filter((pr) => !presetOv.hidden.includes(pr.id))
+    .map((pr) => ({ id: pr.id, label: presetOv.texts[pr.id]?.label ?? pr.label, short: presetOv.texts[pr.id]?.short ?? pr.short }))
+    .filter((pr) => !searching || matches(q, pr.label, pr.short));
+  const hiddenPresets = presetOv.hidden.filter((id) => PRESETS.some((pr) => pr.id === id)).length;
   const tplHits = templates.filter((t) => !searching || matches(q, tr(t.name), tr("Auszug Schublade")));
   const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, tr("Eigenen Auszug erstellen Meine Auszüge"));
   const filtered = groups.map((g) => ({ ...g, items: searching ? g.items.filter((it) => matches(q, it.label, it.hint, it.sub ?? "")) : g.items }));
@@ -222,17 +227,110 @@ function Library() {
             </LibSection>
           ),
       )}
-      {presetItems.length > 0 && (
+      {(presetItems.length > 0 || (!searching && hiddenPresets > 0)) && (
         <LibSection id="presets" title={tr("Ausbau-Presets (komplett, Tag/Nacht)")} count={presetItems.length} {...sec("presets")}>
           {presetItems.map((pr) => (
-            <button key={pr.id} className="lib-item" onClick={() => actions.loadPreset(pr.id)} data-testid={`lib-preset-${pr.id}`}>
-              <span>{tr(pr.label)}</span>
-              <small>{tr("{0} · ca. {1} €", pr.short, presetCosts(pr.id).total.toLocaleString(numberLocale()))}</small>
-            </button>
+            <PresetRow key={pr.id} id={pr.id} label={pr.label} short={pr.short} />
           ))}
+          {!searching && hiddenPresets > 0 && (
+            <button
+              className="link-btn"
+              onClick={() => usePresetOverrides.getState().update(restoreHidden)}
+              data-testid="lib-preset-restore"
+              title={tr("Gelöschte Presets wieder in der Liste anzeigen")}
+            >
+              {tr("{0} gelöschte Presets wiederherstellen", hiddenPresets)}
+            </button>
+          )}
         </LibSection>
       )}
     </div>
+  );
+}
+
+/** One build-out preset in the library: click loads it; edit title/description or delete (hide) it. */
+function PresetRow({ id, label, short }: { id: PresetId; label: string; short: string }) {
+  const [editing, setEditing] = useState(false);
+  const [draftLabel, setDraftLabel] = useState(label);
+  const [draftShort, setDraftShort] = useState(short);
+  const update = usePresetOverrides((s) => s.update);
+  const custom = usePresetOverrides((s) => id in s.overrides.texts);
+  const info = PRESETS.find((pr) => pr.id === id)!;
+  const defaults = { label: info.label, short: info.short };
+  const startEdit = () => {
+    setDraftLabel(label);
+    setDraftShort(short);
+    setEditing(true);
+  };
+  const save = () => {
+    update((o) => setPresetText(o, id, { label: draftLabel, short: draftShort }, defaults));
+    setEditing(false);
+  };
+  return (
+    <>
+      <div className="lib-row">
+        <button className="lib-item" onClick={() => actions.loadPreset(id)} data-testid={`lib-preset-${id}`}>
+          <span>{label}</span>
+          <small>{tr("{0} · ca. {1} €", short, presetCosts(id).total.toLocaleString(numberLocale()))}</small>
+        </button>
+        <button className="icon-btn" title={tr("Titel und Beschreibung bearbeiten")} onClick={() => (editing ? setEditing(false) : startEdit())} data-testid={`lib-preset-edit-${id}`}>
+          ✎
+        </button>
+        <button
+          className="icon-btn"
+          title={tr("Preset löschen")}
+          data-testid={`lib-preset-delete-${id}`}
+          onClick={async () => {
+            if (await askConfirm(tr("Preset „{0}“ aus der Liste löschen? Über „gelöschte Presets wiederherstellen“ unten in der Liste holst du es zurück.", label))) {
+              update((o) => hidePreset(o, id));
+            }
+          }}
+        >
+          🗑
+        </button>
+      </div>
+      {editing && (
+        <div className="preset-edit" data-testid={`lib-preset-form-${id}`}>
+          <label>
+            {tr("Titel")}
+            <input value={draftLabel} onChange={(e) => setDraftLabel(e.target.value)} data-testid="preset-edit-label" />
+          </label>
+          <label>
+            {tr("Beschreibung")}
+            <textarea
+              rows={4}
+              value={draftShort}
+              onChange={(e) => setDraftShort(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save();
+                if (e.key === "Escape") setEditing(false);
+              }}
+              data-testid="preset-edit-short"
+            />
+          </label>
+          <div className="preset-edit-actions">
+            <button className="primary small" onClick={save} data-testid="preset-edit-save">
+              {tr("Speichern")}
+            </button>
+            <button className="small" onClick={() => setEditing(false)}>
+              {tr("Abbrechen")}
+            </button>
+            {custom && (
+              <button
+                className="link-btn"
+                onClick={() => {
+                  update((o) => resetPresetText(o, id));
+                  setEditing(false);
+                }}
+                data-testid="preset-edit-reset"
+              >
+                {tr("Originaltext")}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
