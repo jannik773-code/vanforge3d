@@ -16,6 +16,14 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   behind the van or at the sliding door; working height above the ground, space above the hob, water and cooler within
   reach) and **dog** (lying stretched out by day and night, standing up, turning, getting in and out alone with jump
   height, fresh air, bowl and food). Each check says what it measured; the view switches to the scenario's mode.
+- **Build generator composes new layouts from the workbench furniture.** Instead of only ranking the 18 presets, the
+  generator now also builds layouts from the kit for your requirements: a crosswise comb pull-out bed over a rear
+  kitchen, a fixed rear bed with a cross bench and infill boards, or with a longitudinal bench. Bed length follows
+  body height, the sofa depth follows the pull-out overlap, the dog's mat follows its lying length; each comes with a
+  "fixed" (windows, roof vent, shore power, cooler) and a "mobile" equipment package (no cut-outs, solar case – the
+  budget variant). Costs are counted on the model's parts. Every composed layout passes the collision, motion and door
+  checks like a preset; "Apply and edit" loads it with all furniture editable in the workbench. With a tight budget
+  the generator no longer ends up with presets 5 and 11 only.
 - **Workbench with a parametric furniture kit** ("Werkbank" in the toolbar, or the library section "Möbelbaukasten").
   Six complete furniture types – pull-out slatted bed (comb pull-out), storage bench, wheel-arch cabinet, cooler
   pull-out, rear kitchen and removable camping module – are set up in their own window with exact dimensions (0.5 mm
@@ -67,6 +75,10 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   Mika's places and the seating group for the camper registration.
 
 ### Fixed
+- Workbench rear kitchen: neighbouring drawer fronts no longer overlap by 11 mm (they blocked each other in the motion
+  check); fronts between two columns now share the divider.
+- Motion check: loose cushions on a lid no longer block it (they are lifted off), and parts that only exist in one
+  mode no longer block the day ↔ night conversion when the mode is set on their group instead of the part itself.
 - Presets 10–12 now get the project name "Ausbau: …" like presets 1–9 (the preset number prefix was only stripped
   for one-digit numbers).
 

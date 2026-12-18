@@ -4,7 +4,7 @@ import { cutBoxes } from "./panelCut";
 import type { VehicleGeometry, VehicleSolid } from "../vehicle/geometry";
 import { isUnconfirmed, STATUS_LABEL } from "../vehicle/types";
 import { aabbOfObb, aabbOverlap, obbFromBox, satObb, type AABB, type OBB } from "./collision";
-import type { GroupNode, PartNode, Project } from "./model";
+import type { GroupNode, PartNode, Project, SceneNode } from "./model";
 import { isActiveInMode, projectMode } from "./modes";
 import { descendantIds, indexNodes, topLevelAncestor, worldMatrix, type NodeIndex } from "./transforms";
 import { numberLocale, tr } from "./i18n";
@@ -28,7 +28,7 @@ export interface CollisionIssue {
 export interface MotionResult {
   jointId: string;
   jointName: string;
-  /** Größter Gelenkwert ab min, der ohne Überschneidung erreichbar ist */
+  /** Largest joint value from min that is reachable without an overlap */
   freeUntil: number;
   max: number;
   blocked: boolean;
@@ -39,7 +39,7 @@ export interface MotionResult {
 interface PartBox {
   node: PartNode;
   topId: string;
-  /** nächster Vorfahre mit Gelenk (starrer Körper), sonst topId */
+  /** nearest ancestor with a joint (rigid body), otherwise topId */
   bodyId: string;
   obb: OBB;
   aabb: AABB;
@@ -76,16 +76,16 @@ function partBoxes(project: Project, index: NodeIndex, overrides?: ReadonlyMap<s
   const mode = projectMode(project);
   for (const n of project.nodes) {
     if (n.type !== "part") continue;
-    // Schrauben/Nieten stecken absichtlich im Bauteil bzw. Blech: keine Kollisionsprüfung
+    // Screws/rivets sit in the part or the sheet metal on purpose: no collision check
     if (n.fastenerId) continue;
-    // Polster u. ä., die nur im anderen Wohnmodus existieren, nehmen nicht teil
+    // Cushions etc. that only exist in the other living mode take no part
     if (!isActiveInMode(n, index, mode)) continue;
     if (filter && !filter(n)) continue;
     const m: Matrix4 = worldMatrix(n.id, index, overrides);
     const topId = topLevelAncestor(n.id, index);
     const bodyId = rigidBodyId(n.id, index);
     if (n.category === "panel" && n.cut) {
-      // Zugeschnittene Platte: Kontur als einige Quader (Ausklinkungen und Ausschnitte bleiben frei)
+      // Shaped panel: contour as a few boxes (notches and cut-outs stay free)
       for (const b of cutBoxes(n)) {
         const obb = obbFromBox(m.clone().multiply(new Matrix4().makeTranslation(b.min.x, b.min.y, b.min.z)), b.size);
         out.push({ node: n, topId, bodyId, obb, aabb: aabbOfObb(obb) });
@@ -107,7 +107,7 @@ function solidBoxes(geom: VehicleGeometry): ObstacleBox[] {
     });
 }
 
-/** Statische Prüfung aller Bauteile gegen Fahrzeug und gegen Bauteile anderer Baugruppen. */
+/** Static check of all parts against the vehicle and against parts of other assemblies. */
 export function analyzeStatic(project: Project, geom: VehicleGeometry): CollisionIssue[] {
   const index = indexNodes(project.nodes);
   const parts = partBoxes(project, index);
@@ -115,7 +115,7 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
   const issues: CollisionIssue[] = [];
   const margin = project.settings.minClearanceBody;
 
-  // Abstands-/Unsicherheitshinweise je Baugruppe und Fahrzeugteil zusammenfassen (kleinster Abstand zählt)
+  // Merge clearance/uncertainty hints per assembly and vehicle part (the smallest gap counts)
   const soft = new Map<string, CollisionIssue>();
   const addSoft = (key: string, issue: CollisionIssue) => {
     const cur = soft.get(key);
@@ -135,18 +135,18 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
       const r = satObb(p.obb, s.obb);
       const unc = isUnconfirmed(sol.status) ? tr(" Fahrzeuggeometrie {0} (±{1} mm).", STATUS_LABEL[sol.status], fmt(sol.tolerance)) : "";
       if (sol.kind === "opening") {
-        // Ausgezogene bewegliche Teile (z. B. Heckauszug bei geöffneter Tür) dürfen in Öffnungen ragen;
-        // Fenster sitzen in der Tür selbst und fahren beim Öffnen mit
+        // Extended moving parts (e.g. a rear pull-out with the door open) may reach into openings;
+        // windows sit in the door itself and move with it when it opens
         if (r.intersects && !isMoving && !isWindow) issues.push({ key: `${p.node.id}|${sol.id}`, kind: "opening", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: tr("„{0}“ ragt um {1} mm in die {2}.{3}", label, fmt(r.depth), tr(sol.label), unc) });
         continue;
       }
-      // Wandverkleidung u. ä. liegt bewusst am Blech an: Berühren ist gewollt, nur echtes Eindringen zählt
+      // Wall lining etc. rests on the sheet metal on purpose: touching is intended, only real penetration counts
       const onBody = p.node.mount === "body" && sol.kind !== "layer";
       if (onBody && (!r.intersects || r.depth <= 2)) continue;
       if (r.intersects) {
         issues.push({ key: `${p.node.id}|${sol.id}`, kind: "overlap", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: tr("„{0}“ überschneidet sich um {1} mm mit {2}.{3}", label, fmt(r.depth), tr(sol.label), unc) });
       } else if (sol.support) {
-        // Aufstehen auf dem Boden ist gewollt: kein Mindestabstand
+        // Standing on the floor is intended: no minimum clearance
         continue;
       } else if (r.gap < margin - 1e-6) {
         addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "clearance", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, gap: r.gap, message: tr("„{0}“: Abstand zu {1} {2} mm < Mindestabstand {3} mm (engste Stelle: {4}).{5}", groupLabel, tr(sol.label), fmt(r.gap), fmt(margin), tr(p.node.name), unc) });
@@ -161,7 +161,7 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
     for (let j = i + 1; j < parts.length; j++) {
       const a = parts[i]!;
       const b = parts[j]!;
-      // Teile desselben starren Körpers berühren sich konstruktiv -> keine Prüfung.
+      // Parts of the same rigid body touch by design -> no check.
       if (a.topId === b.topId && a.bodyId === b.bodyId) continue;
       const sameAssembly = a.topId === b.topId; // z. B. Schublade gegen Korpus oder gegen andere Schublade
       if (!aabbOverlap(a.aabb, b.aabb, sameAssembly ? 0 : margin)) continue;
@@ -175,7 +175,7 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
       }
     }
   }
-  // Zugeschnittene Platten bestehen aus mehreren Prüfquadern: je Paar nur die tiefste Überschneidung melden
+  // Shaped panels consist of several check boxes: report only the deepest overlap per pair
   const seen = new Map<string, number>();
   const out: CollisionIssue[] = [];
   for (const iss of issues) {
@@ -191,7 +191,7 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
   return out;
 }
 
-/** Prüft den Bewegungsweg eines Gelenks in Schritten (inkl. Zwischenpositionen) ab dem unteren Grenzwert. */
+/** Checks the motion path of a joint in steps (including intermediate positions) from the lower limit. */
 export function analyzeMotion(project: Project, geom: VehicleGeometry, jointId: string): MotionResult | null {
   const index = indexNodes(project.nodes);
   const jn = index.get(jointId);
@@ -199,8 +199,13 @@ export function analyzeMotion(project: Project, geom: VehicleGeometry, jointId: 
   const j = jn.joint;
   const moving = descendantIds(project.nodes, jointId);
   const solids = solidBoxes(geom).filter((s) => s.solid!.kind !== "opening");
-  // Umbau Tag ↔ Nacht: Polster werden dabei von Hand umgelegt, modusabhängige Teile zählen für den Umbauweg nicht
-  const stat = partBoxes(project, index, undefined, (p) => !moving.has(p.id) && !(j.modes && p.modeOnly)).map<ObstacleBox>((p) => ({ label: partLabel(p.node, index), obb: p.obb, aabb: p.aabb, node: p.node, topId: p.topId }));
+  // Day ↔ night conversion: cushions are moved by hand, mode-dependent parts do not count for the conversion path
+  // Lids and flaps: loose cushions lying on them are lifted off before opening, they do not block the swing
+  const liftedOff = (p: PartNode) => j.type === "revolute" && p.category === "solid" && !p.productId && (/cushion|upholstery/.test(p.materialId) || /matratze|polster/i.test(p.name));
+  // Mode-dependent parts (the part or one of its groups exists in one mode only) are moved by hand during the conversion
+  const modeOnly = (n: SceneNode | undefined): boolean => !!n && (!!n.modeOnly || modeOnly(n.parentId ? index.get(n.parentId) : undefined));
+  const byHand = (p: PartNode) => !!j.modes && modeOnly(p);
+  const stat = partBoxes(project, index, undefined, (p) => !moving.has(p.id) && !byHand(p) && !liftedOff(p)).map<ObstacleBox>((p) => ({ label: partLabel(p.node, index), obb: p.obb, aabb: p.aabb, node: p.node, topId: p.topId }));
   const obstacles = [...solids, ...stat];
   const step = Math.max(0.5, project.settings.motionStep);
   const range = j.max - j.min;
@@ -210,7 +215,7 @@ export function analyzeMotion(project: Project, geom: VehicleGeometry, jointId: 
   for (let i = 0; i <= n; i++) {
     const v = i === n ? j.max : j.min + i * step;
     const ov = new Map([[jointId, v]]);
-    const movingBoxes = partBoxes(project, index, ov, (p) => moving.has(p.id));
+    const movingBoxes = partBoxes(project, index, ov, (p) => moving.has(p.id) && !byHand(p));
     let hit: MotionResult["firstHit"];
     for (const m of movingBoxes) {
       for (const o of obstacles) {
