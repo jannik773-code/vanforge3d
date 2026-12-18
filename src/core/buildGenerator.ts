@@ -98,7 +98,7 @@ export interface ConceptCandidate {
   build: (mode: LivingMode) => Project;
 }
 
-interface Rect {
+export interface Rect {
   /** short and long side in mm */
   w: number;
   l: number;
@@ -177,7 +177,7 @@ const scale = (v: number, lo: number, hi: number) => Math.round(100 * clamp01((v
 /* Geometry helpers                                                                                             */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-interface WBox {
+export interface WBox {
   node: PartNode;
   topId: string;
   min: Vector3;
@@ -185,7 +185,7 @@ interface WBox {
 }
 
 /** World AABBs of the parts active in `mode` (the project must already be in that mode). */
-function worldBoxes(p: Project, mode: LivingMode): WBox[] {
+export function worldBoxes(p: Project, mode: LivingMode): WBox[] {
   const index = indexNodes(p.nodes);
   const out: WBox[] = [];
   const v = new Vector3();
@@ -204,7 +204,7 @@ function worldBoxes(p: Project, mode: LivingMode): WBox[] {
   return out;
 }
 
-function inMode(project: Project, mode: LivingMode): Project {
+export function inMode(project: Project, mode: LivingMode): Project {
   const p = structuredClone(project);
   applyMode(p, mode, true);
   return p;
@@ -230,7 +230,7 @@ const VOXEL = 40;
 const LOW_COVER = 720;
 /** Groups whose underside is not storage: tables, ceiling, windows, the dog's places. */
 const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hundeplatz|Dachhaube)/;
-const isCushion = (n: PartNode) => /cushion|upholstery/.test(n.materialId) || /matratze|polster/i.test(n.name);
+export const isCushion = (n: PartNode) => /cushion|upholstery/.test(n.materialId) || /matratze|polster/i.test(n.name);
 
 /**
  * Covered storage volume in litres and free floor area in m² (day mode), by voxelising the interior at 40 mm.
@@ -337,7 +337,7 @@ export function floorPlan(p: Project, mode: LivingMode): PlanRect[] {
 }
 
 /** Footprint of the parts matching `re` in `mode` and the free height above them. */
-function placeRect(p: Project, mode: LivingMode, re: RegExp, ceilingZ: number): Rect | null {
+export function placeRect(p: Project, mode: LivingMode, re: RegExp, ceilingZ: number): Rect | null {
   const all = worldBoxes(p, mode);
   const mats = all.filter((b) => re.test(b.node.name));
   const first = mats[0];
@@ -355,7 +355,7 @@ function placeRect(p: Project, mode: LivingMode, re: RegExp, ceilingZ: number): 
   return { w: Math.min(a, c), l: Math.max(a, c), free: Math.round(roof - max.z) };
 }
 
-function coolerReach(p: Project, mode: LivingMode, ceilingZ: number): boolean | null {
+export function coolerReach(p: Project, mode: LivingMode, ceilingZ: number): boolean | null {
   const index = indexNodes(p.nodes);
   const cool = p.nodes.find((n): n is PartNode => n.type === "part" && findProduct(n.productId)?.kind === "fridge" && isActiveInMode(n, index, mode));
   if (!cool) return null;

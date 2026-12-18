@@ -8,6 +8,14 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Everyday test** ("Alltagstest" in the toolbar). Plays through four situations with scale figures of the travellers
+  (body height from the generator, companion height and the dog's shoulder height adjustable) and Mika as a collie:
+  **day** (seats, headroom when seated, eating at the table, room to move, dog's day place, doors), **night** (both
+  sleepers stretched out, width per person, sitting up in bed – naming the locker or table in the way, getting out at
+  night, reaching the cab, dog's night place), **cooking** (kitchen pull-outs extend and the doors open, the cook stands
+  behind the van or at the sliding door; working height above the ground, space above the hob, water and cooler within
+  reach) and **dog** (lying stretched out by day and night, standing up, turning, getting in and out alone with jump
+  height, fresh air, bowl and food). Each check says what it measured; the view switches to the scenario's mode.
 - **Workbench with a parametric furniture kit** ("Werkbank" in the toolbar, or the library section "Möbelbaukasten").
   Six complete furniture types – pull-out slatted bed (comb pull-out), storage bench, wheel-arch cabinet, cooler
   pull-out, rear kitchen and removable camping module – are set up in their own window with exact dimensions (0.5 mm
