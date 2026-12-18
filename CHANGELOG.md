@@ -8,6 +8,13 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **AI build advisor in the editor** (KI-Chat). With "Ausbauberater" switched on, Gemini knows the ids, kit
+  parameters and materials of the build and may answer with a proposed change (move, rotate, resize, change kit
+  parameters, add kit furniture, delete, rename, change material). VanForge applies it to a copy, shows it as a
+  preview in the 3D view with a before/after table measured by its own engine (collisions day + night, storage, free
+  floor, build weight, bed, everyday test) and lets you accept (one undo step) or discard it. The model never writes
+  geometry: parts come from the kit generator, and operations on generated parts are refused. New check button "✓"
+  in the chat: a planning review computed by VanForge alone, without AI and without internet.
 - **Everyday test** ("Alltagstest" in the toolbar). Plays through four situations with scale figures of the travellers
   (body height from the generator, companion height and the dog's shoulder height adjustable) and Mika as a collie:
   **day** (seats, headroom when seated, eating at the table, room to move, dog's day place, doors), **night** (both

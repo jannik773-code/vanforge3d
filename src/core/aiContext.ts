@@ -48,14 +48,14 @@ function boxText(b: Box | null): string {
 }
 
 function nodeLine(project: Project, n: SceneNode): string {
-  const parts: string[] = [`„${n.name}“`];
+  const parts: string[] = [`„${n.name}“ [id ${n.id}]`];
   if (n.type === "part") {
     const p = findProduct(n.productId);
     if (p) parts.push(`Kaufteil ${p.manufacturer} ${p.model} (${p.spec}, ${de(p.weightKg, 1)} kg${p.priceEur ? `, ca. ${de(p.priceEur)} €` : ""})`);
     else parts.push(`Teil ${n.partNo}, Material ${project.materials.find((m) => m.id === n.materialId)?.name ?? n.materialId}`);
   } else {
     const count = descendantIds(project.nodes, n.id).size;
-    parts.push(n.furniture ? `Möbelbaukasten ${n.furniture.type} (${count} Teile)` : n.generator ? `Korpus/Baugruppe (${count} Teile)` : `Baugruppe (${count} Teile)`);
+    parts.push(n.furniture ? `Möbelbaukasten ${n.furniture.type} (${count} Teile; Parameter ${Object.entries(n.furniture.values).map(([k, v]) => `${k}=${r(v)}`).join(", ")}; Material ${n.furniture.materialId})` : n.generator ? `Korpus/Baugruppe (${count} Teile)` : `Baugruppe (${count} Teile)`);
   }
   if (n.modeOnly) parts.push(`nur im ${n.modeOnly === "day" ? "Tag" : "Nacht"}-Modus`);
   if (!n.visible) parts.push("ausgeblendet");
@@ -153,5 +153,5 @@ export const AI_SYSTEM_PROMPT = [
   "Antworte auf Deutsch, knapp und praktisch. Nutze Millimeter für Maße. Rechne nach, wenn es um Maße, Gewicht oder Strom geht.",
   "Wenn Angaben im Ausbau als geschätzt markiert sind, weise darauf hin, dass nachgemessen werden sollte.",
   "Bei Sicherheit (Elektrik, Gas, Befestigung, Zulassung) nenne die relevanten Regeln und empfiehl im Zweifel eine Fachperson bzw. Prüfstelle.",
-  "Du kannst den Ausbau nicht direkt verändern; beschreibe stattdessen, was der Nutzer in VanForge einstellen soll.",
+  "Du kannst den Ausbau nur über einen Änderungsvorschlag im vorgegebenen Format verändern (falls unten beschrieben); sonst beschreibe, was der Nutzer in VanForge einstellen soll.",
 ].join(" ");
