@@ -27,10 +27,11 @@ and checked concepts. It ranks complete, collision-checked layouts (the presets)
 The engine stays deterministic; an AI may later propose changes, but geometry and checks always come from the engine.
 Planned next steps, in this order:
 
-1. **Parametric furniture kit:** complete furniture types (pull-out slatted bed, rear kitchen, wheel-arch cabinet,
-   cooler pull-out, storage bench, removable modules) with parameters; changing e.g. the bed width regenerates all
-   parts, slats, braces and cut sizes. With it the generator can vary dimensions and combine modules into new layouts
-   instead of choosing among presets.
+1. **Parametric furniture kit:** done (`core/furnitureKit.ts`, dialog "Werkbank"). Six types (pull-out slatted
+   bed, storage bench, wheel-arch cabinet, cooler pull-out, rear kitchen, camping module); parameters regenerate all
+   parts, the bed computes beams from load and slat section and checks pull-out deflection and bearing. Next for the
+   generator: build layouts from kit types (bed length from body height, kitchen width from the arch gap, cooler and
+   bench placed in the remaining floor) and vary their parameters, instead of only ranking the presets.
 2. **Storage analysis:** heatmap of the voxel grid the generator already computes (well used / improvable / wasted),
    litres per compartment, reachability by day and night, suggestions for drawers and wheel-arch lockers.
 3. **Dynamic function check:** also check the day ↔ night conversion animation (moved parts, not only joints) along

@@ -40,7 +40,7 @@ export function isGenerated(id: string): boolean {
   let cur = findNode(p, id);
   while (cur && cur.parentId) {
     const parent = findNode(p, cur.parentId);
-    if (parent && parent.type === "group" && parent.generator) return true;
+    if (parent && parent.type === "group" && (parent.generator || parent.furniture)) return true;
     cur = parent;
   }
   return false;
@@ -369,7 +369,7 @@ export const actions = {
       st().toast("error", tr("Bewegliche Unterbaugruppen (Schubladen) können nicht aufgelöst werden."));
       return;
     }
-    if (n.generator && !(await askConfirm(tr("Die parametrische Baugruppe wird zu freien Einzelteilen. Parameter (z. B. Plattenstärke) wirken danach nicht mehr. Fortfahren?")))) return;
+    if ((n.generator || n.furniture) && !(await askConfirm(tr("Die parametrische Baugruppe wird zu freien Einzelteilen. Parameter (z. B. Plattenstärke) wirken danach nicht mehr. Fortfahren?")))) return;
     let kids: string[] = [];
     st().commit(tr("Auflösen"), (d) => {
       // generierte Kinder erhalten freie IDs, damit sie normal bearbeitbar sind
