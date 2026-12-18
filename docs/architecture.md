@@ -26,9 +26,11 @@ src/
     fasteners.ts, products.ts, materials.ts                                     Catalogues
     modes.ts, modeAnimation.ts   Day/night layouts and conversion animation
     buildGenerator.ts  Requirements → measured, scored and checked layout concepts (storage voxels, function checks)
+    everydayTest.ts    Everyday test: day/night/cooking/dog scenarios with rule-placed scale figures and checks
+    advisor.ts         AI advisor: proposal format (operations), validation, apply to a copy, before/after figures
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
-  examples/    Example project, build presets, presets as generator candidates (concepts.ts)
+  examples/    Example project, build presets, presets as generator candidates (concepts.ts), layout composer from kit furniture (composer.ts)
   state/       zustand store, undo/redo, derived analysis, animation playback
   viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, workshop/ (hall around the van)
     render/            HDRI lighting, post-processing (quality levels), path-traced photo render
