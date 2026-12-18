@@ -88,6 +88,10 @@ export const actions = {
     }
   },
   async save(saveAs = false) {
+    if (st().preview) {
+      st().toast("info", tr("Erst die Vorschau übernehmen oder verwerfen."));
+      return;
+    }
     try {
       const path = await saveProjectFile(st().project, st().filePath, saveAs);
       if (!path) return;

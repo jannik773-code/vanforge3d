@@ -10,6 +10,7 @@ import { applyMode, projectMode, splitModeEdit, isActiveInMode } from "../core/m
 import { stepsFor, animationLength } from "../core/modeAnimation";
 import { indexNodes } from "../core/transforms";
 import { modePlayback, type PlaybackItem } from "./modePlayback";
+import { tr } from "../core/i18n";
 
 export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
@@ -91,8 +92,23 @@ export interface Toast {
   text: string;
 }
 
+/** A proposed change shown in the viewport before it is accepted (AI advisor). */
+export interface PreviewState {
+  /** Project as it was before the preview; restored on discard. */
+  base: Project;
+  title: string;
+  /** Operation log of the proposal (applied / skipped). */
+  results: { text: string; ok: boolean }[];
+}
+
 interface State {
   project: Project;
+  preview: PreviewState | null;
+  /** Shows a proposed project in place of the current one (no undo step yet). */
+  startPreview: (proposed: Project, info: Omit<PreviewState, "base">) => void;
+  /** Keeps the previewed project as one undoable step. */
+  acceptPreview: () => void;
+  discardPreview: () => void;
   past: Project[];
   future: Project[];
   selection: string[];
@@ -218,7 +234,31 @@ export const useStore = create<State>((set, get) => ({
       ...(viewPrefs.hidden ?? {}),
     },
   },
+  preview: null,
+  startPreview: (proposed, info) => {
+    const st = get();
+    const base = st.preview?.base ?? st.project;
+    set({ project: proposed, preview: { base, ...info }, animations: {} });
+  },
+  acceptPreview: () => {
+    const pv = get().preview;
+    if (!pv) return;
+    const draft = structuredClone(get().project);
+    draft.meta.modifiedAt = new Date().toISOString();
+    const ids = new Set(draft.nodes.map((n) => n.id));
+    set((s) => ({ project: draft, preview: null, past: [...s.past, pv.base].slice(-HISTORY_LIMIT), future: [], dirty: true, selection: s.selection.filter((i) => ids.has(i)) }));
+  },
+  discardPreview: () => {
+    const pv = get().preview;
+    if (!pv) return;
+    const ids = new Set(pv.base.nodes.map((n) => n.id));
+    set((s) => ({ project: pv.base, preview: null, animations: {}, selection: s.selection.filter((i) => ids.has(i)) }));
+  },
   commit: (_label, fn) => {
+    if (get().preview) {
+      get().toast("info", tr("Erst die Vorschau übernehmen oder verwerfen."));
+      return;
+    }
     const cur = get().project;
     const draft = structuredClone(cur);
     try {
@@ -241,6 +281,7 @@ export const useStore = create<State>((set, get) => ({
     }));
   },
   undo: () => {
+    if (get().preview) return get().discardPreview();
     modePlayback.finish?.();
     const { past, project, future } = get();
     const prev = past[past.length - 1];
@@ -249,6 +290,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ project: prev, past: past.slice(0, -1), future: [project, ...future], dirty: true, selection: s.selection.filter((i) => ids.has(i)), animations: {} }));
   },
   redo: () => {
+    if (get().preview) return;
     modePlayback.finish?.();
     const { past, project, future } = get();
     const next = future[0];
@@ -348,7 +390,7 @@ export const useStore = create<State>((set, get) => ({
   },
   replaceProject: (p, path) => {
     modePlayback.finish?.();
-    set({ project: migrateFloorBattens(withBuiltinMaterials(p)), past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
+    set({ project: migrateFloorBattens(withBuiltinMaterials(p)), preview: null, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
   },
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {

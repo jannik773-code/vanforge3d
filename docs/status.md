@@ -41,8 +41,12 @@ Planned next steps, in this order:
    its path; access to the cab at night; service openings.
 4. **Inventory planning:** list of things to take (size, weight, how often needed); suggest where each goes, frequent
    items within reach; check that the real gear fits the drawers.
-5. **AI build advisor** in the editor: works on the project through the engine, shows changes as a preview to accept or
-   discard.
+5. **AI build advisor:** done (`core/advisor.ts`, chat option "Ausbauberater", `ui/AdvisorPreview.tsx`). The model
+   answers with a fenced `vanforge` JSON block of operations (move, rotate, resize, setParams, addFurniture, delete,
+   rename, setMaterial); the engine validates them, applies them to a copy and measures before/after (collisions,
+   storage, floor, weight, bed, everyday test). Preview in the store (`preview`), accept = one undo step; saving and
+   autosave keep the pre-preview project. Offline planning review without AI. Next: several variants side by side,
+   ops for joints/modes and drawers of cabinets, letting the advisor read the storage analysis.
 6. **Everyday simulation:** done (`core/everydayTest.ts`, panel "Alltagstest", figures in `viewport/EverydayFigures.tsx`).
    Day, night, cooking and dog scenarios place scale figures by rules (seat cushions facing the table, sleepers side by
    side on the mattress, cook outside at the kitchen, dog on its place) and check seats, headroom, bed length and

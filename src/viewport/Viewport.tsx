@@ -18,6 +18,7 @@ import { FastenerBar, MeasureBar, PhotoBar, SketchPalette, VehicleControls } fro
 import { MeasureTool } from "./MeasureTool";
 import { EverydayFigures } from "./EverydayFigures";
 import { EverydayPanel } from "../ui/EverydayPanel";
+import { PreviewBar } from "../ui/AdvisorPreview";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
@@ -407,6 +408,7 @@ export function Viewport() {
       <FastenerBar />
       <MeasureBar />
       <EverydayPanel />
+      <PreviewBar />
       {photo ? <PhotoBar /> : <VehicleControls />}
       <div className="axis-legend">
         {tr("X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte")}
