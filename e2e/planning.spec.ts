@@ -93,3 +93,19 @@ test("PL2: share link opens the same build", async ({ page, context }) => {
   expect(await other.evaluate(() => document.querySelectorAll("[data-testid^=tree-]").length)).toBe(nodes);
   await other.screenshot({ path: "docs/images/planning-shared.png" });
 });
+
+test("PL5: cost planner (target vs actual) and weight manager", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.getByTestId("weight-pill").click();
+  await expect(page.getByTestId("weight-manager")).toContainText("links");
+  await page.getByTestId("weight-swap").first().click();
+  await page.getByTestId("plan-tab-costs").click();
+  await expect(page.getByTestId("cost-categories")).toContainText("Plattenmaterial");
+  await page.getByTestId("cost-expenses-add").click();
+  await page.getByTestId("cost-expenses").locator("input[inputmode], .field-input input").first().fill("250");
+  await page.getByTestId("cost-expenses").locator("input[inputmode], .field-input input").first().press("Enter");
+  await expect(page.getByTestId("cost-totals")).toContainText("250 €");
+  await page.getByTestId("cost-lines-toggle").click();
+  await expect(page.getByTestId("cost-lines")).toBeVisible();
+  await page.screenshot({ path: "test-results/costs.png" });
+});

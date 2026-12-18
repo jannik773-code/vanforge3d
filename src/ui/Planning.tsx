@@ -7,7 +7,9 @@ import type { LoadItem, PlanningData, PowerConsumer, Project } from "../core/mod
 import { computePower, consumerWhPerDay, defaultConsumers, SEASONS } from "../core/power";
 import { computeRegistration, type RegCheck } from "../core/registration";
 import { encodeShare, extractShareCode, decodeShare, shareUrl } from "../core/share";
-import { computeWeight, defaultLoads, WEIGHT_DEFAULTS, type Level, type WeightResult } from "../core/weight";
+import { applyMaterialSwap, computeWeight, defaultLoads, lateralBalance, savingIdeas, WEIGHT_DEFAULTS, type Level, type WeightResult } from "../core/weight";
+import { COST_CATEGORIES, COST_CATEGORY_LABEL, computeCostPlan, costPlanToCsv, type CostPlan } from "../core/costs";
+import type { CostCategory, CostEntry } from "../core/model";
 import { newId } from "../core/ids";
 import { exportFile, isTauri } from "../io/files";
 import { cutPlanPdf, instructionsPdf } from "../io/pdf";
@@ -126,6 +128,55 @@ function SideView({ w }: { w: WeightResult }) {
   );
 }
 
+/** Left/right balance and ways to save weight. */
+function WeightManager() {
+  const project = useStore((s) => s.project);
+  const commit = useStore((s) => s.commit);
+  const toast = useStore((s) => s.toast);
+  const lat = useMemo(() => lateralBalance(project), [project]);
+  const ideas = useMemo(() => savingIdeas(project).slice(0, 5), [project]);
+  const total = lat.leftKg + lat.rightKg;
+  const swap = (from: string, to: string) => {
+    let n = 0;
+    commit(tr("Leichteres Material"), (d) => void (n = applyMaterialSwap(d, from, to)));
+    toast("success", tr("{0} Platten umgestellt – Zuschnitt und Kosten sind aktualisiert.", n));
+  };
+  return (
+    <div className="weight-manager" data-testid="weight-manager">
+      <h4>{tr("Links / rechts")}</h4>
+      <div className="balance" title={tr("Schwerpunkt des Ausbaus quer zur Fahrtrichtung")}>
+        <span>{tr("links {0} kg", n0(lat.leftKg))}</span>
+        <div className="balance-track">
+          <div className={`balance-fill lvl-${lat.level}`} style={{ width: `${total ? (lat.leftKg / total) * 100 : 50}%` }} />
+        </div>
+        <span>{tr("rechts {0} kg", n0(lat.rightKg))}</span>
+      </div>
+      <p className="hint">
+        {lat.level === "warn"
+          ? tr("Der Ausbau ist einseitig schwer ({0} mm außermittig): schwere Teile (Wasser, Powerstation) auf die leichtere Seite legen.", n0(Math.abs(lat.centerX)))
+          : tr("Ausgewogen: Schwerpunkt {0} mm neben der Fahrzeugmitte (Beladung nicht mitgerechnet).", n0(Math.abs(lat.centerX)))}
+      </p>
+      {ideas.length > 0 && (
+        <>
+          <h4>{tr("Gewicht sparen")}</h4>
+          <ul className="saving-ideas">
+            {ideas.map((i) => (
+              <li key={i.label}>
+                <b>−{fmtNum(i.savingKg, 1)} kg</b> {i.label}
+                {i.fromMaterialId && i.toMaterialId && (
+                  <button className="small" onClick={() => swap(i.fromMaterialId!, i.toMaterialId!)} data-testid="weight-swap">
+                    {tr("Umstellen")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 function WeightTab() {
   const w = useWeight();
   const project = useStore((s) => s.project);
@@ -166,6 +217,7 @@ function WeightTab() {
           {tr("Anteil Vorderachse {0} (für Wohnmobile mindestens 30 %). Ampel: grün bis 90 %, gelb bis 100 %, rot darüber.", w.frontSharePct != null ? `${fmtNum(w.frontSharePct, 1)} %` : "?")}
         </p>
         <SideView w={w} />
+        <WeightManager />
         <h4>{tr("Größte Posten")}</h4>
         <table className="bom compact">
           <thead>
@@ -515,6 +567,150 @@ function CutTab() {
   );
 }
 
+/* ---------------- Kosten ---------------- */
+
+const n2 = (v: number) => fmtNum(v, 2);
+const eur = (v: number) => `${fmtNum(Math.round(v), 0)} €`;
+
+function EntryList({ title, entries, onChange, withDate, testId }: { title: string; entries: CostEntry[]; onChange: (fn: (l: CostEntry[]) => void) => void; withDate: boolean; testId: string }) {
+  return (
+    <div data-testid={testId}>
+      <h4>{title}</h4>
+      <div className="cost-list">
+        {entries.map((e, i) => (
+          <div key={e.id} className={`cost-row ${withDate ? "" : "no-date"}`}>
+            <input className="text" value={e.label} onChange={(ev) => onChange((l) => void (l[i]!.label = ev.target.value))} aria-label={tr("Posten")} />
+            <select value={e.category} onChange={(ev) => onChange((l) => void (l[i]!.category = ev.target.value as CostCategory))} aria-label={tr("Kategorie")}>
+              {COST_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {COST_CATEGORY_LABEL[c]}
+                </option>
+              ))}
+            </select>
+            {withDate && <input type="date" value={e.date ?? ""} onChange={(ev) => onChange((l) => void (l[i]!.date = ev.target.value))} aria-label={tr("Datum")} />}
+            <NumberField label="" unit="€" value={e.eur} min={0} onCommit={(v) => onChange((l) => void (l[i]!.eur = v))} />
+            <button className="icon" title={tr("Entfernen")} onClick={() => onChange((l) => void l.splice(i, 1))}>
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={() => onChange((l) => void l.push({ id: newId("c"), label: withDate ? tr("Einkauf") : tr("Neuer Posten"), category: "other", eur: 0, ...(withDate ? { date: new Date().toISOString().slice(0, 10) } : {}) }))}
+        data-testid={`${testId}-add`}
+      >
+        {withDate ? tr("＋ Ausgabe") : tr("＋ Soll-Posten")}
+      </button>
+    </div>
+  );
+}
+
+function CategoryBars({ plan }: { plan: CostPlan }) {
+  const max = Math.max(1, ...plan.byCategory.map((c) => Math.max(c.plannedEur, c.actualEur)));
+  return (
+    <table className="bom compact cost-cats" data-testid="cost-categories">
+      <thead>
+        <tr>
+          <th>{tr("Kategorie")}</th>
+          <th className="num">{tr("Soll")}</th>
+          <th className="num">{tr("Ist")}</th>
+          <th className="num">{tr("Differenz")}</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {plan.byCategory
+          .filter((c) => c.plannedEur > 0 || c.actualEur > 0)
+          .map((c) => (
+            <tr key={c.category}>
+              <td>{COST_CATEGORY_LABEL[c.category]}</td>
+              <td className="num">{eur(c.plannedEur)}</td>
+              <td className="num">{eur(c.actualEur)}</td>
+              <td className={`num ${c.actualEur > c.plannedEur ? "lvl-text-err" : ""}`}>{c.actualEur > 0 ? eur(c.actualEur - c.plannedEur) : "–"}</td>
+              <td className="cost-bar-cell">
+                <div className="cost-bar planned" style={{ width: `${(c.plannedEur / max) * 100}%` }} />
+                <div className={`cost-bar actual ${c.actualEur > c.plannedEur ? "over" : ""}`} style={{ width: `${(c.actualEur / max) * 100}%` }} />
+              </td>
+            </tr>
+          ))}
+      </tbody>
+    </table>
+  );
+}
+
+function CostTab() {
+  const project = useStore((s) => s.project);
+  const { geometry } = useVehicle();
+  const pc = usePlanningCommit();
+  const toast = useStore((s) => s.toast);
+  const plan = useMemo(() => computeCostPlan(project, geometry), [project, geometry]);
+  const [showLines, setShowLines] = useState(false);
+  const edit = (key: "planned" | "expenses", label: string) => (fn: (l: CostEntry[]) => void) =>
+    pc(label, (pl) => {
+      pl.costs ??= {};
+      const list = structuredClone(pl.costs[key] ?? []);
+      fn(list);
+      pl.costs[key] = list;
+    });
+  const csv = async () => {
+    const r = await exportFile(tr("{0} – Kosten.csv", tr(project.meta.name)), costPlanToCsv(plan, tr(project.meta.name)), tr("CSV (Excel)"), "csv");
+    if (r) toast("success", tr("Kostenplan exportiert: {0}", r));
+  };
+  return (
+    <div className="plan-grid">
+      <div>
+        <div className="big-figures">
+          <div className={`fig-card lvl-${plan.level}`} data-testid="cost-remaining">
+            <small>{tr("Rest vom Budget {0}", eur(plan.budgetEur))}</small>
+            <b>{eur(plan.remainingEur)}</b>
+            <small>{tr("Prognose {0} (je Kategorie das Höhere aus Soll und Ist)", eur(plan.forecastEur))}</small>
+          </div>
+          <div className="fig-card" data-testid="cost-totals">
+            <small>{tr("Soll / Ist")}</small>
+            <b>
+              {eur(plan.plannedEur)} / {eur(plan.actualEur)}
+            </b>
+            <small>{tr("davon aus dem Modell geschätzt: {0}", eur(plan.estimateEur))}</small>
+          </div>
+        </div>
+        <Meter label={tr("Ausgegeben {0} von {1}", eur(plan.actualEur), eur(plan.budgetEur))} pct={plan.budgetEur ? (plan.actualEur / plan.budgetEur) * 100 : null} level={plan.actualEur > plan.budgetEur ? "err" : plan.actualEur > plan.budgetEur * 0.9 ? "warn" : "ok"} text={plan.budgetEur ? `${n0((plan.actualEur / plan.budgetEur) * 100)} %` : "?"} />
+        <CategoryBars plan={plan} />
+        <button className="small" onClick={() => setShowLines(!showLines)} data-testid="cost-lines-toggle">
+          {showLines ? tr("Schätzung ausblenden") : tr("Schätzung aus dem Modell anzeigen ({0} Posten)", plan.lines.length)}
+        </button>
+        {showLines && (
+          <table className="bom compact" data-testid="cost-lines">
+            <tbody>
+              {plan.lines.map((l, i) => (
+                <tr key={i}>
+                  <td>
+                    {l.label}
+                    {l.estimated && <span className="hint"> ≈</span>}
+                  </td>
+                  <td className="hint">{l.detail}</td>
+                  <td className="num">{n2(l.eur)} €</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {plan.unpriced.length > 0 && <p className="hint">{tr("Ohne Preis (als Soll-Posten ergänzen): {0}", plan.unpriced.join(", "))}</p>}
+        <p className="hint">{tr("≈ = Richtpreis (Baumarkt 2026, GESCHÄTZT). Plattenmaterial wird in ganzen Platten nach dem Zuschnittplan gerechnet. Eigene Preise je Material ersetzen die Richtpreise.")}</p>
+      </div>
+      <div>
+        <NumberField label={tr("Budget")} unit="€" value={plan.budgetEur} min={0} step={100} onCommit={(v) => pc(tr("Budget"), (pl) => void (pl.costs = { ...(pl.costs ?? {}), budgetEur: v }))} testId="cost-budget" />
+        <EntryList title={tr("Soll-Posten (nicht im Modell)")} entries={plan.planned} onChange={edit("planned", tr("Soll-Posten"))} withDate={false} testId="cost-planned" />
+        <EntryList title={tr("Ausgaben (Ist)")} entries={plan.expenses} onChange={edit("expenses", tr("Ausgaben"))} withDate testId="cost-expenses" />
+        <div className="modal-foot">
+          <button onClick={() => void csv()} data-testid="cost-csv">
+            {tr("Kostenplan CSV")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Zulassung ---------------- */
 
 const CHECK_ICON: Record<RegCheck["status"], string> = { ok: "✓", fail: "✗", check: "?" };
@@ -752,6 +948,7 @@ function ShareTab() {
 
 const TABS: [PlanningTab, string][] = [
   ["weight", tr("⚖ Gewicht & Achslast")],
+  ["costs", tr("€ Kosten")],
   ["power", tr("⚡ Strom")],
   ["cut", tr("✂ Zuschnitt")],
   ["registration", tr("✓ Zulassung")],
@@ -773,6 +970,7 @@ export function PlanningDialog() {
       </div>
       <div className="plan-body">
         {tab === "weight" && <WeightTab />}
+        {tab === "costs" && <CostTab />}
         {tab === "power" && <PowerTab />}
         {tab === "cut" && <CutTab />}
         {tab === "registration" && <RegistrationTab />}

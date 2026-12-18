@@ -361,12 +361,36 @@ export interface CutSettings {
   respectGrain?: boolean;
 }
 
+export type CostCategory = "panels" | "materials" | "products" | "hardware" | "layers" | "electrics" | "other";
+
+/** A manual target item or a real expense (cost planner, core/costs.ts). */
+export interface CostEntry {
+  id: string;
+  label: string;
+  category: CostCategory;
+  /** Amount in € incl. VAT. */
+  eur: number;
+  /** ISO date (expenses). */
+  date?: string;
+  note?: string;
+}
+
+export interface CostSettings {
+  budgetEur?: number;
+  /** Target items the model does not contain (electrics, vehicle work, tools). */
+  planned?: CostEntry[];
+  /** What was really spent. */
+  expenses?: CostEntry[];
+}
+
 export interface PlanningData {
   weight?: WeightSettings;
   power?: PowerSettings;
   cut?: CutSettings;
   /** Manuell bestätigte Prüfpunkte des Zulassungs-Checks */
   registration?: Record<string, boolean>;
+  /** Cost planner: budget, manual target items, expenses */
+  costs?: CostSettings;
   /** Things to take along (core/inventory.ts); missing = the default list for the owner's profile */
   inventory?: InventoryItem[];
 }
