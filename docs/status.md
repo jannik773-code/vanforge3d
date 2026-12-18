@@ -35,12 +35,14 @@ Planned next steps, in this order:
    composes layouts from kit types (done). Next: more floor plans (raised bed with a garage of camping modules,
    wheel-arch cabinets, cooler pull-out under a higher bed) and a value for windows/ventilation in the scoring, so
    the "fest" package is not judged by its cost alone.
-2. **Storage analysis:** heatmap of the voxel grid the generator already computes (well used / improvable / wasted),
-   litres per compartment, reachability by day and night, suggestions for drawers and wheel-arch lockers.
+2. **Storage analysis:** done: `core/storage.ts`, panel "Stauraum" (heat map, compartments, reach by day and
+   night, unused cavities with suggestions).
 3. **Dynamic function check:** also check the day ↔ night conversion animation (moved parts, not only joints) along
    its path; access to the cab at night; service openings.
-4. **Inventory planning:** list of things to take (size, weight, how often needed); suggest where each goes, frequent
-   items within reach; check that the real gear fits the drawers.
+4. **Inventory planning:** done: `core/inventory.ts`, tab "Inventar" (items saved in `planning.inventory`,
+   packed into the reachable storage, reasons for items that fit nowhere). Next: feed the packed items into the
+   weight and axle-load calculation instead of the fixed load entries; let the generator score concepts by how much
+   of the inventory they take.
 5. **AI build advisor:** done (`core/advisor.ts`, chat option "Ausbauberater", `ui/AdvisorPreview.tsx`). The model
    answers with a fenced `vanforge` JSON block of operations (move, rotate, resize, setParams, addFurniture, delete,
    rename, setMaterial); the engine validates them, applies them to a copy and measures before/after (collisions,

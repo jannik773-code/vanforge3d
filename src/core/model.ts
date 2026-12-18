@@ -367,4 +367,34 @@ export interface PlanningData {
   cut?: CutSettings;
   /** Manuell bestätigte Prüfpunkte des Zulassungs-Checks */
   registration?: Record<string, boolean>;
+  /** Things to take along (core/inventory.ts); missing = the default list for the owner's profile */
+  inventory?: InventoryItem[];
+}
+
+/** How often an item is needed on a trip. */
+export type ItemFrequency = "daily" | "often" | "rare";
+
+/** One thing to take along, as a box (packed or folded size). */
+export interface InventoryItem {
+  id: string;
+  /** Display name (German default names are translated with tr()) */
+  name: string;
+  /** Outer size in mm: width, depth, height (height = upright position) */
+  w: number;
+  d: number;
+  h: number;
+  /** Weight per piece in kg */
+  kg: number;
+  /** Number of pieces (default 1) */
+  count?: number;
+  frequency: ItemFrequency;
+  /** Needed at night (head torch, bedding): should stay reachable with the bed made */
+  night?: boolean;
+  /** Must stay upright (cooler, water canister, gas cooker) */
+  upright?: boolean;
+  /** Soft and squeezable (clothes, bedding): fits any space with enough volume */
+  soft?: boolean;
+  /** Counts as built in when the project contains a product of this kind (core/products.ts) */
+  productKind?: "fridge" | "power" | "water";
+  enabled?: boolean;
 }

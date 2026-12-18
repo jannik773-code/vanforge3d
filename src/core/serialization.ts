@@ -109,6 +109,21 @@ const consumer = z.object({
   cableM: z.number().min(0),
   enabled: z.boolean(),
 });
+const inventoryItem = z.object({
+  id: z.string(),
+  name: z.string(),
+  w: z.number().positive(),
+  d: z.number().positive(),
+  h: z.number().positive(),
+  kg: z.number().min(0),
+  count: z.number().int().min(1).max(50).optional(),
+  frequency: z.enum(["daily", "often", "rare"]),
+  night: z.boolean().optional(),
+  upright: z.boolean().optional(),
+  soft: z.boolean().optional(),
+  productKind: z.enum(["fridge", "power", "water"]).optional(),
+  enabled: z.boolean().optional(),
+});
 const planningSchema = z.object({
   weight: z
     .object({
@@ -133,6 +148,7 @@ const planningSchema = z.object({
     .optional(),
   cut: z.object({ kerf: z.number().min(0).optional(), trim: z.number().min(0).optional(), respectGrain: z.boolean().optional() }).optional(),
   registration: z.record(z.string(), z.boolean()).optional(),
+  inventory: z.array(inventoryItem).optional(),
 });
 
 const modeStep = z.object({
