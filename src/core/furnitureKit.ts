@@ -188,14 +188,30 @@ class Kit {
     this.dims.push({ view, a, b, off, ...o });
   }
 
-  /** Drawer box on full-extension slides: opening x0..x1 (clear), z0..z1, depth from the front plane y = 0. */
-  drawer(parentId: string, role: string, name: string, x0: number, x1: number, z0: number, z1: number, depth: number, ext: number, front: { mat: string; box: string; t: number }, slide: "side" | "heavy" = "side"): GroupNode {
+  /**
+   * Drawer box on full-extension slides: opening x0..x1 (clear), z0..z1, depth from the front plane y = 0.
+   * overlay = how far the front covers the carcass left/right of the opening (half a divider between two columns).
+   */
+  drawer(
+    parentId: string,
+    role: string,
+    name: string,
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    depth: number,
+    ext: number,
+    front: { mat: string; box: string; t: number },
+    slide: "side" | "heavy" = "side",
+    overlay: [number, number] = [13, 13],
+  ): GroupNode {
     const sh = slide === "heavy" ? 70 : 45;
     const rc = slide === "heavy" ? 15 : 12.5;
     this.part(parentId, `${role}-slide-l`, `${slide === "heavy" ? "Schwerlastauszug" : "Vollauszug"} links – ${name}`, [x0, front.t + 5, z0 + 12], [rc, depth - front.t - 10, Math.min(sh, z1 - z0 - 20)], "steel", { category: "hardware", axis: "x" });
     this.part(parentId, `${role}-slide-r`, `${slide === "heavy" ? "Schwerlastauszug" : "Vollauszug"} rechts – ${name}`, [x1 - rc, front.t + 5, z0 + 12], [rc, depth - front.t - 10, Math.min(sh, z1 - z0 - 20)], "steel", { category: "hardware", axis: "x" });
     const g = this.group(parentId, role, name, { type: "prismatic", axis: { x: 0, y: -1, z: 0 }, pivot: { x: 0, y: 0, z: 0 }, min: 0, max: ext, value: 0, label: "Auszug" });
-    this.part(g.id, "front", `Front ${name}`, [x0 - 13, -front.t, z0 + 2], [x1 - x0 + 26, front.t, z1 - z0 - 4], front.mat, { axis: "y", edges: true });
+    this.part(g.id, "front", `Front ${name}`, [x0 - overlay[0], -front.t, z0 + 2], [x1 - x0 + overlay[0] + overlay[1], front.t, z1 - z0 - 4], front.mat, { axis: "y", edges: true });
     const bx0 = x0 + rc;
     const bx1 = x1 - rc;
     const bd = depth - front.t - 10;
@@ -269,6 +285,7 @@ const slatBed: TypeDef = {
     { key: "board", label: tr("Plattenstärke Unterbau"), group: G_BUILD, def: 15, min: 6, max: 40 },
     { key: "beamWidth", label: tr("Querholm Breite"), group: G_BUILD, def: 40, min: 20, max: 120 },
     { key: "beamHeight", label: tr("Querholm Höhe"), group: G_BUILD, def: 40, min: 20, max: 120 },
+    { key: "backWall", label: tr("Rückwand Unterbau"), group: G_BUILD, def: 1, min: 0, max: 1, kind: "toggle", hint: tr("aus, wenn unter dem Bett eine Heckküche zur Hecktür öffnet") },
     { key: "wallLedges", label: tr("Auflageleisten an den Wänden"), group: G_BUILD, def: 1, min: 0, max: 1, kind: "toggle", hint: tr("tragen die Querholme außen, wenn das Bett breiter als der Unterbau ist") },
     { key: "slatWidth", label: tr("Lattenbreite"), group: G_BED, def: 69, min: 20, max: 200 },
     { key: "slatThickness", label: tr("Lattenstärke"), group: G_BED, def: 22, min: 8, max: 60 },
@@ -328,7 +345,7 @@ const slatBed: TypeDef = {
     const xRr = (W + FW) / 2 - t;
     k.part(gid, "side-left", "Seitenwand links Unterbau", [xL, fb, 0], [t, D - fb, zBeam], frame, { axis: "x", edges: true });
     k.part(gid, "side-right", "Seitenwand rechts Unterbau", [xRr, fb, 0], [t, D - fb, zBeam], frame, { axis: "x", edges: true });
-    k.part(gid, "back", "Rückwand Unterbau", [xL + t, D - t, 0], [FW - 2 * t, t, zBeam], frame, { axis: "y" });
+    if (v.backWall) k.part(gid, "back", "Rückwand Unterbau", [xL + t, D - t, 0], [FW - 2 * t, t, zBeam], frame, { axis: "y" });
     const overhang = xL;
     if (overhang > 1) {
       if (v.wallLedges) {
@@ -676,12 +693,14 @@ const rearKitchen: TypeDef = {
     const depth = D - t - 8;
     const ext = depth - 40;
     const zMid = zIn0 + (zIn1 - zIn0) * 0.55;
-    k.drawer(gid, "cook-low", "Topfschublade", t, x1, zIn0, zMid, depth, ext, front);
-    const cook = k.drawer(gid, "cook-top", "Kochfeld-Auszug", t, x1, zMid + 3, zIn1, depth, ext, front);
+    // Fronts between two columns share the divider: each covers half of it minus 1.5 mm joint
+    const half = t / 2 - 1.5;
+    k.drawer(gid, "cook-low", "Topfschublade", t, x1, zIn0, zMid, depth, ext, front, "side", [13, half]);
+    const cook = k.drawer(gid, "cook-top", "Kochfeld-Auszug", t, x1, zMid + 3, zIn1, depth, ext, front, "side", [13, half]);
     if (cookW - 50 >= 290 && zIn1 - zMid - 30 >= 55) k.part(cook.id, "cooktop", "Induktionskochfeld 1 Zone (≤ 1.000 W)", [t + (cookW - 290) / 2, 40, zMid + 25], [290, 340, 55], "plastic", { productId: "induction-1zone-1000" });
     else k.issue("warning", tr("Das Induktionskochfeld (290 × 340 × 55 mm) passt nicht in den Kochfeld-Auszug."));
     if (sinkW > 0) {
-      const sink = k.drawer(gid, "sink", "Spülenauszug", x1 + t, x2, zIn0, zIn1, depth, ext, front);
+      const sink = k.drawer(gid, "sink", "Spülenauszug", x1 + t, x2, zIn0, zIn1, depth, ext, front, "side", [half, half]);
       const cu = x1 + t + sinkW / 2;
       const hIn = zIn1 - zIn0 - 40;
       if (hIn >= 280 && sinkW >= 300 && depth >= 560) {
@@ -692,7 +711,7 @@ const rearKitchen: TypeDef = {
     }
     const np = Math.round(v.pantryDrawers!);
     const ph = (zIn1 - zIn0) / np;
-    for (let i = 0; i < np; i++) k.drawer(gid, `pantry-${i + 1}`, `Vorratsschublade ${i + 1}`, x3, W - t, zIn0 + i * ph + (i ? 2 : 0), zIn0 + (i + 1) * ph, depth, ext, front);
+    for (let i = 0; i < np; i++) k.drawer(gid, `pantry-${i + 1}`, `Vorratsschublade ${i + 1}`, x3, W - t, zIn0 + i * ph + (i ? 2 : 0), zIn0 + (i + 1) * ph, depth, ext, front, "side", [half, 13]);
     k.metric("cook", tr("Kochhöhe über Boden"), zMid + 25 + 55, "mm", { hint: tr("plus Bodenhöhe des Fahrzeugs; mit offener Hecktür steht man draußen") });
     k.metric("vol", tr("Schubladenvolumen"), ((inner - (sinkW > 0 ? 2 : 1) * t) * (depth - 30) * (zIn1 - zIn0 - 40)) / 1e6, "l", { digits: 0 });
     k.metric("travel", tr("Auszugsweg"), ext, "mm", { hint: tr("hinter dem Heck frei halten") });

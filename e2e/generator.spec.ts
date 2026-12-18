@@ -23,11 +23,14 @@ test("GEN1: three concepts with different bed systems, checks, apply", async ({ 
   for (const id of ["collision", "motion", "doors"]) await expect(page.locator(`[data-testid=gen-check-${id}][data-state=ok]`)).toHaveCount(3);
   await page.screenshot({ path: "docs/images/generator.png" });
 
-  // hard requirement: no holes in the body leaves the modular boxes only
+  // new layouts composed from the workbench furniture are among the concepts
+  await expect(page.locator("[data-testid^=gen-concept-komp-]").first()).toBeVisible();
+
+  // hard requirement: no holes in the body leaves the boxes and the composed "mobile" layouts
   await page.getByTestId("gen-holes").uncheck();
   await page.getByTestId("gen-run").click();
-  await expect(cards).toHaveCount(2);
-  await expect(page.getByTestId("gen-concept-boxenstau")).toBeVisible();
+  await expect(cards).toHaveCount(3);
+  await expect(page.locator("[data-testid^=gen-concept-komp-][data-testid*=mobil]").first()).toBeVisible();
 
   // requirements survive a reload
   await page.reload();
@@ -41,4 +44,13 @@ test("GEN1: three concepts with different bed systems, checks, apply", async ({ 
   await page.getByTestId("gen-apply-hochbett").click();
   await expect(page.getByTestId("gen-form")).toHaveCount(0);
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
+
+  // a composed layout loads as an editable project with workbench furniture
+  await page.getByTestId("tb-generator").click();
+  await page.getByTestId("gen-bed-system").selectOption("pullout");
+  await page.getByTestId("gen-run").click();
+  await expect(cards.first()).toHaveAttribute("data-testid", /gen-concept-komp-kamm/);
+  await page.locator("[data-testid^=gen-apply-komp-kamm]").first().click();
+  await expect(page.getByTestId("gen-form")).toHaveCount(0);
+  await expect(page.getByTestId("project-notes")).toContainText("Werkbank");
 });

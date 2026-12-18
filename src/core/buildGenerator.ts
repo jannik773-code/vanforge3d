@@ -13,8 +13,9 @@ import { buildItems } from "./weight";
 /**
  * Smart build generator: turns the owner's requirements into ranked, editable layout concepts.
  *
- * The engine is deterministic. It does not invent geometry: every candidate is a complete, collision-checked layout
- * (the presets), and everything the ranking uses is measured on the candidate's real parts – covered storage volume,
+ * The engine is deterministic. Every candidate is a complete layout – a preset or a layout the composer
+ * (examples/composer.ts) builds from kit furniture for the requirements – and everything the ranking uses is measured
+ * on the candidate's real parts – covered storage volume,
  * bed size, headroom, free floor, weight, conversion steps, the dog's places, the cooler box. The requirements decide
  * which candidates are allowed (hard filters), how the criteria are weighted and which functional checks pass.
  * Three concepts with different bed systems are returned so the owner compares real alternatives, not three
@@ -95,6 +96,8 @@ export interface ConceptCandidate {
   bodyHoles: boolean;
   roofTent: boolean;
   costEur: number;
+  /** Composed from kit furniture by the layout composer (not a preset). */
+  composed?: boolean;
   build: (mode: LivingMode) => Project;
 }
 

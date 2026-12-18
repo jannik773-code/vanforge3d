@@ -23,15 +23,18 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
 ## Smart build assistant (roadmap)
 
 The build generator (`core/buildGenerator.ts`, dialog "Generator") is step 1: requirements → three measured, scored
-and checked concepts. It ranks complete, collision-checked layouts (the presets); it does not yet invent new ones.
+and checked concepts. It ranks the presets together with layouts the composer (`examples/composer.ts`) builds from kit
+furniture for the requirements: three floor plans (comb pull-out over the rear kitchen, rear bed + cross bench, rear
+bed + longitudinal bench) × sofa depth × equipment package ("fest"/"mobil"), sizes derived from body height and dog.
 The engine stays deterministic; an AI may later propose changes, but geometry and checks always come from the engine.
 Planned next steps, in this order:
 
 1. **Parametric furniture kit:** done (`core/furnitureKit.ts`, dialog "Werkbank"). Six types (pull-out slatted
    bed, storage bench, wheel-arch cabinet, cooler pull-out, rear kitchen, camping module); parameters regenerate all
-   parts, the bed computes beams from load and slat section and checks pull-out deflection and bearing. Next for the
-   generator: build layouts from kit types (bed length from body height, kitchen width from the arch gap, cooler and
-   bench placed in the remaining floor) and vary their parameters, instead of only ranking the presets.
+   parts, the bed computes beams from load and slat section and checks pull-out deflection and bearing. The generator
+   composes layouts from kit types (done). Next: more floor plans (raised bed with a garage of camping modules,
+   wheel-arch cabinets, cooler pull-out under a higher bed) and a value for windows/ventilation in the scoring, so
+   the "fest" package is not judged by its cost alone.
 2. **Storage analysis:** heatmap of the voxel grid the generator already computes (well used / improvable / wasted),
    litres per compartment, reachability by day and night, suggestions for drawers and wheel-arch lockers.
 3. **Dynamic function check:** also check the day ↔ night conversion animation (moved parts, not only joints) along
