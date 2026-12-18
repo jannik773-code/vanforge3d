@@ -19,6 +19,15 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   heavy things low – shows the items as boxes in the model and says why an item fits nowhere (too big for every
   compartment, compartments full, or which unused cavity would take it). Cooler, power station and water canister
   count as built in when they are in the model. The inventory is saved in the project file.
+- **Workbench with a parametric furniture kit** ("Werkbank" in the toolbar, or the library section "Möbelbaukasten").
+  Six complete furniture types – pull-out slatted bed (comb pull-out), storage bench, wheel-arch cabinet, cooler
+  pull-out, rear kitchen and removable camping module – are set up in their own window with exact dimensions (0.5 mm
+  steps). Every change regenerates all parts: slats, cross beams, support feet, notches, grip holes and drawers. The
+  window shows dimensioned top, side and front views on mm grid paper (closed and pulled out), calculated values
+  (lying area, pull-out travel, headroom, storage litres, wood weight) and the cut list of the piece. For the bed, the
+  number of cross beams follows load and slat section, and the pull-out slats are checked for deflection and bearing
+  length (guide values, not a structural check). "Take dimensions from the vehicle" fills in clear widths and the
+  wheel arch. Kit furniture stays editable: "Edit in the workbench" in the properties panel.
 - **Build generator** ("Generator" in the toolbar). Enter who travels (1 or 2 people, body height), the dog (name,
   lying length), bed system and width, material budget, whether holes in the body or a roof tent are acceptable, and
   how much each criterion matters (storage, sleeping comfort, dog comfort, room to move, low weight, easy conversion,

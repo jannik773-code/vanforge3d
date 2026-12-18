@@ -27,15 +27,16 @@ and checked concepts. It ranks complete, collision-checked layouts (the presets)
 The engine stays deterministic; an AI may later propose changes, but geometry and checks always come from the engine.
 Planned next steps, in this order:
 
-1. **Parametric furniture kit:** complete furniture types (pull-out slatted bed, rear kitchen, wheel-arch cabinet,
-   cooler pull-out, storage bench, removable modules) with parameters; changing e.g. the bed width regenerates all
-   parts, slats, braces and cut sizes. With it the generator can vary dimensions and combine modules into new layouts
-   instead of choosing among presets.
-2. ~~**Storage analysis**~~ – done: `core/storage.ts`, panel "Stauraum" (heat map, compartments, reach by day and
+1. **Parametric furniture kit:** done (`core/furnitureKit.ts`, dialog "Werkbank"). Six types (pull-out slatted
+   bed, storage bench, wheel-arch cabinet, cooler pull-out, rear kitchen, camping module); parameters regenerate all
+   parts, the bed computes beams from load and slat section and checks pull-out deflection and bearing. Next for the
+   generator: build layouts from kit types (bed length from body height, kitchen width from the arch gap, cooler and
+   bench placed in the remaining floor) and vary their parameters, instead of only ranking the presets.
+2. **Storage analysis:** done: `core/storage.ts`, panel "Stauraum" (heat map, compartments, reach by day and
    night, unused cavities with suggestions).
 3. **Dynamic function check:** also check the day ↔ night conversion animation (moved parts, not only joints) along
    its path; access to the cab at night; service openings.
-4. ~~**Inventory planning**~~ – done: `core/inventory.ts`, tab "Inventar" (items saved in `planning.inventory`,
+4. **Inventory planning:** done: `core/inventory.ts`, tab "Inventar" (items saved in `planning.inventory`,
    packed into the reachable storage, reasons for items that fit nowhere). Next: feed the packed items into the
    weight and axle-load calculation instead of the fixed load entries; let the generator score concepts by how much
    of the inventory they take.

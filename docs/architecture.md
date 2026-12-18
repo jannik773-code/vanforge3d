@@ -18,6 +18,8 @@ src/
     collision.ts       OBB/AABB, separating axis test (penetration depth / gap)
     analysis.ts        Static check and motion check
     generators.ts      Parametric cabinet with drawers
+    furnitureKit.ts    Furniture kit types (slatted bed, bench, wheel-arch cabinet, cooler pull-out, kitchen, box):
+                       parameters → parts, metrics, dimension lines; slat deflection; cut list of one piece
     bom.ts, cutlist.ts, weight.ts, power.ts, registration.ts, instructions.ts   Planning
     panelCut.ts, wallCladding.ts, claddingPresets.ts, glue.ts, floorBuild.ts,
     insulation.ts                                                              Build-up and panels
@@ -45,6 +47,8 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
 
 ## Rules
 
+- Parametric groups (`generator` = cabinet, `furniture` = kit type) own their children: ids are `groupId:role`, and
+  `regenerate()` in `project.ts` rebuilds them, keeping part numbers, joint values and placed fasteners.
 - `src/core` must not import from `ui`, `viewport`, `state` or `io`.
 - Rendering-only geometry (`viewport/VanModel.tsx`, `CargoInterior.tsx`, `vanShape.ts`) never feeds collision.
   Collision uses `src/vehicle/geometry.ts` only.

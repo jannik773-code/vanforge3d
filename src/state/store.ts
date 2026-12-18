@@ -38,7 +38,7 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim" | "cut" | "generator";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim" | "cut" | "generator" | "workbench";
   planningTab: PlanningTab;
   /** Projekt wurde über einen geteilten Link geöffnet */
   sharedView: boolean;
@@ -59,6 +59,9 @@ export interface UiState {
   collisionEnabled: boolean;
   /** Auszug-Editor: vorhandenes Möbel bearbeiten (Knoten-ID) bzw. mit gespeicherter Vorlage starten */
   drawerEditorTarget: string | null;
+  /** Workbench (furniture kit): group being edited, or the type to start a new one with */
+  workbenchTarget: string | null;
+  workbenchType: string | null;
   /** Zuschnitt-Editor: Platte (Knoten-ID) */
   cutEditorTarget: string | null;
   drawerEditorTemplate: string | null;
@@ -215,6 +218,8 @@ export const useStore = create<State>((set, get) => ({
     storageItems: readPref("vanforge.storageItems", true),
     storageFocus: null,
     drawerEditorTarget: null,
+    workbenchTarget: null,
+    workbenchType: null,
     cutEditorTarget: null,
     drawerEditorTemplate: null,
     planningTab: "weight",

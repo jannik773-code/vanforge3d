@@ -44,6 +44,7 @@ import {
   Ungroup,
   WandSparkles,
   Package,
+  Hammer,
 } from "lucide-react";
 import { useStore, type RenderQuality, type ViewPreset } from "../state/store";
 import { actions } from "./actions";
@@ -191,6 +192,7 @@ export function Toolbar() {
         <div className="tb-group">
           <Btn label={tr("Generator")} className="compact" icon={<WandSparkles {...I} />} title={tr("Ausbau-Generator: Anforderungen eingeben, drei bewertete Ausbaukonzepte vergleichen und übernehmen")} onClick={() => setUi({ dialog: "generator" })} testId="tb-generator" />
           <Btn label={tr("Stauraum")} className="compact" icon={<Package {...I} />} title={tr("Stauraum & Inventar (H): Heatmap, ungenutzte Hohlräume, Erreichbarkeit Tag/Nacht, wohin mit der Ausrüstung")} active={ui.storageOpen} onClick={() => setUi({ storageOpen: !ui.storageOpen, storageFocus: null })} testId="tb-storage" />
+          <Btn label={tr("Werkbank")} className="compact" icon={<Hammer {...I} />} title={tr("Werkbank: Möbel aus dem Baukasten (Lattenrostbett, Sitzbank, Radkastenschrank, Kühlbox-Auszug, Heckküche, Campingmodul) millimetergenau einstellen")} onClick={() => setUi({ dialog: "workbench", workbenchTarget: null, workbenchType: null })} testId="tb-workbench" />
           <Btn label={tr("Planung")} className="compact" icon={<ClipboardList {...I} />} title={tr("Gewicht & Achslast, Strom, Zuschnitt, Zulassungs-Check, Bauanleitung (PDF), Teilen per Link")} onClick={() => setUi({ dialog: "planning" })} testId="tb-planning" />
           <Btn label={tr("Stückliste")} className="compact" icon={<ListChecks {...I} />} title={tr("Stückliste, Materialbedarf und Gewicht")} onClick={() => setUi({ dialog: "bom" })} testId="tb-bom" />
           <Btn label={tr("Teilen")} icon={<Share2 {...I} />} iconOnly title={tr("Ausbau per Link teilen")} onClick={() => setUi({ dialog: "planning", planningTab: "share" })} testId="tb-share" />
