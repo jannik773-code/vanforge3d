@@ -17,6 +17,32 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   distance to the walls and the roof. New projects collide against the model contour (pillars, pressed wall fields,
   roof bows, arches); wiring and vent zones give warnings; pull-outs that only open with the doors open are flagged.
   Measured widths per height correct the contour. All model values are marked as estimated.
+- **Build generator composes new layouts from the workbench furniture.** Instead of only ranking the 18 presets, the
+  generator now also builds layouts from the kit for your requirements: a crosswise comb pull-out bed over a rear
+  kitchen, a fixed rear bed with a cross bench and infill boards, or with a longitudinal bench. Bed length follows
+  body height, the sofa depth follows the pull-out overlap, the dog's mat follows its lying length; each comes with a
+  "fixed" (windows, roof vent, shore power, cooler) and a "mobile" equipment package (no cut-outs, solar case – the
+  budget variant). Costs are counted on the model's parts. Every composed layout passes the collision, motion and door
+  checks like a preset; "Apply and edit" loads it with all furniture editable in the workbench. With a tight budget
+  the generator no longer ends up with presets 5 and 11 only.
+- **Workbench with a parametric furniture kit** ("Werkbank" in the toolbar, or the library section "Möbelbaukasten").
+  Six complete furniture types – pull-out slatted bed (comb pull-out), storage bench, wheel-arch cabinet, cooler
+  pull-out, rear kitchen and removable camping module – are set up in their own window with exact dimensions (0.5 mm
+  steps). Every change regenerates all parts: slats, cross beams, support feet, notches, grip holes and drawers. The
+  window shows dimensioned top, side and front views on mm grid paper (closed and pulled out), calculated values
+  (lying area, pull-out travel, headroom, storage litres, wood weight) and the cut list of the piece. For the bed, the
+  number of cross beams follows load and slat section, and the pull-out slats are checked for deflection and bearing
+  length (guide values, not a structural check). "Take dimensions from the vehicle" fills in clear widths and the
+  wheel arch. Kit furniture stays editable: "Edit in the workbench" in the properties panel.
+- **Build generator** ("Generator" in the toolbar). Enter who travels (1 or 2 people, body height), the dog (name,
+  lying length), bed system and width, material budget, whether holes in the body or a roof tent are acceptable, and
+  how much each criterion matters (storage, sleeping comfort, dog comfort, room to move, low weight, easy conversion,
+  cost). The generator measures every checked layout on its 3D model – covered storage volume in litres, bed size,
+  headroom, free floor, weight, conversion steps, the dog's day and night places, cooler box access – ranks them with
+  your weights and proposes three concepts with different bed systems, each with a top view by day and night, scores,
+  key figures and a function check (no collisions, bed and drawers move freely along their whole path, doors clear,
+  bed long and wide enough, sitting height, dog places, cooler box, seating group, budget). "Apply and edit" loads a
+  concept as a normal, editable project (Ctrl+Z brings the previous build back).
 - **Wall cladding preset "felt + wood inlays".** Library (Verkleidung & Dämmung) and Material tab → Wände: the
   recesses between the body ribs stay; Alubutyl patches (~28 % of each field), Armaflex 19 mm in the fields and 6 mm
   around them, 4 mm birch plywood (or poplar) inlays, grey 4-way stretch felt on pillars, edges and wheel arches,
@@ -50,10 +76,17 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   Mika's places and the seating group for the camper registration.
 
 ### Fixed
+- Workbench rear kitchen: neighbouring drawer fronts no longer overlap by 11 mm (they blocked each other in the motion
+  check); fronts between two columns now share the divider.
+- Motion check: loose cushions on a lid no longer block it (they are lifted off), and parts that only exist in one
+  mode no longer block the day ↔ night conversion when the mode is set on their group instead of the part itself.
 - Presets 10–12 now get the project name "Ausbau: …" like presets 1–9 (the preset number prefix was only stripped
   for one-digit numbers).
 
 ### Changed
+- **Bright, shadow-free planning view.** Inside the van everything is evenly lit again: shadowless fill lights
+  along the roof and in the cab, stronger sky fill, sun/moon shadows only in the photo render, lighter ambient
+  occlusion and vignette. A soft contact shadow under the van keeps it grounded. Textures are unchanged.
 - Viewport rendering: HDRI image-based lighting in the studio, ambient occlusion (N8AO), soft contact-hardening
   shadows, filmic tone mapping, bloom and SMAA; furniture without CAD outlines in high quality (outlines stay for
   selection and conflicts).

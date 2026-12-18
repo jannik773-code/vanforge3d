@@ -138,7 +138,7 @@ export function computeRegistration(project: Project, ms: Map<string, ResolvedMe
     detail: cook ? tr("„{0}“ – muss fest eingebaut sein (auch auf einem Auszug). Ein loser Gaskocher zählt nicht.", tr(cook.name)) : tr("Kein Kochfeld/Kocher im Ausbau."),
   });
 
-  const storage = project.nodes.filter((n) => n.type === "group" && (n.generator || (n.joint && n.joint.type === "prismatic" && /auszug|schublade/i.test(`${n.joint.label ?? ""} ${n.name}`))));
+  const storage = project.nodes.filter((n) => n.type === "group" && (n.generator || n.furniture || (n.joint && n.joint.type === "prismatic" && /auszug|schublade/i.test(`${n.joint.label ?? ""} ${n.name}`))));
   checks.push({
     id: "storage",
     title: tr("Stauraum"),

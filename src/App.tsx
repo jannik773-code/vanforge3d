@@ -14,6 +14,8 @@ import { MEASURE_TEXT } from "./ui/measureText";
 import { readAutosave, writeAutosave, isTauri } from "./io/files";
 import { useCollisionHighlight } from "./viewport/NodesView";
 import { ArmaflexPill, PlanningDialog, WeightPill } from "./ui/Planning";
+import { GeneratorDialog } from "./ui/GeneratorDialog";
+import { Workbench } from "./ui/Workbench";
 import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
 import { GeminiChat } from "./ui/GeminiChat";
@@ -250,6 +252,8 @@ export function App() {
       {dialog === "planning" && <PlanningDialog />}
       {dialog === "modeAnim" && <ModeAnimDialog />}
       {dialog === "cut" && <CutEditor />}
+      {dialog === "generator" && <GeneratorDialog />}
+      {dialog === "workbench" && <Workbench />}
     </div>
   );
 }

@@ -21,7 +21,7 @@ import { numberLocale, tr } from "../core/i18n";
  *  - sliding door right Y 1,489–2,130 (ESTIMATED): standing furniture stays out of the clearance zone (X > 515)
  */
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 
 /** Options for reusing a base layout in a storage preset. */
 interface BaseOptions {
@@ -93,16 +93,17 @@ export const STORAGE_PRESETS: readonly PresetId[] = ["querstau", "laengsstau", "
 /** Summer presets 13–18: storage first, the simplest possible conversion, Mika's places by day and night. */
 export const SUMMER_PRESETS: readonly PresetId[] = ["hochbett", "tuerkueche", "dachzelt", "transportbox", "draussen", "sofaklapp"];
 
-const FF = 28; // finished floor
-const XW = 781; // half usable width for furniture (6 mm in front of the wall lining)
+export const FF = 28; // finished floor
+export const XW = 781; // half usable width for furniture (6 mm in front of the wall lining)
 const XM = 594; // half width of the rear module (between the wheel arches)
-const Y0 = 66; // furniture starts here at the rear (rear pillars 60 mm + air)
+export const Y0 = 66; // furniture starts here at the rear (rear pillars 60 mm + air)
 const BED_Z = 382; // underside of slats/bed board
 const BED_TOP = 400; // top of bed board
 const T = 15; // carcass board thickness (poplar)
-const TABLE_Z = 700; // underside of table top in day mode (seat approx. 47–50 cm → table 72 cm)
+export const TABLE_Z = 700; // underside of table top in day mode (seat approx. 47–50 cm → table 72 cm)
 
-class Builder {
+/** Creates groups and parts directly in vehicle coordinates (shared with the layout composer). */
+export class Builder {
   constructor(readonly p: Project) {}
 
   group(name: string, parentId: string | null, joint?: Joint, extra: Partial<GroupNode> = {}): GroupNode {
@@ -244,7 +245,7 @@ function drawer(
 
 /* ---------- Shared build-out modules ---------- */
 
-function presetLayers(): BuildLayer[] {
+export function presetLayers(): BuildLayer[] {
   return [
     { id: "butyl-floor", label: tr("Alubutyl Boden (Teilflächen)"), zone: "floor", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
     { id: "ins-floor", label: tr("Unterkonstruktion: Latten 10 × 40 mm + Armaflex AF 10 mm dazwischen"), zone: "floor", thickness: 10, materialId: "armaflex", battens: { width: 40, spacing: 400, materialId: "spruce" }, enabled: true, visible: true },
@@ -261,7 +262,7 @@ function presetLayers(): BuildLayer[] {
 }
 
 /** Wooden slat ceiling with a cut-out for the roof vent, LED strips, roof vent inside and outside. */
-function ceilingAndHatch(b: Builder, withHatch = true) {
+export function ceilingAndHatch(b: Builder, withHatch = true) {
   const g = b.group(withHatch ? "Decke: Holzlamellen + Dachhaube" : "Decke: Holzlamellen (ohne Dachausschnitt)", null);
   const hatch = withHatch ? { x0: -240, x1: 240, y0: 1280, y1: 1760 } : { x0: 0, x1: 0, y0: 0, y1: 0 };
   for (let i = -6; i <= 6; i++) {
@@ -285,7 +286,7 @@ function ceilingAndHatch(b: Builder, withHatch = true) {
 }
 
 /** Hinged windows left and right (above the sleeping area, wall section behind the sliding door). */
-function windows(b: Builder, o: { zRight?: number } = {}) {
+export function windows(b: Builder, o: { zRight?: number } = {}) {
   const g = b.group("Aufstellfenster links + rechts", null);
   const y0 = 420;
   const y1 = y0 + 527;
@@ -362,7 +363,7 @@ function slatX(k: number): number {
   return -XW + 71 * k;
 }
 
-function tableOnWallRail(b: Builder, name: string, side: -1 | 1, y0: number, y1: number, depth: number) {
+export function tableOnWallRail(b: Builder, name: string, side: -1 | 1, y0: number, y1: number, depth: number) {
   const g = b.group(name, null);
   const xr = side < 0 ? -XW : XW - 6;
   b.part(g.id, "Tischschiene hinten", [xr, y0 - 20, 600], [6, 20, 340], "alu", { category: "hardware" });
@@ -538,7 +539,7 @@ function buildRocknroll(b: Builder, o: BaseOptions = {}) {
 }
 
 /** Part that sits in a different place per living mode (e.g. table top up by day, bed board at night). */
-function movePerMode(n: PartNode, day: V3, night: V3) {
+export function movePerMode(n: PartNode, day: V3, night: V3) {
   const t = (v: V3) => ({ position: { x: v[0], y: v[1], z: v[2] }, rotation: { x: 0, y: 0, z: 0 } });
   n.modeTransforms = { day: t(day), night: t(night) };
   n.transform = t(day);
@@ -786,7 +787,7 @@ function wallPockets(b: Builder, side: -1 | 1, y0: number, y1: number, z0: numbe
 }
 
 /** Mika's day place: washable mat on the free floor (at least 0.6 m of headroom above it). */
-function mikaDay(b: Builder, where: string, x0: number, x1: number, y0: number, y1: number) {
+export function mikaDay(b: Builder, where: string, x0: number, x1: number, y0: number, y1: number) {
   const g = b.group(`Mika: Tagesplatz ${where}`, null);
   b.part(g.id, `Mika-Platz Tag: Liegematte ${Math.round((x1 - x0) / 10)} × ${Math.round((y1 - y0) / 10)} cm (abwaschbar)`, [x0, y0, FF], [x1 - x0, y1 - y0, 12], "felt-light", { category: "solid", modeOnly: "day" });
 }
@@ -796,7 +797,7 @@ function mikaDay(b: Builder, where: string, x0: number, x1: number, y0: number, 
  * top. Together with the bench seat behind it, this gives about 0.78 × 0.98 m with full headroom, cooler than under the
  * bed, and the long hair stays out of the bed. By day the board travels flat in the storage area.
  */
-function mikaNightBridge(b: Builder) {
+export function mikaNightBridge(b: Builder) {
   const g = b.group("Mika: Nachtplatz im Fahrerhaus (Brücke über den Beifahrer-Fußraum)", null, undefined, { modeOnly: "night" });
   b.part(g.id, "Mika-Brücke Birke 18 mm (liegt hinten auf der Sitzbank auf)", [-10, 2950, 430], [770, 470, 18], "birch", { edges: true });
   for (const x of [-10, 720]) b.part(g.id, "Klappbein Mika-Brücke", [x, 3380, 0], [40, 40, 430], "alu", { category: "hardware" });
@@ -1064,7 +1065,7 @@ function euroBox(b: Builder, parentId: string, name: string, min: V3, size: V3) 
 }
 
 /** Table top on one plug-in leg (floor socket) in front of the rear bed, day only; xLeg = X of the leg. */
-function plugTable(b: Builder, y0: number, y1: number, xLeg: number) {
+export function plugTable(b: Builder, y0: number, y1: number, xLeg: number) {
   const t = b.group("Stecktisch vor dem Heckbett (Tag, nachts im Bettkasten)", null, undefined, { modeOnly: "day" });
   b.part(t.id, "Tischplatte Eiche (Stecktisch)", [-125, y0, TABLE_Z], [500, y1 - y0, 18], "oak", { edges: true });
   b.part(t.id, "Steckbein Tisch (Bodenhülse)", [xLeg, y1 - 40, FF], [30, 30, TABLE_Z - FF], "alu", { category: "hardware" });
@@ -1384,17 +1385,17 @@ function buildSofaKlapp(b: Builder) {
 
 /* ---------- Costs ---------- */
 
-interface CostItem {
+export interface CostItem {
   label: string;
   eur: number;
   note?: string;
 }
 
 /** Roof-mounted items; preset 15 drops them because the tent takes the roof. */
-const ROOF_SOLAR: CostItem = { label: tr("Solarmodul 200 W (semiflexibel) + Halter, Dachdurchführung, Kabel"), eur: 260 };
-const ROOF_VENT: CostItem = { label: tr("Dachhaube Berger Plus Fan 40 × 40 (Lüfter, LED, Rollo)"), eur: 219, note: tr("Fritz Berger") };
+export const ROOF_SOLAR: CostItem = { label: tr("Solarmodul 200 W (semiflexibel) + Halter, Dachdurchführung, Kabel"), eur: 260 };
+export const ROOF_VENT: CostItem = { label: tr("Dachhaube Berger Plus Fan 40 × 40 (Lüfter, LED, Rollo)"), eur: 219, note: tr("Fritz Berger") };
 
-const COMMON_COSTS: CostItem[] = [
+export const COMMON_COSTS: CostItem[] = [
   { label: tr("Powerstation Berger BEPS 1200 (1.024 Wh, 1.200 W)"), eur: 469, note: tr("Fritz Berger") },
   ROOF_SOLAR,
   { label: tr("Landstrom: CEE-Einspeisung, FI/LS, Kabel"), eur: 140 },
@@ -1462,7 +1463,7 @@ const STORAGE_COSTS: CostItem[] = [
 ];
 
 /** Mika's places: bridge in the cab with dog bed, washable day mat. */
-const MIKA_COSTS: CostItem[] = [
+export const MIKA_COSTS: CostItem[] = [
   { label: tr("Mika-Brücke: Birke 18 mm, 2 Klappbeine, waschbares Hundebett 76 × 46 cm"), eur: 85 },
   { label: tr("Mika-Tagesmatte abwaschbar"), eur: 25 },
 ];
@@ -1549,8 +1550,8 @@ const DACHZELT_COSTS: CostItem[] = [
   { label: tr("Mika: Hundebett für den Laderaum + Tagesmatte"), eur: 70 },
 ];
 
-/** Preset 5 has its own complete list (no cut-out in the body, no fixed shore power, solar case). */
-const BOXEN_COSTS: CostItem[] = [
+/** Infrastructure without cut-outs in the body or fixed shore power (preset 5 and the composer's mobile package). */
+export const MOBILE_INFRA_COSTS: CostItem[] = [
   { label: tr("Powerstation Berger BEPS 1200 (1.024 Wh, 1.200 W)"), eur: 469, note: tr("Fritz Berger") },
   { label: tr("Solarkoffer 200 W faltbar (direkt an die Powerstation)"), eur: 260 },
   { label: tr("Landstrom-Ladekabel (Schuko, durch den Türspalt)"), eur: 40 },
@@ -1566,6 +1567,11 @@ const BOXEN_COSTS: CostItem[] = [
   { label: tr("Filz hell Boden + Wände (ca. 10 m²) + Kontaktkleber"), eur: 220 },
   { label: tr("Deckenlamellen Eiche 90 × 12 + Lattung (geklebt/geklemmt)"), eur: 190 },
   { label: tr("Boden: Pappel 12 mm (lose verlegt, an den Zurrösen gehalten)"), eur: 90 },
+];
+
+/** Preset 5 has its own complete list (no cut-out in the body, no fixed shore power, solar case). */
+const BOXEN_COSTS: CostItem[] = [
+  ...MOBILE_INFRA_COSTS,
   { label: tr("Möbelholz Pappel/Birke 15/18 mm (ca. 3 Platten)"), eur: 270 },
   { label: tr("4 Paar Vollauszüge (Küche 3, Powerstation 1)"), eur: 130 },
   { label: tr("Klappbeine, Klavierband, Spanngurte mit Zurrösen-Adaptern"), eur: 90 },
@@ -1593,7 +1599,7 @@ const STAU_TEXT = tr("Stauraum oben: schmale Dachkantenschränke im Dacheinzug (
 
 const COOLER_TEXT = tr("Kühlbox: Kompressor Dometic CFF 12 (13 l) steht vorne hinter den Sitzen vor dem Fußende, mit Spanngurt an den Zurrösen. Über ihr liegt weder tags noch nachts etwas – der Deckel geht immer auf, auch wenn das Bett gebaut ist.");
 
-const MIKA_BRIDGE_TEXT = tr("Mika nachts: im Fahrerhaus auf der Mika-Brücke – eine Birkenplatte liegt hinten auf der Beifahrer-Doppelbank auf und steht vorne auf zwei Klappbeinen über dem Fußraum. Mit der Sitzfläche dahinter sind das ca. 0,78 × 0,98 m mit voller Kopfhöhe, kühler als unter dem Bett, und die Langhaare bleiben aus dem Bett. Tagsüber fährt die Platte flach im Stauraum mit; während der Fahrt gehört Mika gesichert in den Laderaum (Geschirr an der Zurröse) oder in eine Box.");
+export const MIKA_BRIDGE_TEXT = tr("Mika nachts: im Fahrerhaus auf der Mika-Brücke – eine Birkenplatte liegt hinten auf der Beifahrer-Doppelbank auf und steht vorne auf zwei Klappbeinen über dem Fußraum. Mit der Sitzfläche dahinter sind das ca. 0,78 × 0,98 m mit voller Kopfhöhe, kühler als unter dem Bett, und die Langhaare bleiben aus dem Bett. Tagsüber fährt die Platte flach im Stauraum mit; während der Fahrt gehört Mika gesichert in den Laderaum (Geschirr an der Zurröse) oder in eine Box.");
 
 const MIKA_BRIDGE_BOX_TEXT = tr("Mika nachts: im Fahrerhaus auf der Mika-Brücke – eine Birkenplatte liegt hinten auf der Beifahrer-Doppelbank auf und steht vorne auf zwei Klappbeinen über dem Fußraum. Mit der Sitzfläche dahinter sind das ca. 0,78 × 0,98 m mit voller Kopfhöhe, kühler als unter dem Bett, und die Langhaare bleiben aus dem Bett. Tagsüber fährt die Platte flach im Stauraum mit; während der Fahrt sitzt Mika in seiner Transportbox.");
 

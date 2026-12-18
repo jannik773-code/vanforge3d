@@ -493,3 +493,102 @@ input.text.wide { flex: 1; min-width: 260px; }
 .width-table th:first-child, .width-table td:first-child { text-align: left; }
 .scene-label.datum { background: #d9534f; color: #fff; }
 .body-clearance .neg { color: #c0392b; }
+/* Build generator (ui/GeneratorDialog.tsx) */
+.gen-layout { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+.gen-form h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #6b7280); }
+.gen-form h4:first-child { margin-top: 0; }
+.gen-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; font-size: 13px; }
+.gen-field > span:first-child { flex: 1; }
+.gen-field select, .gen-field > input { max-width: 170px; }
+.gen-num { display: inline-flex; align-items: center; gap: 4px; }
+.gen-num input { width: 76px; text-align: right; }
+.gen-check { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+.gen-dog { padding-left: 22px; }
+.gen-weight { display: grid; grid-template-columns: 1fr 96px 14px; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+.gen-weight b { text-align: right; }
+.gen-results { min-height: 300px; }
+.gen-intro { padding: 24px; border: 1px dashed var(--line); border-radius: 12px; font-size: 13.5px; line-height: 1.5; }
+.gen-stale { background: var(--accent-soft); color: var(--accent); padding: 6px 10px; border-radius: 8px; font-size: 13px; margin: 0 0 10px; }
+.gen-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.gen-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.gen-card.best { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.gen-card > button { margin-top: auto; }
+.gen-card-head { display: flex; align-items: flex-start; gap: 8px; }
+.gen-letter { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; }
+.gen-title { flex: 1; display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; }
+.gen-title small { color: var(--muted, #6b7280); }
+.gen-title .gen-new { color: var(--accent); font-weight: 600; }
+.gen-total { font-size: 26px; font-weight: 700; line-height: 1; color: var(--accent); }
+.gen-short { margin: 0; font-size: 12.5px; color: var(--muted, #6b7280); line-height: 1.4; }
+.gen-bars { display: flex; flex-direction: column; gap: 3px; }
+.gen-bar { display: grid; grid-template-columns: 118px 1fr 26px; align-items: center; gap: 6px; font-size: 12px; }
+.gen-bar i { height: 7px; border-radius: 4px; background: var(--hover); overflow: hidden; }
+.gen-bar em { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.gen-bar b { text-align: right; font-weight: 600; }
+.gen-bar.muted { opacity: .45; }
+.gen-figures { width: 100%; border-collapse: collapse; font-size: 12px; }
+.gen-figures td { padding: 2px 0; border-bottom: 1px solid var(--line); }
+.gen-figures td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.gen-checks summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
+.gen-checks ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gen-checks li { display: flex; gap: 6px; font-size: 12px; line-height: 1.35; }
+.gen-checks li small { color: var(--muted, #6b7280); }
+.gen-icon { flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; margin-top: 1px; }
+.gen-check-ok .gen-icon { background: var(--ok); }
+.gen-check-warn .gen-icon { background: var(--warn); }
+.gen-check-fail .gen-icon { background: var(--err); }
+.gen-excluded { font-size: 12.5px; }
+.gen-excluded summary { cursor: pointer; }
+@media (max-width: 900px) { .gen-layout { grid-template-columns: 1fr; } }
+.gen-plans { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 4px 8px; align-items: start; }
+.gen-plan { grid-row: span 2; width: 100%; max-height: 210px; background: var(--panel2); border-radius: 8px; }
+.gen-plans .seg { flex-direction: column; margin: 0; }
+.gen-plans .seg button { font-size: 12px; padding: 2px 8px; }
+.gen-legend { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.gen-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.gen-plan-cargo { fill: var(--panel); stroke: var(--line2); stroke-width: 8; }
+.gen-plan-cab { fill: none; stroke: var(--line2); stroke-width: 6; stroke-dasharray: 30 20; }
+.gen-plan-arch { fill: var(--line); }
+.gen-plan-door { stroke: var(--accent); stroke-width: 22; }
+.gen-plan-part { stroke: rgba(0,0,0,.25); stroke-width: 3; }
+
+/* ---------- Workbench (furniture kit) ---------- */
+.modal.wb { width: min(1480px, 97vw); height: min(940px, 95vh); max-height: 95vh; }
+.wb-sub { font-weight: 400; color: var(--muted); }
+.wb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 190px 290px 1fr; gap: 0; }
+.wb-types { padding: 12px; border-right: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; gap: 6px; background: var(--panel2); }
+.wb-types .type-card { width: 100%; }
+.wb-types .type-card:disabled { opacity: .45; }
+.wb-params { padding: 10px 14px; border-right: 1px solid var(--line); overflow: auto; }
+.wb-params h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.wb-params .field-input input { font-variant-numeric: tabular-nums; text-align: right; }
+.wb-group { border-top: 1px dashed var(--line); padding-top: 2px; }
+.wb-chk { display: flex; gap: 6px; align-items: center; font-size: 12px; margin: 6px 0; }
+.wb-fit { width: 100%; margin: 6px 0; font-size: 12px; }
+.wb-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; padding: 10px 14px; gap: 10px; }
+.wb-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.wb-legend { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.wb-legend i { display: inline-block; width: 14px; height: 10px; border: 1.5px solid #6b5434; background: #e6cfa6; margin-left: 6px; }
+.wb-legend i.wb-l-moving { border-color: #1f6fd1; }
+.wb-views { display: grid; gap: 8px; grid-template-columns: 1fr; min-height: 340px; }
+.wb-views.n2 { grid-template-columns: 1fr 1fr; }
+.wb-views.n3 { grid-template-columns: 1.15fr 1fr; grid-template-rows: 1fr 1fr; }
+.wb-views.n3 .wb-view:first-child { grid-row: span 2; }
+.wb-view { margin: 0; border: 1px solid #b7cde3; border-radius: 8px; background: #f7fbff; display: flex; flex-direction: column; min-height: 170px; overflow: hidden; }
+.wb-view figcaption { font-size: 11px; font-weight: 600; color: #1f4e79; padding: 4px 8px; border-bottom: 1px solid #d9e6f2; background: #eef5fc; }
+.wb-svg { flex: 1; width: 100%; height: 100%; min-height: 150px; }
+.wb-dim line { stroke: #1f4e79; }
+.wb-dim text { fill: #1f4e79; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: #f7fbff; stroke-width: 3px; stroke-linejoin: round; }
+.wb-lower { display: grid; grid-template-columns: minmax(260px, 0.8fr) 1.2fr; gap: 14px; }
+.wb-lower h4 { margin: 0 0 6px; font-size: 12px; }
+.wb-metrics table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.wb-metrics td { border-bottom: 1px solid var(--line); padding: 4px 6px; }
+.wb-metrics td.num, .wb-cut td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.wb-metrics tr.ok td.num { color: #217a3c; }
+.wb-metrics tr.warn td.num { color: #b4570b; font-weight: 600; }
+.wb-cut { min-width: 0; }
+.wb-tag { margin-left: 6px; font-size: 10px; padding: 1px 5px; border-radius: 6px; background: #eef5fc; color: #1f4e79; }
+.wb-hw { margin: 0; padding-left: 18px; font-size: 12px; columns: 2; }
+.wb-foot { padding: 10px 16px; border-top: 1px solid var(--line); margin-top: 0; align-items: center; }
+.wb-place { margin: 0; min-width: 300px; display: flex; gap: 8px; align-items: center; }
+.wb-env { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }

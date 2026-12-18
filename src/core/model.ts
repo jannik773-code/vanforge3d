@@ -1,4 +1,5 @@
 import type { Sketch } from "./sketch";
+import type { FurnitureParams } from "./furnitureKit";
 /** Datenmodell eines VanForge-Projekts. Alle Längen in mm, Winkel in Grad. */
 
 export interface Vec3 {
@@ -170,6 +171,8 @@ export interface GroupNode extends NodeBase {
   type: "group";
   /** Parametrischer Generator; Kinder mit role werden aus den Parametern erzeugt. */
   generator?: GeneratorParams;
+  /** Furniture kit type (core/furnitureKit.ts); children with role are generated from it. Optional, schema v1. */
+  furniture?: FurnitureParams;
   joint?: Joint;
   role?: string;
 }

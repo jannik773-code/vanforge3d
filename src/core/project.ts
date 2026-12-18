@@ -1,6 +1,7 @@
 import { defaultLayers } from "../vehicle/geometry";
 import { PROACE_CITY } from "../vehicle/resolve";
 import { generateCabinet } from "./generators";
+import { generateFurniture, type FurnitureParams, type KitContext } from "./furnitureKit";
 import { newId } from "./ids";
 import { defaultMaterials } from "./materials";
 import type { Axis, CabinetParams, GroupNode, PanelCut, PartNode, Project, SceneNode, Transform, Vec3 } from "./model";
@@ -104,15 +105,32 @@ export function addCabinet(project: Project, params: CabinetParams, opts: { name
   return group;
 }
 
-/** Erzeugt die generierten Kinder einer parametrischen Baugruppe neu. Liefert Hinweise. */
-export function regenerate(project: Project, groupId: string) {
+/** Adds a furniture kit group (core/furnitureKit.ts) and generates its parts. */
+export function addFurniture(project: Project, params: FurnitureParams, opts: { name: string; position: Vec3; rotationZ?: number }): GroupNode {
+  const group: GroupNode = {
+    id: newId("g"),
+    type: "group",
+    name: opts.name,
+    parentId: null,
+    furniture: structuredClone(params),
+    transform: { position: opts.position, rotation: { x: 0, y: 0, z: opts.rotationZ ?? 0 } },
+    visible: true,
+    locked: false,
+  };
+  project.nodes.push(group);
+  regenerate(project, group.id);
+  return group;
+}
+
+/** Regenerates the generated children of a parametric group (cabinet or furniture kit). Returns the issues. */
+export function regenerate(project: Project, groupId: string, ctx: KitContext = {}): { level: "error" | "warning" | "info"; message: string }[] {
   const group = project.nodes.find((n) => n.id === groupId);
-  if (!group || group.type !== "group" || !group.generator) return [];
+  if (!group || group.type !== "group" || (!group.generator && !group.furniture)) return [];
   const oldJointValues = new Map<string, number>();
   const generated = descendantIds(project.nodes, groupId);
   for (const n of project.nodes) if (generated.has(n.id) && n.type === "group" && n.joint) oldJointValues.set(n.id, n.joint.value);
   const resolver = partNoResolver(project);
-  const result = generateCabinet(group, group.generator, resolver);
+  const result = group.furniture ? generateFurniture(group, group.furniture, resolver, { materials: project.materials, ...ctx }) : generateCabinet(group, group.generator!, resolver);
   // Gesetzte Befestiger bleiben erhalten: sie hängen an generierten Teilen mit stabiler ID.
   // Verschwindet ihr Teil (z. B. weniger Schubladen), wandern sie mit gleicher Lage an die Baugruppe.
   const index = indexNodes(project.nodes);
@@ -219,6 +237,7 @@ export function mirrorAcrossCenter(project: Project, id: string): boolean {
   let width: number;
   if (n.type === "part") width = n.size.x;
   else if (n.generator) width = n.generator.width;
+  else if (n.furniture) width = generateFurniture(n, n.furniture).envelope.x;
   else return false;
   const th = (n.transform.rotation.z * Math.PI) / 180;
   const p = n.transform.position;

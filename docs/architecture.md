@@ -18,18 +18,21 @@ src/
     collision.ts       OBB/AABB, separating axis test (penetration depth / gap)
     analysis.ts        Static check and motion check
     generators.ts      Parametric cabinet with drawers
+    furnitureKit.ts    Furniture kit types (slatted bed, bench, wheel-arch cabinet, cooler pull-out, kitchen, box):
+                       parameters → parts, metrics, dimension lines; slat deflection; cut list of one piece
     bom.ts, cutlist.ts, weight.ts, power.ts, registration.ts, instructions.ts   Planning
     panelCut.ts, wallCladding.ts, claddingPresets.ts, glue.ts, floorBuild.ts,
     insulation.ts                                                              Build-up and panels
     fasteners.ts, products.ts, materials.ts                                     Catalogues
     modes.ts, modeAnimation.ts   Day/night layouts and conversion animation
+    buildGenerator.ts  Requirements → measured, scored and checked layout concepts (storage voxels, function checks)
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
     contour.ts         Body contour of the L2 model (data/proace-city-l2-contour.json): widths per height,
                        calibration by measured widths, conservative stepped wall/roof cells, lining bands
     modelParts.ts      Component groups, door nodes and clip times of the glTF vehicle asset
   assets/vehicle/      Runtime GLBs (meshopt) built from assets/vehicles/<id>/<version> + manifest.json
-  examples/    Example project and build presets
+  examples/    Example project, build presets, presets as generator candidates (concepts.ts), layout composer from kit furniture (composer.ts)
   state/       zustand store, undo/redo, derived analysis, animation playback
   viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, scenery/
     render/            HDRI lighting, post-processing (quality levels), path-traced photo render
@@ -46,6 +49,8 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
 
 ## Rules
 
+- Parametric groups (`generator` = cabinet, `furniture` = kit type) own their children: ids are `groupId:role`, and
+  `regenerate()` in `project.ts` rebuilds them, keeping part numbers, joint values and placed fasteners.
 - `src/core` must not import from `ui`, `viewport`, `state` or `io`.
 - Rendering-only geometry (`viewport/VanModel.tsx`, `CargoInterior.tsx`, `vanShape.ts`) never feeds collision.
   Collision uses `src/vehicle/geometry.ts` only.

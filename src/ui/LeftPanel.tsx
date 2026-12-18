@@ -21,6 +21,7 @@ import { DEFAULT_BATTENS } from "../vehicle/geometry";
 import { VehicleModelPanel } from "./VehicleModelPanel";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 import { numberLocale, tr } from "../core/i18n";
+import { FURNITURE_TYPES, furnitureType } from "../core/furnitureKit";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
   drawer1: { label: tr("Schrank mit Schublade"), name: "Schubladenschrank", params: defaultCabinetParams() },
@@ -52,6 +53,16 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
         { key: "clad-panel", sub: tr("Wandverkleidung"), label: tr("Verkleidungsplatte (an Wand)"), hint: tr("500 × 400 mm, an die nächste Wand geklebt – frei zuschneidbar"), run: (at) => actions.addCladdingPanel(at) },
         ...ARMAFLEX_THICKNESSES.map((t) => ({ key: `arma-${t}`, sub: tr("Armaflex aufkleben"), label: tr("Armaflex {0} mm Stück", t), hint: tr("500 × 300 mm, selbstklebend aufs Blech (Wand, Dach oder Boden) – Maße frei"), run: (at?: { x: number; y: number; z: number }) => actions.addArmaflex(t, 500, 300, at) })),
       ],
+    },
+    {
+      id: "kit",
+      title: tr("Möbelbaukasten (Werkbank)"),
+      items: FURNITURE_TYPES.map((t) => ({
+        key: `kit-${t}`,
+        label: furnitureType(t).label,
+        hint: tr("in der Werkbank auf den Millimeter einstellen"),
+        run: () => useStore.getState().setUi({ dialog: "workbench", workbenchTarget: null, workbenchType: t }),
+      })),
     },
     {
       id: "cabinets",

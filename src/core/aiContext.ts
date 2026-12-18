@@ -55,7 +55,7 @@ function nodeLine(project: Project, n: SceneNode): string {
     else parts.push(`Teil ${n.partNo}, Material ${project.materials.find((m) => m.id === n.materialId)?.name ?? n.materialId}`);
   } else {
     const count = descendantIds(project.nodes, n.id).size;
-    parts.push(n.generator ? `Korpus/Baugruppe (${count} Teile)` : `Baugruppe (${count} Teile)`);
+    parts.push(n.furniture ? `Möbelbaukasten ${n.furniture.type} (${count} Teile)` : n.generator ? `Korpus/Baugruppe (${count} Teile)` : `Baugruppe (${count} Teile)`);
   }
   if (n.modeOnly) parts.push(`nur im ${n.modeOnly === "day" ? "Tag" : "Nacht"}-Modus`);
   if (!n.visible) parts.push("ausgeblendet");
