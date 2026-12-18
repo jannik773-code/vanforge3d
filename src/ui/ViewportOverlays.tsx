@@ -145,8 +145,8 @@ export function VehicleControls() {
           {windowsOpen ? tr("Fenster schließen") : tr("Fenster aufstellen")}
         </button>
       )}
-      <button className={`tb ${scenery ? "active" : ""}`} onClick={() => setUi({ scenery: !scenery })} data-testid="scenery-toggle" title={tr("Natur-Szenerie ein/aus (Taste L)")}>
-        {tr("Natur")}
+      <button className={`tb ${scenery ? "active" : ""}`} onClick={() => setUi({ scenery: !scenery })} data-testid="scenery-toggle" title={tr("Werkstatt ein/aus (Taste L)")}>
+        {tr("Werkstatt")}
       </button>
       <button className="tb" onClick={() => setUi({ bodyTransparency: 0, view: "outside", viewNonce: useStore.getState().ui.viewNonce + 1 })} data-testid="photo-view" title={tr("Geschlossenes Auto von außen in Stehhöhe ansehen")}>
         {tr("Fotoansicht")}

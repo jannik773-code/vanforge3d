@@ -41,9 +41,18 @@ Planned next steps, in this order:
    its path; access to the cab at night; service openings.
 4. **Inventory planning:** list of things to take (size, weight, how often needed); suggest where each goes, frequent
    items within reach; check that the real gear fits the drawers.
-5. **AI build advisor** in the editor: works on the project through the engine, shows changes as a preview to accept or
-   discard.
-6. **Everyday simulation** (day, night, cooking, dog modes) with scale figures of the travellers and the dog.
+5. **AI build advisor:** done (`core/advisor.ts`, chat option "Ausbauberater", `ui/AdvisorPreview.tsx`). The model
+   answers with a fenced `vanforge` JSON block of operations (move, rotate, resize, setParams, addFurniture, delete,
+   rename, setMaterial); the engine validates them, applies them to a copy and measures before/after (collisions,
+   storage, floor, weight, bed, everyday test). Preview in the store (`preview`), accept = one undo step; saving and
+   autosave keep the pre-preview project. Offline planning review without AI. Next: several variants side by side,
+   ops for joints/modes and drawers of cabinets, letting the advisor read the storage analysis.
+6. **Everyday simulation:** done (`core/everydayTest.ts`, panel "Alltagstest", figures in `viewport/EverydayFigures.tsx`).
+   Day, night, cooking and dog scenarios place scale figures by rules (seat cushions facing the table, sleepers side by
+   side on the mattress, cook outside at the kitchen, dog on its place) and check seats, headroom, bed length and
+   width per person, getting out at night, the way to the cab, working height, water and cooler reach, and the dog's
+   lying, standing, turning and getting in. Figures are display only; they never take part in collision. Next: walk
+   paths (moving figures through the van), a seated figure at the hob for inside kitchens.
 7. **Build comparison** of saved project versions with the generator's criteria; **cut optimisation and step-by-step
    build manual** (extends cut list and instructions PDF); later community/product library, electrics, insulation and
    cost planners.
@@ -78,4 +87,4 @@ Planned next steps, in this order:
 - No in-app auto-update: the repository is private, the Tauri updater would need a public update source and a signing
   key.
 - The Gemini chat cannot work inside the claude.ai artifact (external requests are blocked there).
-- Software rendering (no GPU): scenery is off by default and the render resolution is reduced. `?hq` forces full quality.
+- Software rendering (no GPU): the workshop is off by default and the render resolution is reduced. `?hq` forces full quality.

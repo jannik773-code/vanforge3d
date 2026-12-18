@@ -592,3 +592,32 @@ input.text.wide { flex: 1; min-width: 260px; }
 .wb-foot { padding: 10px 16px; border-top: 1px solid var(--line); margin-top: 0; align-items: center; }
 .wb-place { margin: 0; min-width: 300px; display: flex; gap: 8px; align-items: center; }
 .wb-env { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Everyday test (Alltagstest) */
+.everyday-panel { position: absolute; z-index: 30; top: 10px; left: 10px; width: 330px; max-height: calc(100% - 70px); overflow-y: auto; background: var(--panel, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ev-head { display: flex; align-items: center; gap: 8px; }
+.ev-toggle { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.ev-tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; }
+.ev-hint, .ev-note { font-size: 12px; color: var(--muted, #6b7280); }
+.ev-summary { padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; }
+.ev-summary.ev-ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.ev-summary.ev-warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.ev-summary.ev-fail { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
+.ev-checks { margin: 0; }
+.ev-settings summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
+.ev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-items: end; margin-top: 6px; }
+.ev-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.ev-grid input { width: 100%; }
+.figure-label { background: rgba(31, 39, 51, .78); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+
+/* AI build advisor: proposal card in the chat, preview bar over the viewport */
+.advisor-card { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--accent, #2f6fe0); border-radius: 10px; background: var(--accent-soft, #eef4ff); display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.advisor-card button { align-self: flex-start; }
+.advisor-error { border-color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+.advisor-preview { position: absolute; z-index: 31; top: 10px; right: 10px; width: 380px; max-height: calc(100% - 70px); overflow-y: auto; background: var(--panel, #fff); border: 2px solid var(--accent, #2f6fe0); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.advisor-ops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.advisor-ops .skip { color: var(--err); }
+.advisor-delta { width: 100%; border-collapse: collapse; font-size: 12px; }
+.advisor-delta th, .advisor-delta td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line); }
+.advisor-delta tr.better td:last-child { color: var(--ok); font-weight: 600; }
+.advisor-delta tr.worse td:last-child { color: var(--err); font-weight: 600; }
