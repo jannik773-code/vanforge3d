@@ -29,7 +29,9 @@ async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionS
 
 /** Kompakter Text ohne Einrückung; Planungs- und Projektdaten bleiben vollständig erhalten. */
 export async function encodeShare(project: Project): Promise<string> {
-  const json = JSON.stringify(JSON.parse(serializeProject(project)));
+  // Saved versions stay out of the link: they would multiply its length
+  const { versions: _versions, ...shared } = project;
+  const json = JSON.stringify(JSON.parse(serializeProject(shared)));
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream("deflate-raw"));
   return toB64Url(packed);
 }

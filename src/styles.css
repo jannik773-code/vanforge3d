@@ -684,3 +684,31 @@ input.text.wide { flex: 1; min-width: 260px; }
 .cost-bar.actual { background: var(--ok); }
 .cost-bar.actual.over { background: var(--err); }
 .cost-row.no-date { grid-template-columns: minmax(0, 1fr) auto auto; }
+
+/* Versions and build comparison */
+.versions { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 18px; align-items: start; }
+.version-save { display: flex; gap: 6px; }
+.version-save input { flex: 1; min-width: 0; }
+.version-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.version-list li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; background: var(--panel2); }
+.version-list label { flex: 1; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.version-list label span { display: flex; flex-direction: column; min-width: 0; }
+.version-list small { color: var(--muted); font-size: 11px; }
+.compare-scroll { overflow-x: auto; }
+.compare { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.compare th, .compare td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 150px; }
+.compare td:first-child, .compare th:first-child { min-width: 140px; color: var(--muted); }
+.compare th { position: sticky; top: 0; background: var(--panel); }
+.compare th.winner { box-shadow: inset 0 3px 0 var(--ok); }
+.cmp-name { font-weight: 600; }
+.cmp-total { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cmp-total small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.compare .cmp-section td { background: var(--panel2); font-weight: 600; color: var(--fg, inherit); }
+.compare td.best { font-weight: 700; color: var(--ok); }
+.cmp-bar { display: inline-block; width: 70%; height: 6px; border-radius: 3px; background: var(--panel2); margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.cmp-bar div { height: 100%; background: var(--accent, #3b82f6); }
+.compare td.best .cmp-bar div { background: var(--ok); }
+.cmp-checks { list-style: none; padding: 0; margin: 0; }
+.cmp-weaknesses { color: var(--err); }
+.compare .gen-plans { grid-template-columns: 1fr; }
+.compare .gen-plan { max-height: 150px; }

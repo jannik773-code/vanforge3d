@@ -20,6 +20,7 @@ import { isEmbedded } from "./confirm";
 import { Modal } from "./Dialogs";
 import { NumberField, fmtNum } from "./NumberField";
 import { tr } from "../core/i18n";
+import { VersionsTab } from "./VersionsTab";
 
 /** Online-Kopie der Browser-Version (Claude-Artifact); Ziel für Links aus Desktop-App und lokaler Datei */
 export const ONLINE_URL = "https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh";
@@ -949,6 +950,7 @@ function ShareTab() {
 const TABS: [PlanningTab, string][] = [
   ["weight", tr("⚖ Gewicht & Achslast")],
   ["costs", tr("€ Kosten")],
+  ["versions", tr("⇄ Varianten")],
   ["power", tr("⚡ Strom")],
   ["cut", tr("✂ Zuschnitt")],
   ["registration", tr("✓ Zulassung")],
@@ -971,6 +973,7 @@ export function PlanningDialog() {
       <div className="plan-body">
         {tab === "weight" && <WeightTab />}
         {tab === "costs" && <CostTab />}
+        {tab === "versions" && <VersionsTab />}
         {tab === "power" && <PowerTab />}
         {tab === "cut" && <CutTab />}
         {tab === "registration" && <RegistrationTab />}

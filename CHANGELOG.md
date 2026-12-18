@@ -8,6 +8,12 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Project versions and build comparison** (Planning → "⇄ Varianten"). Save the current build as a named version
+  (stored in the project file, loading a preset keeps them), load a version back (Ctrl+Z undoes it) and compare any
+  versions with the current state side by side: top view by day and night, weighted scores (same criteria and
+  weights as the generator), key figures (storage litres, bed, headroom, free floor, weight, target cost, conversion
+  steps, panels), collision/motion/function checks, and per build its strengths and weaknesses. Best values are
+  highlighted; changing a weight re-ranks instantly. Share links leave the versions out.
 - **Storage & inventory panel** ("Stauraum" in the toolbar, key H). The storage analysis measures the build on a
   4 cm grid in day and night mode: storage in litres per compartment, how it is reached (drawer, flap, lid, open
   side), what is deeper than arm's reach or has no access at all, what the made bed blocks at night, drawers that

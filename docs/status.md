@@ -55,8 +55,9 @@ Planned next steps, in this order:
    width per person, getting out at night, the way to the cab, working height, water and cooler reach, and the dog's
    lying, standing, turning and getting in. Figures are display only; they never take part in collision. Next: walk
    paths (moving figures through the van), a seated figure at the hob for inside kitchens.
-7. **Build comparison** of saved project versions with the generator's criteria; **cut optimisation and step-by-step
-   build manual** (extends cut list and instructions PDF).
+7. **Build comparison:** done (`core/versions.ts`, Planning → "⇄ Varianten"): named versions in the project file,
+   measured with the generator engine and the cost planner, weighted scores, strengths/weaknesses.
+   **Cut optimisation and step-by-step build manual** (extends cut list and instructions PDF): next.
 8. **Cost planner and weight manager:** done (`core/costs.ts`, Planning → "€ Kosten"; `lateralBalance`/`savingIdeas`
    in `core/weight.ts`). Next: own prices per material in the UI (data model exists), receipts as attachments.
 9. Later: product library with real dimensions and prices, electrics planner (cable routes), insulation planner.
