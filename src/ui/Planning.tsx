@@ -21,6 +21,8 @@ import { Modal } from "./Dialogs";
 import { NumberField, fmtNum } from "./NumberField";
 import { tr } from "../core/i18n";
 import { VersionsTab } from "./VersionsTab";
+import { AssemblyViewer } from "./AssemblyViewer";
+import { hardwareList } from "../core/instructions";
 
 /** Online-Kopie der Browser-Version (Claude-Artifact); Ziel für Links aus Desktop-App und lokaler Datei */
 export const ONLINE_URL = "https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh";
@@ -468,6 +470,18 @@ function SheetSvg({ g, index }: { g: CutGroup; index: number }) {
           )}
         </g>
       ))}
+      {s.offcuts.map((o, i) => (
+        <g key={`o${i}`} data-testid="sheet-offcut">
+          <rect x={o.x} y={o.y} width={o.w} height={o.h} className="sheet-offcut">
+            <title>{tr("Reststück {0} × {1} mm", fmtNum(o.w, 0), fmtNum(o.h, 0))}</title>
+          </rect>
+          {o.w > 220 && o.h > 60 && (
+            <text x={o.x + 10} y={o.y + 40} className="sheet-offcut-text">
+              {tr("Rest {0} × {1}", fmtNum(o.w, 0), fmtNum(o.h, 0))}
+            </text>
+          )}
+        </g>
+      ))}
     </svg>
   );
 }
@@ -528,6 +542,7 @@ function CutTab() {
                   <SheetSvg g={g} index={i} />
                   <figcaption>
                     {tr("Platte {0}: {1} Teile, {2} %", s.index, s.placements.length, n0(s.yieldPct))}
+                    {s.offcuts.length > 0 && ` · ${tr("Reste: {0}", s.offcuts.slice(0, 3).map((o) => `${n0(o.w)} × ${n0(o.h)}`).join(", "))}`}
                   </figcaption>
                 </figure>
               ))}
@@ -771,6 +786,7 @@ function InstructionsTab() {
   const setUi = useStore((s) => s.setUi);
   const toast = useStore((s) => s.toast);
   const steps = useMemo(() => buildInstructions(project), [project]);
+  const hardware = useMemo(() => hardwareList(project), [project]);
   const [open, setOpen] = useState<number | null>(null);
   const pdf = async () => {
     const blob = instructionsPdf({
@@ -781,13 +797,18 @@ function InstructionsTab() {
       power: computePower(project),
       registration: computeRegistration(project, measurements, geometry),
       cut: computeCutPlan(project),
+      project,
+      hardware,
     });
     const r = await exportFile(tr("{0} – Bauanleitung.pdf", tr(project.meta.name)), blob, "PDF", "pdf");
     if (r) toast("success", tr("Bauanleitung exportiert: {0}", r));
   };
   return (
     <div>
-      <p className="hint">{tr("Reihenfolge aus deinem Ausbau: erst Karosserie und Leitungen, dann Dämmung, Verkleidung und Möbel von hinten nach vorne. Kleinteile sind geschätzt. Das PDF enthält zusätzlich Überblick, Zulassungs-Check, Leitungsliste und Zuschnittpläne.")}</p>
+      <h4>{tr("Möbel-Montage Schritt für Schritt")}</h4>
+      <AssemblyViewer />
+      <h4>{tr("Ausbau-Reihenfolge")}</h4>
+      <p className="hint">{tr("Reihenfolge aus deinem Ausbau: erst Karosserie und Leitungen, dann Dämmung, Verkleidung und Möbel von hinten nach vorne. Kleinteile sind geschätzt. Das PDF-Handbuch enthält zusätzlich Überblick, Zulassungs-Check, Explosionszeichnungen und Montageschritte je Möbel, Schrauben- und Beschlägeliste, Leitungsliste und Zuschnittpläne.")}</p>
       <ol className="steps" data-testid="steps">
         {steps.map((s) => (
           <li key={s.no} className={open === s.no ? "open" : ""}>
@@ -850,9 +871,33 @@ function InstructionsTab() {
           </li>
         ))}
       </ol>
+      <details className="hardware-list" data-testid="hardware-list">
+        <summary>{tr("Schrauben- und Beschlägeliste ({0} Positionen)", hardware.length)}</summary>
+        <table className="bom compact">
+          <thead>
+            <tr>
+              <th>{tr("Teil")}</th>
+              <th>{tr("Menge")}</th>
+              <th>{tr("Wo")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hardware.map((h) => (
+              <tr key={h.label}>
+                <td>
+                  {tr(h.label)}
+                  {h.source === "estimated" && <span className="hint"> ≈</span>}
+                </td>
+                <td>{h.qty}</td>
+                <td className="hint">{h.where}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
       <div className="modal-foot">
         <button className="primary" onClick={() => void pdf()} data-testid="instr-pdf">
-          {tr("Bauanleitung als PDF")}
+          {tr("Ausbauhandbuch als PDF")}
         </button>
       </div>
     </div>

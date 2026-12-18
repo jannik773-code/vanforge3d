@@ -45,6 +45,8 @@ export interface Sheet {
   usedM2: number;
   /** Ausnutzung in % */
   yieldPct: number;
+  /** Reusable rest pieces (mm, from the sheet corner), largest first */
+  offcuts: { x: number; y: number; w: number; h: number }[];
 }
 
 export interface CutGroup {
@@ -119,19 +121,30 @@ interface Rect {
   h: number;
 }
 
+/** Placement rule: best short side fit, best area fit, bottom-left (lowest y, then x). */
+export type FitRule = "bssf" | "baf" | "bl";
+/** Order the pieces are placed in. */
+export type SortRule = "longSide" | "area" | "perimeter" | "width";
+
 class MaxRects {
   free: Rect[];
-  constructor(readonly W: number, readonly H: number) {
+  constructor(readonly W: number, readonly H: number, readonly rule: FitRule = "bssf") {
     this.free = [{ x: 0, y: 0, w: W, h: H }];
   }
 
-  /** Bester Platz (kleinster kürzerer Rest) oder null */
+  private score(f: Rect, w: number, h: number): number {
+    if (this.rule === "baf") return (f.w * f.h - w * h) * 1e3 + Math.min(f.w - w, f.h - h);
+    if (this.rule === "bl") return f.y * 1e6 + f.x;
+    return Math.min(f.w - w, f.h - h) * 1e6 + Math.max(f.w - w, f.h - h);
+  }
+
+  /** Best free spot for the rule, or null */
   find(w: number, h: number, canRotate: boolean): { rect: Rect; score: number; rotated: boolean } | null {
     let best: { rect: Rect; score: number; rotated: boolean } | null = null;
     for (const f of this.free) {
       for (const [ww, hh, rot] of canRotate ? ([[w, h, false], [h, w, true]] as const) : ([[w, h, false]] as const)) {
         if (ww <= f.w + 1e-6 && hh <= f.h + 1e-6) {
-          const score = Math.min(f.w - ww, f.h - hh) * 1e6 + Math.max(f.w - ww, f.h - hh);
+          const score = this.score(f, ww, hh);
           if (!best || score < best.score) best = { rect: { x: f.x, y: f.y, w: ww, h: hh }, score, rotated: rot };
         }
       }
@@ -151,16 +164,34 @@ class MaxRects {
       if (r.y > f.y) next.push({ x: f.x, y: f.y, w: f.w, h: r.y - f.y });
       if (r.y + r.h < f.y + f.h) next.push({ x: f.x, y: r.y + r.h, w: f.w, h: f.y + f.h - r.y - r.h });
     }
-    // Enthaltene freie Rechtecke entfernen
+    // Drop free rectangles contained in another one
     this.free = next.filter((a, i) => !next.some((b, j) => j !== i && a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h && (j < i || a.w !== b.w || a.h !== b.h || a.x !== b.x || a.y !== b.y)));
   }
 }
 
-/** Packt Teile auf Platten. Exportiert für Tests. */
-export function packPieces(pieces: CutPiece[], sheetL: number, sheetW: number, kerf: number, trim: number): { sheets: Sheet[]; tooLarge: CutPiece[] } {
+const SORTS: Record<SortRule, (a: CutPiece, b: CutPiece) => number> = {
+  longSide: (a, b) => Math.max(b.length, b.width) - Math.max(a.length, a.width) || b.length * b.width - a.length * a.width,
+  area: (a, b) => b.length * b.width - a.length * a.width || Math.max(b.length, b.width) - Math.max(a.length, a.width),
+  perimeter: (a, b) => b.length + b.width - (a.length + a.width),
+  width: (a, b) => Math.min(b.length, b.width) - Math.min(a.length, a.width) || Math.max(b.length, b.width) - Math.max(a.length, a.width),
+};
+
+/** Smallest offcut worth keeping (mm). */
+export const OFFCUT_MIN = { short: 100, area: 60_000 };
+
+/** Large, non-overlapping rest pieces of a sheet (greedy over the free rectangles, largest first). */
+function offcutsOf(free: Rect[], trim: number, kerf: number): Rect[] {
+  const out: Rect[] = [];
+  const cands = free.map((f) => ({ x: f.x, y: f.y, w: f.w - kerf, h: f.h - kerf })).filter((f) => Math.min(f.w, f.h) >= OFFCUT_MIN.short && f.w * f.h >= OFFCUT_MIN.area);
+  cands.sort((a, b) => b.w * b.h - a.w * a.h);
+  for (const c of cands) if (!out.some((o) => c.x < o.x + o.w && c.x + c.w > o.x && c.y < o.y + o.h && c.y + c.h > o.y)) out.push(c);
+  return out.map((o) => ({ ...o, x: o.x + trim, y: o.y + trim }));
+}
+
+function packWith(pieces: CutPiece[], sheetL: number, sheetW: number, kerf: number, trim: number, sort: SortRule, rule: FitRule): { sheets: Sheet[]; tooLarge: CutPiece[] } {
   const W = sheetL - 2 * trim + kerf;
   const H = sheetW - 2 * trim + kerf;
-  const sorted = [...pieces].sort((a, b) => Math.max(b.length, b.width) - Math.max(a.length, a.width) || b.length * b.width - a.length * a.width);
+  const sorted = [...pieces].sort(SORTS[sort]);
   const bins: { mr: MaxRects; sheet: Sheet }[] = [];
   const tooLarge: CutPiece[] = [];
   for (const p of sorted) {
@@ -172,13 +203,17 @@ export function packPieces(pieces: CutPiece[], sheetL: number, sheetW: number, k
       continue;
     }
     let best: { bin: (typeof bins)[number]; r: NonNullable<ReturnType<MaxRects["find"]>> } | null = null;
+    // First sheet with room (keeps later sheets empty for big pieces), best spot on it
     for (const bin of bins) {
       const r = bin.mr.find(w, h, p.canRotate);
-      if (r && (!best || r.score < best.r.score)) best = { bin, r };
+      if (r) {
+        best = { bin, r };
+        break;
+      }
     }
     if (!best) {
-      const mr = new MaxRects(W, H);
-      const bin = { mr, sheet: { index: bins.length + 1, length: sheetL, width: sheetW, placements: [], usedM2: 0, yieldPct: 0 } as Sheet };
+      const mr = new MaxRects(W, H, rule);
+      const bin = { mr, sheet: { index: bins.length + 1, length: sheetL, width: sheetW, placements: [], usedM2: 0, yieldPct: 0, offcuts: [] } as Sheet };
       bins.push(bin);
       best = { bin, r: mr.find(w, h, p.canRotate)! };
     }
@@ -187,9 +222,30 @@ export function packPieces(pieces: CutPiece[], sheetL: number, sheetW: number, k
   }
   const sheets = bins.map((b) => {
     const used = b.sheet.placements.reduce((s, pl) => s + pl.w * pl.h, 0) / 1e6;
-    return { ...b.sheet, usedM2: used, yieldPct: (used / ((sheetL * sheetW) / 1e6)) * 100 };
+    return { ...b.sheet, usedM2: used, yieldPct: (used / ((sheetL * sheetW) / 1e6)) * 100, offcuts: offcutsOf(b.mr.free, trim, kerf) };
   });
   return { sheets, tooLarge };
+}
+
+/** Quality of a packing: fewer sheets first, then the largest single offcut (a big rest piece is reusable). */
+function packScore(sheets: Sheet[]): number {
+  const largest = Math.max(0, ...sheets.flatMap((s) => s.offcuts.map((o) => o.w * o.h)));
+  return sheets.length * 1e9 - largest / 1e3;
+}
+
+/**
+ * Packs the pieces onto sheets. Tries every combination of piece order and placement rule and keeps the best
+ * result (fewest sheets, then the largest reusable offcut). Exported for tests.
+ */
+export function packPieces(pieces: CutPiece[], sheetL: number, sheetW: number, kerf: number, trim: number): { sheets: Sheet[]; tooLarge: CutPiece[]; strategy: string } {
+  let best: ({ sheets: Sheet[]; tooLarge: CutPiece[] } & { strategy: string; score: number }) | null = null;
+  for (const sort of Object.keys(SORTS) as SortRule[])
+    for (const rule of ["bssf", "baf", "bl"] as FitRule[]) {
+      const r = packWith(pieces, sheetL, sheetW, kerf, trim, sort, rule);
+      const score = packScore(r.sheets);
+      if (!best || score < best.score - 1e-6) best = { ...r, strategy: `${sort}/${rule}`, score };
+    }
+  return { sheets: best!.sheets, tooLarge: best!.tooLarge, strategy: best!.strategy };
 }
 
 export function computeCutPlan(project: Project): CutPlan {

@@ -328,3 +328,68 @@ export function buildInstructions(project: Project): BuildStep[] {
 
   return steps.map((s, i) => ({ ...s, no: i + 1 }));
 }
+
+/* ---------- Screws and fittings list (build manual) ---------- */
+
+export interface HardwareRow {
+  label: string;
+  qty: string;
+  /** Where it is used (assemblies or build steps). */
+  where: string;
+  source: "placed" | "fitting" | "estimated";
+}
+
+/**
+ * One list of everything small to buy: fasteners placed in the plan (exact count, packs), fittings modelled as parts
+ * (slides, hinges, handles; exact count) and the estimated consumables of every build step (screws, glue, rivet nuts).
+ */
+export function hardwareList(project: Project): HardwareRow[] {
+  const rows: HardwareRow[] = [];
+  const index = indexNodes(project.nodes);
+  // Placed fasteners, grouped by type
+  const placed = new Map<string, { label: string; n: number; where: Set<string> }>();
+  const fittings = new Map<string, { n: number; where: Set<string> }>();
+  for (const n of project.nodes) {
+    if (n.type !== "part" || n.modeOnly === "day") continue;
+    let top: SceneNode | undefined = n;
+    while (top?.parentId) top = index.get(top.parentId);
+    const where = top && top.id !== n.id ? tr(top.name) : tr("Karosserie");
+    const f = findFastener(n.fastenerId);
+    if (f) {
+      const cur = placed.get(f.id) ?? { label: `${f.label} (${f.norm}, ${FINISH_LABEL[f.finish]})`, n: 0, where: new Set<string>() };
+      cur.n += 1;
+      cur.where.add(where);
+      placed.set(f.id, cur);
+      continue;
+    }
+    if (n.category !== "hardware" || findProduct(n.productId)) continue;
+    const label = tr(n.name).replace(/\s+–\s.*$/, "").replace(/\s*S?\d+$/, "").replace(/\s+(links|rechts|vorne|hinten|oben|unten|left|right|front|rear)\b/gi, "").trim();
+    const cur = fittings.get(label) ?? { n: 0, where: new Set<string>() };
+    cur.n += 1;
+    cur.where.add(where);
+    fittings.set(label, cur);
+  }
+  for (const [id, p] of placed) {
+    const f = findFastener(id)!;
+    rows.push({ label: p.label, qty: tr("{0} Stück (im Plan gesetzt, Packung à {1})", p.n, f.pack), where: [...p.where].join(", "), source: "placed" });
+  }
+  for (const [label, f] of [...fittings].sort((a, b) => a[0].localeCompare(b[0], "de"))) rows.push({ label, qty: tr("{0} Stück", f.n), where: [...f.where].join(", "), source: "fitting" });
+  // Estimated consumables per step, merged by label
+  const est = new Map<string, { qty: string[]; where: string[] }>();
+  for (const s of buildInstructions(project)) {
+    for (const h of s.hardware) {
+      if (/im Plan gesetzt|in plan/i.test(h.qty)) continue;
+      const cur = est.get(h.label) ?? { qty: [], where: [] };
+      cur.qty.push(h.qty);
+      cur.where.push(tr("Schritt {0}", s.no));
+      est.set(h.label, cur);
+    }
+  }
+  for (const [label, e] of est) {
+    // Sum "ca. N Stück" quantities where all entries have that form
+    const nums = e.qty.map((q) => /^(?:ca\. |approx\. )?(\d+)\s/.exec(q)?.[1]);
+    const qty = nums.every((x) => x != null) && e.qty.length > 1 ? tr("ca. {0} Stück", nums.reduce((s, x) => s + Number(x), 0)) : [...new Set(e.qty)].join(" + ");
+    rows.push({ label, qty, where: e.where.join(", "), source: "estimated" });
+  }
+  return rows;
+}

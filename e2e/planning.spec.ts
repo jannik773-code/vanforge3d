@@ -132,3 +132,25 @@ test("PL6: project versions and weighted build comparison", async ({ page }) => 
   await page.getByTestId("version-restore").first().click();
   await expect(page.getByTestId("project-notes")).toContainText("Sofa quer");
 });
+
+test("PL7: step-by-step assembly, screws list, offcuts and PDF manual", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.getByTestId("tb-planning").click();
+  await page.getByTestId("plan-tab-cut").click();
+  await expect(page.getByTestId("sheet-offcut").first()).toBeAttached();
+  await page.getByTestId("plan-tab-instructions").click();
+  await expect(page.getByTestId("assembly-svg")).toBeVisible();
+  await expect(page.getByTestId("assembly-stage")).toContainText("Explosionszeichnung");
+  await page.getByTestId("assembly-next").click();
+  await page.getByTestId("assembly-next").click();
+  await expect(page.getByTestId("assembly-stage")).toContainText("Schritt 2");
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: "test-results/assembly.png" });
+  await page.getByTestId("hardware-list").locator("summary").click();
+  await expect(page.getByTestId("hardware-list")).toContainText("Vollauszug");
+  const download = page.waitForEvent("download");
+  await page.getByTestId("instr-pdf").click();
+  const bytes = readFileSync((await (await download).path())!);
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(bytes.length).toBeGreaterThan(100_000);
+});
