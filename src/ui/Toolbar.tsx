@@ -42,6 +42,7 @@ import {
   Trees,
   Undo2,
   Ungroup,
+  WandSparkles,
 } from "lucide-react";
 import { useStore, type RenderQuality, type ViewPreset } from "../state/store";
 import { actions } from "./actions";
@@ -187,6 +188,7 @@ export function Toolbar() {
         </div>
         <div className="tb-spacer" />
         <div className="tb-group">
+          <Btn label={tr("Generator")} className="compact" icon={<WandSparkles {...I} />} title={tr("Ausbau-Generator: Anforderungen eingeben, drei bewertete Ausbaukonzepte vergleichen und übernehmen")} onClick={() => setUi({ dialog: "generator" })} testId="tb-generator" />
           <Btn label={tr("Planung")} className="compact" icon={<ClipboardList {...I} />} title={tr("Gewicht & Achslast, Strom, Zuschnitt, Zulassungs-Check, Bauanleitung (PDF), Teilen per Link")} onClick={() => setUi({ dialog: "planning" })} testId="tb-planning" />
           <Btn label={tr("Stückliste")} className="compact" icon={<ListChecks {...I} />} title={tr("Stückliste, Materialbedarf und Gewicht")} onClick={() => setUi({ dialog: "bom" })} testId="tb-bom" />
           <Btn label={tr("Teilen")} icon={<Share2 {...I} />} iconOnly title={tr("Ausbau per Link teilen")} onClick={() => setUi({ dialog: "planning", planningTab: "share" })} testId="tb-share" />

@@ -20,6 +20,30 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
    `src/core/model.ts`, order suggested by the cabinet generator (bottom → sides → back → top → slides → drawers),
    timeline with play/pause/scrubbing in a new `src/ui/AssemblyPanel.tsx`.
 
+## Smart build assistant (roadmap)
+
+The build generator (`core/buildGenerator.ts`, dialog "Generator") is step 1: requirements → three measured, scored
+and checked concepts. It ranks complete, collision-checked layouts (the presets); it does not yet invent new ones.
+The engine stays deterministic; an AI may later propose changes, but geometry and checks always come from the engine.
+Planned next steps, in this order:
+
+1. **Parametric furniture kit:** complete furniture types (pull-out slatted bed, rear kitchen, wheel-arch cabinet,
+   cooler pull-out, storage bench, removable modules) with parameters; changing e.g. the bed width regenerates all
+   parts, slats, braces and cut sizes. With it the generator can vary dimensions and combine modules into new layouts
+   instead of choosing among presets.
+2. **Storage analysis:** heatmap of the voxel grid the generator already computes (well used / improvable / wasted),
+   litres per compartment, reachability by day and night, suggestions for drawers and wheel-arch lockers.
+3. **Dynamic function check:** also check the day ↔ night conversion animation (moved parts, not only joints) along
+   its path; access to the cab at night; service openings.
+4. **Inventory planning:** list of things to take (size, weight, how often needed); suggest where each goes, frequent
+   items within reach; check that the real gear fits the drawers.
+5. **AI build advisor** in the editor: works on the project through the engine, shows changes as a preview to accept or
+   discard.
+6. **Everyday simulation** (day, night, cooking, dog modes) with scale figures of the travellers and the dog.
+7. **Build comparison** of saved project versions with the generator's criteria; **cut optimisation and step-by-step
+   build manual** (extends cut list and instructions PDF); later community/product library, electrics, insulation and
+   cost planners.
+
 ## Open work (not implemented, no placeholder buttons)
 
 | Area | Open |
