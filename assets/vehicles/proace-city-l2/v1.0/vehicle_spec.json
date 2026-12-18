@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.0",
+  "assetId": "toyota_proace_city_l2_prefacelift_reference",
+  "vehicle": {
+    "make": "Toyota",
+    "model": "Proace City",
+    "variant": "L2 Kastenwagen, pre-facelift, visual reconstruction",
+    "hsnTsnUserProvided": "5013/AOM",
+    "bulkhead": false,
+    "slidingDoors": ["right"],
+    "rearDoors": "asymmetric double swing",
+    "frontSeats": "driver + double passenger bench, middle folded",
+    "roofCrossbars": 3
+  },
+  "units": "m",
+  "coordinateSystem": {
+    "origin": "rear cargo threshold center at raw floor datum",
+    "blender": { "right": "+X", "front": "+Y", "up": "+Z" },
+    "gltf": { "right": "+X", "front": "-Z", "up": "+Y" },
+    "blenderToGltf": "[x,z,-y]",
+    "scale": 1.0
+  },
+  "manufacturerNominal": {
+    "source": "https://newsroom.toyota.eu/the-new-toyota-proace-city-1/",
+    "overallLength": 4.753,
+    "overallWidthNoMirrors": 1.848,
+    "overallWidthMirrors": 2.107,
+    "overallHeightRangeWithoutRack": [1.812,1.860],
+    "wheelbase": 2.975,
+    "frontOverhang": 0.892,
+    "rearOverhang": 0.886,
+    "cargoFloorLength": 2.167,
+    "cargoMaxWidthOneSlidingDoor": 1.630,
+    "cargoMaxWidthTwoSlidingDoors": 1.527,
+    "wheelhouseClearWidth": 1.229,
+    "cargoMaxHeightRange": [1.200,1.270],
+    "rearDoorOpeningHeight": 1.196,
+    "rearDoorOpeningWidthLower": 1.241,
+    "rearDoorOpeningWidthUpper": 1.087,
+    "slidingDoorOpeningHeight": 1.072,
+    "slidingDoorOpeningWidthWithoutBulkheadRange": [0.675,0.759]
+  },
+  "userApproximate": {
+    "localInteriorWidth": 1.40,
+    "betweenWheelhouses": 1.22,
+    "interiorHeight": 1.25,
+    "rearRoofRackSpacing": [0.59,0.60]
+  },
+  "modelAnchorsBlender": {
+    "rearBumperY": -0.120,
+    "frontNominalY": 4.633,
+    "rearAxleY": 0.766,
+    "frontAxleY": 3.741,
+    "wheelbase": 2.975,
+    "cargoFrontDatumY": 2.167,
+    "cargoRoofCenterZApprox": 1.255,
+    "wheelhouseInnerX": [-0.6145,0.6145],
+    "wheelhouseNominalArchAxleY": 0.766,
+    "wheelhouseLongitudinalEnvelopeApprox": [0.368,1.164],
+    "wheelhouseHeightApprox": 0.326,
+    "roofRackYApprox": [0.32,0.92,2.17],
+    "floorSillHeightAboveGroundApprox": 0.585
+  },
+  "approximateWallProfile": {
+    "warning": "Base structural half-width before local panel relief and pillars, derived from visual estimates, not measured. Use actual mesh geometry plus safety allowance and replace with field measurements.",
+    "heightAndHalfWidth": [[0.000,0.737],[0.09,0.765],[0.30,0.761],[0.52,0.744],[0.65,0.756],[0.86,0.759],[1.04,0.723],[1.14,0.682],[1.20,0.625]]
+  },
+  "doors": {
+    "rearLeft": {"node":"DOOR_REAR_LEFT","clip":"DOOR_REAR_LEFT_OpenClose","modelOpenDegrees":-95,"status":"estimated"},
+    "rearRight": {"node":"DOOR_REAR_RIGHT","clip":"DOOR_REAR_RIGHT_OpenClose","modelOpenDegrees":95,"status":"estimated"},
+    "rightSliding": {"node":"DOOR_SLIDE_RIGHT","clip":"DOOR_SLIDE_RIGHT_OpenClose","modelOutwardTravel":0.105,"modelRearwardTravel":0.78,"status":"estimated"}
+  },
+  "datumChecks": [
+    {"a":"DATUM_REAR_FLOOR_CENTER","b":"DATUM_CARGO_FRONT","distance":2.167},
+    {"a":"DATUM_WHEEL_CLEAR_LEFT","b":"DATUM_WHEEL_CLEAR_RIGHT","distance":1.229},
+    {"a":"DATUM_REAR_AXLE","b":"DATUM_FRONT_AXLE","distance":2.975}
+  ],
+  "serviceZones": [
+    {"name":"left_rear_PDC_ECU_and_connectors","geometryGroup":"15_SERVICE_SYSTEMS","warning":"Access and electrical clearance must be measured and retained"},
+    {"name":"L/R_pressure_relief_vents","geometryGroup":"15_SERVICE_SYSTEMS","warning":"Do not assume these can be covered"},
+    {"name":"door_tracks_and_latches","warning":"Preserve their real movement envelopes"}
+  ],
+  "confidence": {
+    "manufacturerNominal":"published model family dimensions; not a measurement of this specific van",
+    "userApproximate":"previous rough values supplied by the user",
+    "modelAnchors":"model parameters; exact within source geometry where explicitly defined, not a physical verification",
+    "fineGeometry":"visual reconstruction; no calibrated scan, no fabrication tolerances"
+  },
+  "measureNext": [
+    "rear threshold to both seat backrests at driving positions",
+    "wheelhouse start/end from threshold, max height, inner edge and actual cross section",
+    "width at floor, 250, 350, 450, 600, 800 and 1000 mm height, on several longitudinal stations",
+    "roof underside and crossbow heights relative to floor crowns",
+    "door openings, sill, actual hinge positions and full movement",
+    "D-pillar, B/C-pillar and upper sidewall recess contours and actual screw locations",
+    "cable and vent clearances; roof crossbar position and front spacing",
+    "planned floor build-up, wall insulation and lining thickness"
+  ]
+}

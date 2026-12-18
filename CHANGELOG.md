@@ -8,6 +8,15 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Detailed Toyota Proace City L2 model** (reconstruction from photos/video, not a scan or OEM CAD) replaces the
+  simplified van: browser quality by default, "Detail" with outer skin as option, simple model as fallback.
+  Component groups (walls, roof, rear, sliding door, rear doors, arches, cab, wiring, roof rack, outer skin) can be
+  hidden one by one; floor and wheel arches stay visible. Doors open with their animation (sliders 0–100 %).
+  Datum markers check the scale (1,229 mm between the arches, 2,167 mm floor length), a slice shows the space at a
+  chosen height, a table lists the narrowest/typical/widest width per height, and the selection panel shows the
+  distance to the walls and the roof. New projects collide against the model contour (pillars, pressed wall fields,
+  roof bows, arches); wiring and vent zones give warnings; pull-outs that only open with the doors open are flagged.
+  Measured widths per height correct the contour. All model values are marked as estimated.
 - **Wall cladding preset "felt + wood inlays".** Library (Verkleidung & Dämmung) and Material tab → Wände: the
   recesses between the body ribs stay; Alubutyl patches (~28 % of each field), Armaflex 19 mm in the fields and 6 mm
   around them, 4 mm birch plywood (or poplar) inlays, grey 4-way stretch felt on pillars, edges and wheel arches,

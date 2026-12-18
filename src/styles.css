@@ -480,3 +480,16 @@ input.text.wide { flex: 1; min-width: 260px; }
 .wall-preset { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
 .wall-preset .hint { margin: 0; }
 .wall-preset .mat-current-row { flex-wrap: wrap; }
+
+/* Vehicle reference model panel */
+.veh-model { border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); padding: 6px 0 10px; margin: 8px 0; }
+.veh-model h4 { margin: 12px 0 4px; }
+.veh-model .warn-box { background: color-mix(in srgb, #e8a33d 14%, transparent); border-radius: 6px; padding: 6px 8px; }
+.veh-model .chips-wrap { gap: 4px; }
+.veh-model .door-slider { display: grid; grid-template-columns: 1fr 110px 40px; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; }
+.veh-model .err { color: #c0392b; }
+.width-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.width-table th, .width-table td { padding: 2px 4px; text-align: right; border-bottom: 1px solid var(--line2); }
+.width-table th:first-child, .width-table td:first-child { text-align: left; }
+.scene-label.datum { background: #d9534f; color: #fff; }
+.body-clearance .neg { color: #c0392b; }

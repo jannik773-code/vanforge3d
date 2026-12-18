@@ -1,0 +1,32 @@
+{
+  "Proace_City_L2_Browser.glb": {
+    "Blender_import": "PASS",
+    "objects": 379,
+    "animations": 3,
+    "datum_distances_m": {
+      "DATUM_REAR_FLOOR_CENTER -> DATUM_CARGO_FRONT": 2.167,
+      "DATUM_WHEEL_CLEAR_LEFT -> DATUM_WHEEL_CLEAR_RIGHT": 1.229,
+      "DATUM_REAR_AXLE -> DATUM_FRONT_AXLE": 2.975
+    }
+  },
+  "Proace_City_L2_Detailed.glb": {
+    "Blender_import": "PASS",
+    "objects": 568,
+    "animations": 3,
+    "datum_distances_m": {
+      "DATUM_REAR_FLOOR_CENTER -> DATUM_CARGO_FRONT": 2.167,
+      "DATUM_WHEEL_CLEAR_LEFT -> DATUM_WHEEL_CLEAR_RIGHT": 1.229,
+      "DATUM_REAR_AXLE -> DATUM_FRONT_AXLE": 2.975
+    }
+  },
+  "Proace_City_L2_Planning.glb": {
+    "Blender_import": "PASS",
+    "objects": 379,
+    "animations": 3,
+    "datum_distances_m": {
+      "DATUM_REAR_FLOOR_CENTER -> DATUM_CARGO_FRONT": 2.167,
+      "DATUM_WHEEL_CLEAR_LEFT -> DATUM_WHEEL_CLEAR_RIGHT": 1.229,
+      "DATUM_REAR_AXLE -> DATUM_FRONT_AXLE": 2.975
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { FINISH_LABEL, findFastener } from "./fasteners";
 import { descendantIds, indexNodes, worldMatrix } from "./transforms";
 import { Vector3 } from "three";
 import { battenCuts, type BattenCut } from "./floorBuild";
-import { buildVehicleGeometry } from "../vehicle/geometry";
+import { bodyModelOf, buildVehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
 import { numberLocale, tr } from "./i18n";
 
@@ -213,7 +213,7 @@ export function buildInstructions(project: Project): BuildStep[] {
     let cuts: BattenCut[] = [];
     try {
       const ms = resolveMeasurements(getDefinition(project.vehicle.definitionId), project.vehicle.variant, project.vehicle.overrides);
-      cuts = battenCuts(project, buildVehicleGeometry(ms, project.layers).solids);
+      cuts = battenCuts(project, buildVehicleGeometry(ms, project.layers, { bodyModel: bodyModelOf(project) }).solids);
     } catch {
       cuts = [];
     }

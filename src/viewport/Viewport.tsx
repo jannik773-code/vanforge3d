@@ -7,6 +7,7 @@ import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } fro
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { VehicleView } from "./VehicleView";
+import { RenderStats } from "./VehicleModel";
 import { NodesView } from "./NodesView";
 import { ModeAnimator } from "./ModeAnimator";
 import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
@@ -349,6 +350,7 @@ export function Viewport() {
         <Animator />
         <ModeAnimator />
         <DevHook />
+        <RenderStats />
         {high && !photo && <Effects interior={view === "eye"} night={night} />}
         {high && <SoftShadows size={18} samples={10} focus={0.6} />}
         {photo && <PhotoRenderer />}

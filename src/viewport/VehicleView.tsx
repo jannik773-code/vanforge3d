@@ -13,6 +13,9 @@ import { CabInterior, VanExterior, vanDims } from "./VanModel";
 import { lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 import { FELT_INLAY_ROLE } from "../core/claddingPresets";
 import { tr } from "../core/i18n";
+import { useVehicleAsset, VehicleModel } from "./VehicleModel";
+import { DatumMarkers, SpaceSlice } from "./BodyOverlays";
+import { buildContour } from "../vehicle/contour";
 
 /** Ruhige, helle Fahrzeugdarstellung: Karosserie hellgrau, unbestätigte Teile warm getönt. */
 const COLORS = {
@@ -20,12 +23,13 @@ const COLORS = {
   derived: "#dde1e6",
   estimated: "#ece5da",
   opening: "#2fa56a",
+  service: "#e8a33d",
   seat: "#4a4f57",
   floor: "#c4c9cf",
 };
 
 function zoneToggle(s: VehicleSolid): VehicleZoneToggle {
-  if (s.kind === "opening") return "openings";
+  if (s.kind === "opening" || s.kind === "service") return "openings";
   if (s.kind === "layer") return "layers";
   if (s.kind === "wheelarch") return "arches";
   switch (s.zone) {
@@ -52,6 +56,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
   let color = s.status === "BESTAETIGT" || s.status === "GEMESSEN" ? COLORS.confirmed : unconfirmed ? COLORS.estimated : COLORS.derived;
   if (s.kind === "seat") color = unconfirmed ? COLORS.estimated : COLORS.seat;
   if (s.kind === "opening") color = COLORS.opening;
+  if (s.kind === "service") color = COLORS.service;
   if (s.zone === "floor" && s.kind === "body") color = COLORS.floor;
   if (s.kind === "layer") {
     color = layerColor ?? "#c9a86b";
@@ -60,7 +65,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
   // Sitze und Armaturentafel werden als Modell gezeichnet; der Quader bleibt als dezente Freihaltehülle sichtbar.
   const envelope = s.kind === "seat" || s.id === "dashboard";
   const bodyShell = s.kind === "body" && s.zone !== "floor" && !envelope;
-  const opacity = envelope ? 0.035 : s.kind === "opening" ? 0.05 : xray ? 0.12 : s.kind === "layer" ? (s.layerPart || s.support ? 1 : 0.9) : s.zone === "floor" ? 1 : exterior && bodyShell ? 0.1 : unconfirmed ? 0.22 : 0.28;
+  const opacity = envelope ? 0.035 : s.kind === "opening" ? 0.05 : s.kind === "service" ? 0.14 : xray ? 0.12 : s.kind === "layer" ? (s.layerPart || s.support ? 1 : 0.9) : s.zone === "floor" ? 1 : exterior && bodyShell ? 0.1 : unconfirmed ? 0.22 : 0.28;
   const tex = useMemo(() => (s.kind === "layer" && layerLook && layerColor ? texturesFor(layerLook, layerColor) : null), [s.kind, layerLook, layerColor]);
   const map = tex?.map ?? null;
   const surf = layerLook ? surfaceOf(layerLook) : null;
@@ -88,7 +93,7 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
           if (partPointer.lastTimeStamp !== stamp) select([]);
         }, 0);
       }}
-      userData={{ vehicleSolid: s.id, label: s.label, surfaceProxy: ghost && s.kind !== "opening" && !envelope }}
+      userData={{ vehicleSolid: s.id, label: s.label, surfaceProxy: ghost && s.kind !== "opening" && s.kind !== "service" && !envelope }}
     >
       {ghost ? (
         // Realistischer Laderaum sichtbar: Planungsquader nur noch als unsichtbare Klickfläche (Messen, Auswahl)
@@ -96,9 +101,10 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
       ) : (
       <meshStandardMaterial key={map ? "tex" : "plain"} onBeforeCompile={holePatch} customProgramCacheKey={() => "vf-wh"} color={color} map={map} normalMap={tex?.normal ?? null} roughnessMap={tex?.roughness ?? null} transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.6} side={DoubleSide} roughness={s.kind === "seat" ? 0.95 : map && surf ? surf.roughness : 0.55} metalness={map && surf ? surf.metalness : 0} envMapIntensity={0.5} />
       )}
-      {!ghost && s.kind !== "opening" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
+      {!ghost && s.kind !== "opening" && s.kind !== "service" && !envelope && <Edges color={unconfirmed ? "#b9a68a" : "#9aa1aa"} threshold={15} transparent opacity={exterior && bodyShell ? 0.35 : 1} />}
       {!ghost && envelope && <Edges color="#c3b59f" threshold={15} transparent opacity={0.45} />}
       {!ghost && s.kind === "opening" && <Edges color="#86cfa6" />}
+      {!ghost && s.kind === "service" && <Edges color="#d08a1f" />}
     </mesh>
   );
 }
@@ -150,6 +156,14 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
     }
     return true;
   });
+  // Vehicle reference model (L2 only): reduced planning file by default, detailed file as quality option
+  const modelPref = useStore((s) => s.ui.vehicleModel);
+  const variant = useStore((s) => s.project.vehicle.variant);
+  const asset = useVehicleAsset(modelPref !== "simple" && variant === "L2" ? modelPref : null);
+  const showDatums = useStore((s) => s.ui.showDatums);
+  const sliceZ = useStore((s) => s.ui.spaceSliceZ);
+  const contour = useMemo(() => geometry.contour ?? (variant === "L2" && (showDatums || sliceZ !== null) ? buildContour(measurements) : null), [geometry.contour, variant, showDatums, sliceZ, measurements]);
+  const archSolid = geometry.solids.find((s) => s.id === "arch-right");
   const { W, Wa, H, L } = geometry.dims;
   const van = useMemo(() => vanDims(measurements), [measurements]);
   const ext = {
@@ -165,9 +179,14 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
   return (
     <group>
       {visible.map((s) => (
-        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} layerGrain={s.grain ?? (layers.find((x) => x.id === s.layerId)?.direction === "length" ? 1 : 0)} />
+        <SolidMesh key={s.id} s={s} xray={xray} exterior={!hidden.exterior} ghost={asset ? !xray && (s.kind === "body" || s.kind === "wheelarch" || s.kind === "seat") : realistic && (s.kind === "body" || s.kind === "wheelarch")} layerColor={layerColor(s)} layerLook={layerMat(s) ? lookOf(layerMat(s)) : undefined} layerGrain={s.grain ?? (layers.find((x) => x.id === s.layerId)?.direction === "length" ? 1 : 0)} />
       ))}
-      {realistic && (
+      {asset && <VehicleModel asset={asset} hidden={hidden} xray={xray} exteriorOff={view === "eye"} transparency={transparency} />}
+      {contour && showDatums && <DatumMarkers contour={contour} />}
+      {contour && sliceZ !== null && archSolid && (
+        <SpaceSlice contour={contour} z={sliceZ} wallBuildUp={geometry.usable.wallBuildUp} arch={{ y0: archSolid.matrix.elements[13]!, y1: archSolid.matrix.elements[13]! + archSolid.size.y, height: archSolid.size.z, half: Wa / 2 }} />
+      )}
+      {!asset && realistic && (
         <CargoInterior
           geometry={geometry}
           measurements={measurements}
@@ -177,8 +196,8 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
           wallLined={feltLined || layers.some((l) => l.zone === "wall" && l.enabled && l.visible !== false)}
         />
       )}
-      {van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}
-      {!hidden.cab && <CabInterior geometry={geometry} d={van} />}
+      {!asset && van && !hidden.exterior && view !== "eye" && <VanExterior d={van} xray={xray} night={night} />}
+      {!asset && !hidden.cab && <CabInterior geometry={geometry} d={van} />}
       {/* Trennwandebene (entfernt) als gestrichelte Markierung */}
       <Line points={[[-W / 2, L, 0], [W / 2, L, 0], [W / 2, L, H], [-W / 2, L, H], [-W / 2, L, 0]]} color="#2f6fe0" dashed dashSize={40} gapSize={30} lineWidth={1} />
       {hidden.exterior && hull && ext.len && ext.width && ext.height && (

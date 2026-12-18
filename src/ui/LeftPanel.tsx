@@ -18,6 +18,7 @@ import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
 import { ensureFloorSupport } from "../core/floorBuild";
 import { DEFAULT_BATTENS } from "../vehicle/geometry";
+import { VehicleModelPanel } from "./VehicleModelPanel";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 import { numberLocale, tr } from "../core/i18n";
 
@@ -449,6 +450,7 @@ function VehicleTab() {
         </label>
         <p className="hint">{tr("Schiebetür rechts · Trennwand entfernt · Koordinaten: {0}", tr(def.coordinateSystem))}</p>
       </div>
+      <VehicleModelPanel />
       <div className="seg">
         <button className={filter === "geo" ? "active" : ""} onClick={() => setFilter("geo")}>{tr("Geometrie")}</button>
         <button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>{tr("Zu messen")}</button>

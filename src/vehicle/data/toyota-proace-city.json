@@ -1,6 +1,6 @@
 {
   "id": "toyota-proace-city-2019",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "manufacturer": "Toyota",
   "model": "Proace City (Typ E, ab 2019) – Kastenwagen L2",
   "identification": {
@@ -40,6 +40,28 @@
       "variantScope": "HSN 5013 / TSN AOM",
       "checkedAt": "2026-12-08",
       "note": "Nicht amtlich; nur Hinweis auf die Variante."
+    },
+    {
+      "id": "vanforge-model-proace-l2-v1",
+      "title": "Fahrzeugmodell Toyota Proace City L2 v1.0 (visuelle Rekonstruktion)",
+      "publisher": "VanForge 3D (assets/vehicles/proace-city-l2)",
+      "url": "assets/vehicles/proace-city-l2/v1.0/vehicle_spec.json",
+      "version": "1.0",
+      "documentDate": "18.12.2026",
+      "variantScope": "Kastenwagen L2 vor Facelift, Schiebetür rechts, ohne Trennwand (Fahrzeug des Nutzers)",
+      "checkedAt": "2026-12-18",
+      "note": "Manuell-prozedurales Modell nach 29 Fotos und einem Video, Nennmaße als Maßstabsanker. Kein vermessener Scan, keine OEM-CAD-Daten: Konturen sind geschätzt."
+    },
+    {
+      "id": "toyota-eu-newsroom-proace-city",
+      "title": "The new Toyota PROACE City – Hauptabmessungen",
+      "publisher": "Toyota Motor Europe",
+      "url": "https://newsroom.toyota.eu/the-new-toyota-proace-city-1/",
+      "version": "Pressemitteilung",
+      "documentDate": "2019",
+      "variantScope": "Proace City ab Modelljahr 2020, L1/L2",
+      "checkedAt": "2026-12-18",
+      "note": "Quelle der Nennmaße im Fahrzeugmodell (vehicle_spec.json)."
     }
   ],
   "measurements": [
@@ -494,6 +516,102 @@
       "sourceIds": [],
       "usedInGeometry": true,
       "note": "Nicht dokumentiert. Hinweis: Hecköffnung oben nur 1087 mm breit."
+    },
+    {
+      "key": "body.widthAtZ100",
+      "label": "Wandabstand auf 100 mm Höhe (Feldmitte)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "L2": 1527
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 30,
+      "sourceIds": [
+        "vanforge-model-proace-l2-v1"
+      ],
+      "usedInGeometry": true,
+      "note": "Typische lichte Breite zwischen den Seitenwänden auf dieser Höhe laut Fahrzeugmodell (visuelle Rekonstruktion, kein Scan). Am Fahrzeug in Feldmitte messen: der Messwert verschiebt die Wandkontur auf dieser Höhe (Kollisionsmodell „Fahrzeugkontur“)."
+    },
+    {
+      "key": "body.widthAtZ250",
+      "label": "Wandabstand auf 250 mm Höhe (Feldmitte)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "L2": 1508
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 30,
+      "sourceIds": [
+        "vanforge-model-proace-l2-v1"
+      ],
+      "usedInGeometry": true,
+      "note": "Typische lichte Breite zwischen den Seitenwänden auf dieser Höhe laut Fahrzeugmodell (visuelle Rekonstruktion, kein Scan). Am Fahrzeug in Feldmitte messen: der Messwert verschiebt die Wandkontur auf dieser Höhe (Kollisionsmodell „Fahrzeugkontur“)."
+    },
+    {
+      "key": "body.widthAtZ450",
+      "label": "Wandabstand auf 450 mm Höhe (Feldmitte)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "L2": 1486
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 30,
+      "sourceIds": [
+        "vanforge-model-proace-l2-v1"
+      ],
+      "usedInGeometry": true,
+      "note": "Typische lichte Breite zwischen den Seitenwänden auf dieser Höhe laut Fahrzeugmodell (visuelle Rekonstruktion, kein Scan). Am Fahrzeug in Feldmitte messen: der Messwert verschiebt die Wandkontur auf dieser Höhe (Kollisionsmodell „Fahrzeugkontur“)."
+    },
+    {
+      "key": "body.widthAtZ600",
+      "label": "Wandabstand auf 600 mm Höhe (Feldmitte)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "L2": 1567
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 30,
+      "sourceIds": [
+        "vanforge-model-proace-l2-v1"
+      ],
+      "usedInGeometry": true,
+      "note": "Typische lichte Breite zwischen den Seitenwänden auf dieser Höhe laut Fahrzeugmodell (visuelle Rekonstruktion, kein Scan). Am Fahrzeug in Feldmitte messen: der Messwert verschiebt die Wandkontur auf dieser Höhe (Kollisionsmodell „Fahrzeugkontur“)."
+    },
+    {
+      "key": "body.widthAtZ800",
+      "label": "Wandabstand auf 800 mm Höhe (Feldmitte)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "L2": 1620
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 30,
+      "sourceIds": [
+        "vanforge-model-proace-l2-v1"
+      ],
+      "usedInGeometry": true,
+      "note": "Typische lichte Breite zwischen den Seitenwänden auf dieser Höhe laut Fahrzeugmodell (visuelle Rekonstruktion, kein Scan). Am Fahrzeug in Feldmitte messen: der Messwert verschiebt die Wandkontur auf dieser Höhe (Kollisionsmodell „Fahrzeugkontur“)."
+    },
+    {
+      "key": "body.widthAtZ1000",
+      "label": "Wandabstand auf 1000 mm Höhe (Feldmitte)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "L2": 1486
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 30,
+      "sourceIds": [
+        "vanforge-model-proace-l2-v1"
+      ],
+      "usedInGeometry": true,
+      "note": "Typische lichte Breite zwischen den Seitenwänden auf dieser Höhe laut Fahrzeugmodell (visuelle Rekonstruktion, kein Scan). Am Fahrzeug in Feldmitte messen: der Messwert verschiebt die Wandkontur auf dieser Höhe (Kollisionsmodell „Fahrzeugkontur“)."
     },
     {
       "key": "body.bPillarDepth",

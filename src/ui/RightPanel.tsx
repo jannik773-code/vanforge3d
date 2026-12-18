@@ -9,6 +9,7 @@ import { FASTENERS, FASTENER_KIND_LABEL, FINISH_LABEL, fastenerGrams, findFasten
 import { Matrix4, Vector3 } from "three";
 import { useState } from "react";
 import { useAnalysis } from "../state/derived";
+import { BodyClearance } from "./BodyClearance";
 import { useStore } from "../state/store";
 import { NumberField, fmtNum } from "./NumberField";
 import { actions, isGenerated } from "./actions";
@@ -477,7 +478,8 @@ function JointEditor({ node, expert, motion }: { node: GroupNode; expert: boolea
       )}
       <p className="hint">{tr("Schublade direkt in der 3D-Ansicht mit der rechten Maustaste ziehen oder auf den Griff klicken. Grenzen werden eingehalten.")}</p>
       {motion && (
-        <div className={`issue ${motion.blocked ? "error" : "ok"}`} data-testid="motion-result">
+        <div className={`issue ${motion.blocked ? (motion.firstHit?.doorLeaf ? "warning" : "error") : "ok"}`} data-testid="motion-result">
+          {motion.blocked && motion.firstHit?.doorLeaf ? `${tr("Geht nur {0} ganz auf.", motion.firstHit.doorLeaf === "rear" ? tr("bei geöffneten Hecktüren") : tr("bei geöffneter Schiebetür"))} ` : ""}
           {motion.blocked && motion.firstHit
             ? tr("Bewegungsweg blockiert bei {0} {1}: „{2}“ stößt an {3} ({4} mm). Frei bis {5} {6}.", fmtNum(motion.firstHit.value, 1), unit, motion.firstHit.partName, motion.firstHit.otherLabel, fmtNum(motion.firstHit.depth, 1), fmtNum(motion.freeUntil, 1), unit)
             : tr("Bewegungsweg frei bis {0} {1} ({2} Zwischenpositionen geprüft).", fmtNum(motion.max, 1), unit, motion.samples)}
@@ -494,7 +496,7 @@ function IssueList({ issues, emptyText }: { issues: CollisionIssue[]; emptyText:
     <div className="issues" data-testid="issues">
       {issues.map((i) => (
         <div key={i.key} className={`issue ${i.severity}`} onClick={() => select([i.nodeId])} title={tr("Klicken zum Auswählen")}>
-          <span className="ik">{{ overlap: tr("Überschneidung"), clearance: tr("Abstand"), opening: tr("Fahrzeugöffnung"), uncertain: tr("Unsicher"), motion: tr("Bewegung") }[i.kind]}</span> {i.message}
+          <span className="ik">{{ overlap: tr("Überschneidung"), clearance: tr("Abstand"), opening: tr("Fahrzeugöffnung"), uncertain: tr("Unsicher"), motion: tr("Bewegung"), service: tr("Service") }[i.kind]}</span> {i.message}
         </div>
       ))}
     </div>
@@ -565,6 +567,7 @@ export function RightPanel() {
               </p>
             )}
             {!(primary.type === "group" && primary.joint) && !isGenerated(primary.id) && !(primary.type === "part" && primary.fastenerId) && <TransformEditor node={primary} expert={expert} />}
+            {!(primary.type === "part" && primary.fastenerId) && <BodyClearance node={primary} />}
             {primary.type === "part" && !primary.fastenerId && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
             {primary.type === "group" && primary.generator && <CabinetEditor node={primary} expert={expert} />}
             {jointNode && <JointEditor node={jointNode} expert={expert} motion={motion.find((m) => m.jointId === jointNode!.id)} />}

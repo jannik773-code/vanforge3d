@@ -24,7 +24,7 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
 
 | Area | Open |
 |---|---|
-| Vehicle | Measured contours; import of STL/OBJ/GLB/point clouds as reference incl. registration; measured sliding-door path; seat adjustment ranges |
+| Vehicle | Measured contours (the L2 contour is model-based, estimated); import of user STL/OBJ/point clouds as reference incl. registration; measured sliding-door path; seat adjustment ranges |
 | Collision | Narrow phase against arbitrary meshes (e.g. three-mesh-bvh); computation in a web worker |
 | Placement | Snap to faces/edges/corners, align to furniture/vehicle surfaces, distance dimensions |
 | Sketches | Edit dimensions afterwards, move points, arcs, snap to furniture edges, DXF export of sketches |
@@ -38,7 +38,11 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
 
 ## Known limitations
 
-- Collision bodies of the vehicle are simplified boxes; many dimensions are ESTIMATED, so "possible conflict" warnings
+- Detailed vehicle model: ~1.1 M triangles and ~1,300 draw calls incl. shadows (browser variant ~450–530); no draw
+  call merging yet, because doors and component groups must stay separate. Wheels sit ~27 mm below the app ground.
+  Presets and older projects keep the nominal box collision (they were designed against it); new projects use the
+  model contour. The cladding preset still uses nominal wall fields.
+- Collision bodies of the vehicle are simplified boxes (nominal) or stepped boxes from the estimated model contour; many dimensions are ESTIMATED, so "possible conflict" warnings
   near them are intentional until measured.
 - Joint values (drawer open/closed) are UI state and create no undo step.
 - The motion check runs on the main thread; many drawers with a fine step size can stall the UI briefly.
