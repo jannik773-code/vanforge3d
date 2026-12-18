@@ -71,4 +71,4 @@ Planned next steps, in this order:
 - No in-app auto-update: the repository is private, the Tauri updater would need a public update source and a signing
   key.
 - The Gemini chat cannot work inside the claude.ai artifact (external requests are blocked there).
-- Software rendering (no GPU): scenery is off by default and the render resolution is reduced. `?hq` forces full quality.
+- Software rendering (no GPU): the workshop is off by default and the render resolution is reduced. `?hq` forces full quality.

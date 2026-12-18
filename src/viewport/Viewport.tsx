@@ -16,7 +16,7 @@ import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
 import { FastenerBar, MeasureBar, PhotoBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { MeasureTool } from "./MeasureTool";
-import { Scenery } from "./scenery/Scenery";
+import { Workshop } from "./workshop/Workshop";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
 import { tr } from "../core/i18n";
@@ -30,8 +30,8 @@ import { InteriorFill } from "./render/InteriorFill";
 import { CameraNav } from "./CameraNav";
 
 /**
- * Studio ohne Natur-Szenerie: heller Himmelsverlauf und Boden mit sichtbarem Horizont,
- * damit man bei offenen Türen von innen nach draußen schauen kann (statt in eine graue Fläche).
+ * Studio without the workshop: bright sky gradient and a floor with a visible horizon,
+ * so open doors look out onto something instead of a grey void.
  */
 function StudioSky({ dark, groundY }: { dark: boolean; groundY: number }) {
   const uniforms = useMemo(
@@ -291,11 +291,11 @@ export function Viewport() {
   const bg = theme === "dark" ? "#1b1e23" : "#e4e7eb";
   const floorZ = geometry?.usable.finishedFloorZ ?? 0;
   const groundY = useMemo(() => -sill * SCENE_SCALE, [sill]);
-  const sceneryPref = useStore((s) => s.ui.scenery);
+  const workshopPref = useStore((s) => s.ui.scenery);
   const sectionOn = useStore((s) => s.ui.section.enabled);
   const night = useStore((s) => projectMode(s.project) === "night");
-  // Szenerie nur in Perspektive/Augenhöhe; die globale Schnittebene würde sonst auch Himmel und Gelände schneiden
-  const scenery = sceneryPref && !ortho && !sectionOn;
+  // Workshop only in perspective/eye view; the global section plane would otherwise also cut walls and floor
+  const workshop = workshopPref && !ortho && !sectionOn;
   const van = useMemo(() => vanDims(measurements), [measurements]);
   useEffect(() => useVanShape.getState().set(van), [van]);
   // Floor footprint for the camera floor limit in scene coordinates (x across, z = -CAD y):
@@ -306,7 +306,6 @@ export function Viewport() {
     return { xMin: -hw, xMax: hw, zMin: -(L + 900) * SCENE_SCALE, zMax: 0 };
   }, [W, L]);
   const sceneCenter = useMemo(() => cadToThree({ x: 0, y: van ? (van.y0 + van.y1) / 2 : L / 2, z: -sill }), [van, L, sill]);
-  const interiorLight = useMemo(() => cadToThree({ x: 0, y: L * 0.45, z: H - 120 }), [L, H]);
   // Bildschärfe automatisch anpassen, falls die Grafikkarte nicht hinterherkommt (Planung bleibt flüssig)
   const [maxDpr, setMaxDpr] = useState(1.75);
   // Software-Rendering (keine Grafikkarte): reduzierte Auflösung, damit Bedienung und Planung flüssig bleiben
@@ -323,7 +322,7 @@ export function Viewport() {
         dpr={software ? 0.6 : [1, maxDpr]}
         gl={{ localClippingEnabled: true, antialias: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping }}
         onCreated={({ gl }) => {
-          // Software-Rendering (keine Grafikkarte): Szenerie standardmäßig aus, damit die Planung flüssig bleibt
+          // Software rendering (no GPU): workshop off by default so planning stays fluid
           try {
             const ctx = gl.getContext();
             const ext = ctx.getExtension("WEBGL_debug_renderer_info");
@@ -343,28 +342,29 @@ export function Viewport() {
         }}
       >
         <color attach="background" args={[bg]} />
-        {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={scenery ? 5000 : 200} />}
+        {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={200} />}
         <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={ortho} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
         <CameraRig L={L} H={H} sill={sill} />
         <CameraNav groundY={groundY} cargoFloorY={floorZ * SCENE_SCALE} roofY={H * SCENE_SCALE} footprint={footprint} />
         <Animator />
         <ModeAnimator />
         <DevHook />
-        {high && !photo && <Effects interior={view === "eye"} night={night} />}
+        {high && !photo && <Effects interior={view === "eye"} night={night && !workshop} />}
         {high && <SoftShadows size={18} samples={10} focus={0.6} />}
         {photo && <PhotoRenderer />}
         {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
         {!photo && (
           <>
             {/* Planning view: bright, shadow-free interior; a soft contact shadow still grounds the van */}
-            <InteriorFill L={L} H={H} night={night && scenery} />
-            {!software && <ContactShadows position={[sceneCenter.x, groundY + 0.004, sceneCenter.z]} scale={[3.2, 6.2]} resolution={512} blur={2.4} far={1.2} opacity={0.5} />}
+            <InteriorFill L={L} H={H} />
+            {/* the workshop is lit completely shadow-free, without a contact shadow either */}
+            {!software && !workshop && <ContactShadows position={[sceneCenter.x, groundY + 0.004, sceneCenter.z]} scale={[3.2, 6.2]} resolution={512} blur={2.4} far={1.2} opacity={0.5} />}
           </>
         )}
         <SectionPlane />
         <DropBridge floorZ={floorZ} />
-        {scenery ? (
-          <Scenery center={sceneCenter} night={night} interior={interiorLight} shadows={photo} />
+        {workshop ? (
+          <Workshop center={sceneCenter} night={night} />
         ) : (
           <>
             {/* Studio: real outdoor HDRI for reflections and sky light, one sun (shadows only in the photo render) */}
@@ -388,7 +388,7 @@ export function Viewport() {
           </>
         )}
         <group ref={rootRef} rotation={SCENE_ROOT_ROTATION} scale={SCENE_SCALE}>
-          {geometry && <VehicleView geometry={geometry} measurements={measurements} night={night && scenery} />}
+          {geometry && <VehicleView geometry={geometry} measurements={measurements} />}
           <MmGrid />
           <NodesView />
           <MeasureTool />

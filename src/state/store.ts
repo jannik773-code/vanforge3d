@@ -65,7 +65,7 @@ export interface UiState {
   /** Zuschnitt-Editor: Platte (Knoten-ID) */
   cutEditorTarget: string | null;
   drawerEditorTemplate: string | null;
-  /** Natur-Szenerie (Himmel, Wiese, Wald, Berge) um das Fahrzeug – nur Darstellung, lokal gemerkt */
+  /** Workshop hall around the vehicle (display only, remembered locally; key kept for stored preferences) */
   scenery: boolean;
   /** Aufstellfenster: Zielzustand aufgestellt/zu – nur Darstellung */
   windowsOpen: boolean;
