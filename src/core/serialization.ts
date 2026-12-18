@@ -117,6 +117,21 @@ const costEntry = z.object({
   date: z.string().optional(),
   note: z.string().optional(),
 });
+const inventoryItem = z.object({
+  id: z.string(),
+  name: z.string(),
+  w: z.number().positive(),
+  d: z.number().positive(),
+  h: z.number().positive(),
+  kg: z.number().min(0),
+  count: z.number().int().min(1).max(50).optional(),
+  frequency: z.enum(["daily", "often", "rare"]),
+  night: z.boolean().optional(),
+  upright: z.boolean().optional(),
+  soft: z.boolean().optional(),
+  productKind: z.enum(["fridge", "power", "water"]).optional(),
+  enabled: z.boolean().optional(),
+});
 const planningSchema = z.object({
   weight: z
     .object({
@@ -148,6 +163,7 @@ const planningSchema = z.object({
       expenses: z.array(costEntry).optional(),
     })
     .optional(),
+  inventory: z.array(inventoryItem).optional(),
 });
 
 const modeStep = z.object({

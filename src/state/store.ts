@@ -81,6 +81,13 @@ export interface UiState {
   renderQuality: RenderQuality;
   /** Path-traced photo render ("Foto rendern") is running in the viewport: display only, not persisted */
   photoRender: boolean;
+  /** Storage and inventory side panel (remembered locally) and what it shows in the viewport */
+  storageOpen: boolean;
+  storageTab: "analysis" | "inventory";
+  storageHeatmap: boolean;
+  storageItems: boolean;
+  /** Box highlighted in the viewport (a compartment, a cavity or an item), mm */
+  storageFocus: { min: Vec3; max: Vec3 } | null;
 }
 
 export type RenderQuality = "auto" | "low" | "high";
@@ -221,6 +228,11 @@ export const useStore = create<State>((set, get) => ({
     chatOpen: readPref("vanforge.chatOpen", false),
     renderQuality: readQualityPref(),
     photoRender: false,
+    storageOpen: readPref("vanforge.storageOpen", false),
+    storageTab: "analysis",
+    storageHeatmap: readPref("vanforge.storageHeatmap", true),
+    storageItems: readPref("vanforge.storageItems", true),
+    storageFocus: null,
     drawerEditorTarget: null,
     workbenchTarget: null,
     workbenchType: null,
@@ -345,9 +357,15 @@ export const useStore = create<State>((set, get) => ({
       return { selection: [...cur] };
     }),
   setUi: (patch) => {
+    // Chat and storage panel share the right-hand column: opening one closes the other
+    if (patch.chatOpen === true && patch.storageOpen === undefined) patch = { ...patch, storageOpen: false };
+    if (patch.storageOpen === true && patch.chatOpen === undefined) patch = { ...patch, chatOpen: false };
     if (patch.collisionEnabled !== undefined) writePref("vanforge.collisionEnabled", patch.collisionEnabled);
     if (patch.scenery !== undefined) writePref("vanforge.scenery", patch.scenery);
     if (patch.chatOpen !== undefined) writePref("vanforge.chatOpen", patch.chatOpen);
+    if (patch.storageOpen !== undefined) writePref("vanforge.storageOpen", patch.storageOpen);
+    if (patch.storageHeatmap !== undefined) writePref("vanforge.storageHeatmap", patch.storageHeatmap);
+    if (patch.storageItems !== undefined) writePref("vanforge.storageItems", patch.storageItems);
     if (patch.modeSplit !== undefined) writePref("vanforge.modeSplit", patch.modeSplit);
     if (patch.renderQuality !== undefined) {
       try {
