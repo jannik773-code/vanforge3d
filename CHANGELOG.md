@@ -8,6 +8,29 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **AI build advisor in the editor** (KI-Chat). With "Ausbauberater" switched on, Gemini knows the ids, kit
+  parameters and materials of the build and may answer with a proposed change (move, rotate, resize, change kit
+  parameters, add kit furniture, delete, rename, change material). VanForge applies it to a copy, shows it as a
+  preview in the 3D view with a before/after table measured by its own engine (collisions day + night, storage, free
+  floor, build weight, bed, everyday test) and lets you accept (one undo step) or discard it. The model never writes
+  geometry: parts come from the kit generator, and operations on generated parts are refused. New check button "✓"
+  in the chat: a planning review computed by VanForge alone, without AI and without internet.
+- **Everyday test** ("Alltagstest" in the toolbar). Plays through four situations with scale figures of the travellers
+  (body height from the generator, companion height and the dog's shoulder height adjustable) and Mika as a collie:
+  **day** (seats, headroom when seated, eating at the table, room to move, dog's day place, doors), **night** (both
+  sleepers stretched out, width per person, sitting up in bed – naming the locker or table in the way, getting out at
+  night, reaching the cab, dog's night place), **cooking** (kitchen pull-outs extend and the doors open, the cook stands
+  behind the van or at the sliding door; working height above the ground, space above the hob, water and cooler within
+  reach) and **dog** (lying stretched out by day and night, standing up, turning, getting in and out alone with jump
+  height, fresh air, bowl and food). Each check says what it measured; the view switches to the scenario's mode.
+- **Build generator composes new layouts from the workbench furniture.** Instead of only ranking the 18 presets, the
+  generator now also builds layouts from the kit for your requirements: a crosswise comb pull-out bed over a rear
+  kitchen, a fixed rear bed with a cross bench and infill boards, or with a longitudinal bench. Bed length follows
+  body height, the sofa depth follows the pull-out overlap, the dog's mat follows its lying length; each comes with a
+  "fixed" (windows, roof vent, shore power, cooler) and a "mobile" equipment package (no cut-outs, solar case – the
+  budget variant). Costs are counted on the model's parts. Every composed layout passes the collision, motion and door
+  checks like a preset; "Apply and edit" loads it with all furniture editable in the workbench. With a tight budget
+  the generator no longer ends up with presets 5 and 11 only.
 - **Cost planner** (Planning → "€ Kosten"): budget, an automatic estimate from the model (sheet materials in whole
   sheets from the cut plan, other materials by area, products, slides and handles, screws in packs, insulation and
   cladding layers by area; reference prices where a material has no own price), manual target items for what the
@@ -66,10 +89,18 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   Mika's places and the seating group for the camper registration.
 
 ### Fixed
+- Workbench rear kitchen: neighbouring drawer fronts no longer overlap by 11 mm (they blocked each other in the motion
+  check); fronts between two columns now share the divider.
+- Motion check: loose cushions on a lid no longer block it (they are lifted off), and parts that only exist in one
+  mode no longer block the day ↔ night conversion when the mode is set on their group instead of the part itself.
 - Presets 10–12 now get the project name "Ausbau: …" like presets 1–9 (the preset number prefix was only stripped
   for one-digit numbers).
 
 ### Changed
+- **Workshop instead of the nature scenery**: the van now stands in a small, tidy workshop (workbench with pegboard
+  and tools, shelving, plywood sheet rack, tool trolley, sectional door, LED ceiling lights) instead of the meadow,
+  forest and lake. It is lit evenly and without any shadows, also in night mode. Walls hide themselves when the
+  camera orbits out of the hall, so the view always looks into the room. Toggle "Werkstatt" (key L).
 - **Bright, shadow-free planning view.** Inside the van everything is evenly lit again: shadowless fill lights
   along the roof and in the cab, stronger sky fill, sun/moon shadows only in the photo render, lighter ambient
   occlusion and vignette. A soft contact shadow under the van keeps it grounded. Textures are unchanged.

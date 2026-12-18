@@ -15,7 +15,7 @@ import { activeEnvironment } from "./environment";
  *
  * The path tracer only understands MeshStandardMaterial/MeshPhysicalMaterial. The scene is therefore copied into a
  * separate render scene containing just those meshes (sky shaders, lines, labels and invisible click proxies are
- * left out); sky and distant scenery come from the HDR panorama instead.
+ * left out); the sky comes from the HDR panorama instead.
  */
 
 export const usePhotoProgress = create<{ samples: number; preparing: boolean; error: string | null }>(() => ({ samples: 0, preparing: true, error: null }));

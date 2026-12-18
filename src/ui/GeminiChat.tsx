@@ -4,6 +4,10 @@ import { DEFAULT_MODEL, FALLBACK_MODELS, GeminiError, KEY_URL, listModels, strea
 import { useAnalysis, useVehicle } from "../state/derived";
 import { useStore } from "../state/store";
 import { isEmbedded } from "./confirm";
+import { ADVISOR_PROMPTS, advisorInstructions, planningReview, stripProposal } from "../core/advisor";
+import { profileFrom } from "../core/everydayTest";
+import { readRequirements, useEveryday } from "../state/everyday";
+import { ProposalCard } from "./AdvisorPreview";
 import { numberLocale, tr } from "../core/i18n";
 
 const LS_KEY = "vanforge.gemini.key";
@@ -11,6 +15,7 @@ const LS_MODEL = "vanforge.gemini.model";
 const LS_CTX = "vanforge.gemini.context";
 const LS_CHAT = "vanforge.gemini.chat";
 const LS_MODELS = "vanforge.gemini.models";
+const LS_ADVISOR = "vanforge.gemini.advisor";
 
 function lsGet(k: string): string | null {
   try {
@@ -172,6 +177,9 @@ export function GeminiChat() {
     }
   });
   const [withContext, setWithContext] = useState(() => lsGet(LS_CTX) !== "0");
+  // Advisor: the model may propose changes that VanForge previews (needs the build context)
+  const [advisor, setAdvisor] = useState(() => lsGet(LS_ADVISOR) !== "0");
+  const everydaySettings = useEveryday((s) => s.settings);
   const [settingsOpen, setSettingsOpen] = useState(() => !lsGet(LS_KEY));
   const [msgs, setMsgs] = useState<Msg[]>(loadChat);
   const [input, setInput] = useState("");
@@ -234,7 +242,8 @@ export function GeminiChat() {
     setPartial("");
     const ac = new AbortController();
     abortRef.current = ac;
-    const system = withContext ? tr("{0}\n\nAKTUELLER AUSBAU (live aus VanForge 3D, Stand jetzt):\n{1}", AI_SYSTEM_PROMPT, context) : AI_SYSTEM_PROMPT;
+    const base = withContext ? tr("{0}\n\nAKTUELLER AUSBAU (live aus VanForge 3D, Stand jetzt):\n{1}", AI_SYSTEM_PROMPT, context) : AI_SYSTEM_PROMPT;
+    const system = withContext && advisor ? `${base}\n\n${advisorInstructions(project)}` : base;
     let got = "";
     try {
       got = await streamChat({
@@ -260,6 +269,13 @@ export function GeminiChat() {
     }
   };
 
+  /** Planning review by the engine alone: works without a key and offline (also in the claude.ai copy). */
+  const review = () => {
+    if (!geometry || busy) return;
+    const text = planningReview(project, geometry, profileFrom(readRequirements(), everydaySettings));
+    setMsgs((m) => [...m, { role: "user", text: tr("Überprüfe meinen gesamten Ausbau auf Planungsfehler.") }, { role: "model", text }]);
+  };
+
   return (
     <aside className="side chat-panel" data-testid="chat-panel">
       <div className="chat-head">
@@ -267,6 +283,9 @@ export function GeminiChat() {
         <span className="grow" />
         <button className="chat-icon" title={tr("Einstellungen (API-Schlüssel, Modell)")} onClick={() => setSettingsOpen((v) => !v)} data-testid="chat-settings">
           ⚙
+        </button>
+        <button className="chat-icon" title={tr("Ausbau auf Planungsfehler prüfen – rechnet VanForge selbst, ohne KI und ohne Internet")} onClick={review} disabled={busy || !geometry} data-testid="chat-review">
+          ✓
         </button>
         <button className="chat-icon" title={tr("Neuer Chat (Verlauf löschen)")} onClick={() => setMsgs([])} disabled={busy || !msgs.length} data-testid="chat-clear">
           ⟲
@@ -351,6 +370,19 @@ export function GeminiChat() {
             />
             {tr("Aktuellen Ausbau mitschicken (Möbel, Maße, Gewicht, Strom, Zulassung)")}
           </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={advisor}
+              disabled={!withContext}
+              onChange={(e) => {
+                setAdvisor(e.target.checked);
+                lsSet(LS_ADVISOR, e.target.checked ? "1" : "0");
+              }}
+              data-testid="chat-advisor"
+            />
+            {tr("Ausbauberater: Gemini darf Änderungen vorschlagen (Vorschau, du entscheidest)")}
+          </label>
           {withContext && (
             <details className="chat-ctx">
               <summary>{tr("Was Gemini über den Ausbau erfährt ({0} Zeichen)", context.length.toLocaleString(numberLocale()))}</summary>
@@ -366,7 +398,10 @@ export function GeminiChat() {
             <p>
               {tr("Frag Gemini zu deinem Ausbau. {0}", withContext ? tr("Der aktuelle Stand (Möbel, Maße, Gewicht, Strom) wird automatisch mitgeschickt – auch was gerade ausgewählt ist.") : tr("Ausbau-Kontext ist ausgeschaltet."))}
             </p>
-            {QUICK.map((q) => (
+            <button className="chat-quick" onClick={review} disabled={!geometry} data-testid="chat-quick-review">
+              {tr("✓ Überprüfe meinen gesamten Ausbau auf Planungsfehler (ohne KI)")}
+            </button>
+            {(advisor && withContext ? [...ADVISOR_PROMPTS.map((q) => tr(q)), ...QUICK] : QUICK).map((q) => (
               <button key={q} className="chat-quick" onClick={() => void send(q)} disabled={!apiKey}>
                 {q}
               </button>
@@ -375,12 +410,19 @@ export function GeminiChat() {
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`chat-msg ${m.role} ${m.error ? "error" : ""}`} data-testid={`chat-msg-${m.role}`}>
-            {m.role === "user" ? <div className="md">{m.text}</div> : <Markdown text={m.text} />}
+            {m.role === "user" ? (
+              <div className="md">{m.text}</div>
+            ) : (
+              <>
+                <Markdown text={stripProposal(m.text)} />
+                {!m.error && <ProposalCard text={m.text} />}
+              </>
+            )}
           </div>
         ))}
         {busy && (
           <div className="chat-msg model" data-testid="chat-msg-pending">
-            {partial ? <Markdown text={partial} /> : <span className="chat-typing">{tr("Gemini denkt nach …")}</span>}
+            {partial ? <Markdown text={stripProposal(partial)} /> : <span className="chat-typing">{tr("Gemini denkt nach …")}</span>}
           </div>
         )}
       </div>

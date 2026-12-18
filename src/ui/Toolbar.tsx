@@ -39,16 +39,19 @@ import {
   Split,
   Sun,
   Trash2,
-  Trees,
+  Warehouse,
   Undo2,
   Ungroup,
   WandSparkles,
   Hammer,
+  PersonStanding,
 } from "lucide-react";
 import { useStore, type RenderQuality, type ViewPreset } from "../state/store";
 import { actions } from "./actions";
 import { getLang, LANGUAGES, tr, type Lang } from "../core/i18n";
 import { MEASURE_TEXT } from "./measureText";
+import { enterScenario } from "./EverydayPanel";
+import { useEveryday } from "../state/everyday";
 
 /**
  * Toolbar button. With `iconOnly` the label stays in the DOM (screen readers, tests, tooltip) but is hidden visually.
@@ -143,6 +146,7 @@ function ModeToggle() {
 export function Toolbar() {
   const ui = useStore((s) => s.ui);
   const setUi = useStore((s) => s.setUi);
+  const everyday = useEveryday((s) => s.scenario);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const selection = useStore((s) => s.selection);
@@ -191,6 +195,7 @@ export function Toolbar() {
         <div className="tb-group">
           <Btn label={tr("Generator")} className="compact" icon={<WandSparkles {...I} />} title={tr("Ausbau-Generator: Anforderungen eingeben, drei bewertete Ausbaukonzepte vergleichen und übernehmen")} onClick={() => setUi({ dialog: "generator" })} testId="tb-generator" />
           <Btn label={tr("Werkbank")} className="compact" icon={<Hammer {...I} />} title={tr("Werkbank: Möbel aus dem Baukasten (Lattenrostbett, Sitzbank, Radkastenschrank, Kühlbox-Auszug, Heckküche, Campingmodul) millimetergenau einstellen")} onClick={() => setUi({ dialog: "workbench", workbenchTarget: null, workbenchType: null })} testId="tb-workbench" />
+          <Btn label={tr("Alltagstest")} className="compact" icon={<PersonStanding {...I} />} title={tr("Alltagstest: Tag, Nacht, Kochen und Hund mit maßstäblichen Figuren durchspielen und prüfen")} active={everyday !== null} onClick={() => enterScenario(everyday ? null : "day")} testId="tb-everyday" />
           <Btn label={tr("Planung")} className="compact" icon={<ClipboardList {...I} />} title={tr("Gewicht & Achslast, Strom, Zuschnitt, Zulassungs-Check, Bauanleitung (PDF), Teilen per Link")} onClick={() => setUi({ dialog: "planning" })} testId="tb-planning" />
           <Btn label={tr("Stückliste")} className="compact" icon={<ListChecks {...I} />} title={tr("Stückliste, Materialbedarf und Gewicht")} onClick={() => setUi({ dialog: "bom" })} testId="tb-bom" />
           <Btn label={tr("Teilen")} icon={<Share2 {...I} />} iconOnly title={tr("Ausbau per Link teilen")} onClick={() => setUi({ dialog: "planning", planningTab: "share" })} testId="tb-share" />
@@ -230,7 +235,7 @@ export function Toolbar() {
           <Btn label={tr("KI-Chat")} className="compact" icon={<Bot {...I} />} title={tr("Gemini-Chat als Seitenleiste ein/aus (Taste J) – kennt deinen aktuellen Ausbau")} active={ui.chatOpen} onClick={() => setUi({ chatOpen: !ui.chatOpen })} testId="tb-chat" />
         </div>
         <div className="tb-group right">
-          <Btn label={tr("Natur")} icon={<Trees {...I} />} iconOnly title={tr("Natur-Szenerie um das Fahrzeug ein/aus (Taste L) – Wiese, Wald, Berge, Himmel; nur Darstellung")} active={ui.scenery} onClick={() => setUi({ scenery: !ui.scenery })} testId="tb-scenery" />
+          <Btn label={tr("Werkstatt")} icon={<Warehouse {...I} />} iconOnly title={tr("Werkstatt um das Fahrzeug ein/aus (Taste L) – helle, schattenfreie Halle mit Werkbank und Regalen; nur Darstellung")} active={ui.scenery} onClick={() => setUi({ scenery: !ui.scenery })} testId="tb-scenery" />
           <Btn label={ui.theme === "dark" ? tr("Hell") : tr("Dunkel")} icon={ui.theme === "dark" ? <Sun {...I} /> : <Moon {...I} />} iconOnly title={tr("Farbschema wechseln")} onClick={() => setUi({ theme: ui.theme === "dark" ? "light" : "dark" })} />
           <select className="tb-select quality" title={tr("Grafikqualität der 3D-Ansicht. Automatisch: hohe Qualität mit Grafikkarte, schnelle Darstellung ohne.")} value={ui.renderQuality} onChange={(e) => setUi({ renderQuality: e.target.value as RenderQuality })} data-testid="tb-quality">
             {QUALITY.map((q) => (

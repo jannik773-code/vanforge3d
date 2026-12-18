@@ -172,6 +172,25 @@ describe("furniture kit", () => {
     expect(overlaps()).toEqual([]);
   });
 
+  it("slat bed without back wall leaves room for a kitchen below; kitchen fronts do not overlap", () => {
+    expect(named(defaultFurniture("slatBed"), /^Rückwand Unterbau/)).toHaveLength(1);
+    expect(named(withValues(defaultFurniture("slatBed"), { backWall: 0 }), /^Rückwand Unterbau/)).toHaveLength(0);
+    const pr = createProject();
+    const geom = vehicle(pr);
+    addFurniture(pr, defaultFurniture("rearKitchen"), { name: "Küche", position: { x: -590, y: 81, z: 28 } });
+    expect(analyzeStatic(pr, geom).filter((i) => i.kind === "overlap")).toEqual([]);
+    for (const g of pr.nodes) if (g.type === "group" && g.joint) expect(analyzeMotion(pr, geom, g.id)!.blocked, g.name).toBe(false);
+  });
+
+  it("bench lids open although their seat cushion lies on them (the cushion is lifted off)", () => {
+    const pr = createProject();
+    const geom = vehicle(pr);
+    addFurniture(pr, defaultFurniture("storageBench"), { name: "Bank", position: { x: -400, y: 1300, z: 28 } });
+    const lids = pr.nodes.filter((n): n is GroupNode => n.type === "group" && n.joint?.type === "revolute");
+    expect(lids).toHaveLength(2);
+    for (const l of lids) expect(analyzeMotion(pr, geom, l.id)!.blocked).toBe(false);
+  });
+
   it("wheel-arch cabinet takes the arch from the vehicle and clears it", () => {
     const pr = createProject();
     const geom = vehicle(pr);

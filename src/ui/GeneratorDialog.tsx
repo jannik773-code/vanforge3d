@@ -17,8 +17,8 @@ import {
 } from "../core/buildGenerator";
 import type { LivingMode } from "../core/model";
 import { numberLocale, tr } from "../core/i18n";
+import { composedCandidates } from "../examples/composer";
 import { conceptGeometry, presetCandidates } from "../examples/concepts";
-import type { PresetId } from "../examples/presets";
 import { useStore } from "../state/store";
 import { actions } from "./actions";
 import { Modal } from "./Dialogs";
@@ -74,8 +74,9 @@ function loadRequirements(): BuildRequirements {
 const metricsCache = new Map<string, ConceptMetrics>();
 
 function runGenerator(req: BuildRequirements): GeneratorResult {
-  // The candidates bring their own build layers (floor, walls, ceiling): measure them in that geometry
-  return generateConcepts(req, presetCandidates(), conceptGeometry(), { cache: metricsCache });
+  // Presets plus new layouts composed from the furniture kit for these requirements; all candidates bring their own
+  // build layers (floor, walls, ceiling): measure them in that geometry
+  return generateConcepts(req, [...presetCandidates(), ...composedCandidates(req)], conceptGeometry(), { cache: metricsCache });
 }
 
 function Num({ label, value, min, max, step = 1, unit, onChange, testId }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; testId?: string }) {
@@ -234,7 +235,10 @@ function ConceptCard({ c, letter, req, best }: { c: Concept; letter: string; req
         <span className="gen-letter">{letter}</span>
         <div className="gen-title">
           <b>{c.candidate.label}</b>
-          <small>{BED_SYSTEM_LABEL[c.candidate.bedSystem]}</small>
+          <small>
+            {BED_SYSTEM_LABEL[c.candidate.bedSystem]}
+            {c.candidate.composed && <span className="gen-new"> · {tr("neu aus Werkbank-Möbeln zusammengesetzt")}</span>}
+          </small>
         </div>
         <div className="gen-total" title={tr("Gewichtete Gesamtnote 0–100, abzüglich nicht bestandener Prüfungen")} data-testid="gen-total">
           {c.total}
@@ -271,7 +275,7 @@ function ConceptCard({ c, letter, req, best }: { c: Concept; letter: string; req
           ))}
         </ul>
       </details>
-      <button className="primary" onClick={() => actions.loadPreset(c.candidate.id as PresetId)} data-testid={`gen-apply-${c.candidate.id}`}>
+      <button className="primary" onClick={() => actions.loadLayout(c.candidate.label, () => c.candidate.build("day"))} data-testid={`gen-apply-${c.candidate.id}`}>
         {tr("Übernehmen und bearbeiten")}
       </button>
     </div>
@@ -329,7 +333,7 @@ export function GeneratorDialog() {
         <div className="gen-results" data-testid="gen-results">
           {!result && (
             <div className="gen-intro">
-              <p>{tr("Trage links ein, wer mitfährt und was dir wichtig ist. Der Generator rechnet dann alle geprüften Grundrisse gegen deine Anforderungen durch und schlägt drei unterschiedliche Konzepte vor.")}</p>
+              <p>{tr("Trage links ein, wer mitfährt und was dir wichtig ist. Der Generator setzt aus den Werkbank-Möbeln neue Grundrisse in deinen Maßen zusammen, rechnet sie zusammen mit den Presets gegen deine Anforderungen durch und schlägt drei unterschiedliche Konzepte vor.")}</p>
               <p className="hint">
                 {tr("Alle Werte werden am 3D-Modell gemessen (Stauraum per Raumraster, Bettmaße, Kopfhöhe, Gewicht, Umbau-Schritte). Kollisionen und Auszüge werden auf dem ganzen Bewegungsweg geprüft – keine geschätzten Punktzahlen.")}
               </p>

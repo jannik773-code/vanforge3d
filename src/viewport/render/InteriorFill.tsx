@@ -12,19 +12,19 @@ import { cadToThree } from "../registry";
  *
  * Only mounted outside the path-traced photo mode, which keeps its physically plausible lighting.
  *
- * @param L cargo length (mm), @param H interior height (mm), @param night warmer and slightly dimmer for night scenery
+ * @param L cargo length (mm), @param H interior height (mm)
  */
-export function InteriorFill({ L, H, night }: { L: number; H: number; night: boolean }) {
+export function InteriorFill({ L, H }: { L: number; H: number }) {
   const lights = useMemo(() => {
     const z = H * 0.72;
     // Rear third, middle, front third of the cargo area and one in the cab
     return [0.12, 0.45, 0.8, 1.0].map((f, i) => cadToThree({ x: 0, y: i === 3 ? L + 650 : L * f, z: i === 3 ? H * 0.6 : z }));
   }, [L, H]);
-  const color = night ? "#ffe2bf" : "#fffaf2";
-  const intensity = night ? 0.8 : 0.95;
+  const color = "#fffaf2";
+  const intensity = 0.95;
   return (
     <group>
-      <ambientLight color={color} intensity={night ? 0.3 : 0.45} />
+      <ambientLight color={color} intensity={0.45} />
       {lights.map((p, i) => (
         <pointLight key={i} position={p} color={color} intensity={intensity} distance={3.2} decay={1} />
       ))}
