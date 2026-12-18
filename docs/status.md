@@ -43,7 +43,12 @@ Planned next steps, in this order:
    items within reach; check that the real gear fits the drawers.
 5. **AI build advisor** in the editor: works on the project through the engine, shows changes as a preview to accept or
    discard.
-6. **Everyday simulation** (day, night, cooking, dog modes) with scale figures of the travellers and the dog.
+6. **Everyday simulation:** done (`core/everydayTest.ts`, panel "Alltagstest", figures in `viewport/EverydayFigures.tsx`).
+   Day, night, cooking and dog scenarios place scale figures by rules (seat cushions facing the table, sleepers side by
+   side on the mattress, cook outside at the kitchen, dog on its place) and check seats, headroom, bed length and
+   width per person, getting out at night, the way to the cab, working height, water and cooler reach, and the dog's
+   lying, standing, turning and getting in. Figures are display only; they never take part in collision. Next: walk
+   paths (moving figures through the van), a seated figure at the hob for inside kitchens.
 7. **Build comparison** of saved project versions with the generator's criteria; **cut optimisation and step-by-step
    build manual** (extends cut list and instructions PDF); later community/product library, electrics, insulation and
    cost planners.

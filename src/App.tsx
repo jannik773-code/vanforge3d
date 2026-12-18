@@ -19,6 +19,8 @@ import { Workbench } from "./ui/Workbench";
 import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
 import { GeminiChat } from "./ui/GeminiChat";
+import { enterScenario } from "./ui/EverydayPanel";
+import { useEveryday } from "./state/everyday";
 import { numberLocale, tr } from "./core/i18n";
 
 function StatusBar() {
@@ -112,6 +114,7 @@ function useKeyboard() {
       else if (k === "n") st.setUi({ dialog: "newPart" });
       else if (k === "escape") {
         if (st.ui.dialog) st.setUi({ dialog: null });
+        else if (useEveryday.getState().scenario) enterScenario(null);
         else if (st.ui.fastenerTool) st.setUi({ fastenerTool: null });
         else if (st.ui.sketchTool) st.setUi({ sketchTool: null });
         else if (st.ui.measureMode) {

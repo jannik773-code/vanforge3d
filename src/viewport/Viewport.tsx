@@ -16,6 +16,8 @@ import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
 import { FastenerBar, MeasureBar, PhotoBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { MeasureTool } from "./MeasureTool";
+import { EverydayFigures } from "./EverydayFigures";
+import { EverydayPanel } from "../ui/EverydayPanel";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
@@ -392,6 +394,7 @@ export function Viewport() {
           <MmGrid />
           <NodesView />
           <MeasureTool />
+          <EverydayFigures />
           <SketchLayer />
           <FastenerPlacer />
         </group>
@@ -403,6 +406,7 @@ export function Viewport() {
       <SketchPalette />
       <FastenerBar />
       <MeasureBar />
+      <EverydayPanel />
       {photo ? <PhotoBar /> : <VehicleControls />}
       <div className="axis-legend">
         {tr("X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte")}
