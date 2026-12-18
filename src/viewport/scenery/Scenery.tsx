@@ -610,7 +610,7 @@ function Campfire({ night }: { night: boolean }) {
 
 // ---------------------------------------------------------------- Licht
 
-function SunLight({ dir, color, intensity, center }: { dir: Vector3; color: string; intensity: number; center: Vector3 }) {
+function SunLight({ dir, color, intensity, center, shadows }: { dir: Vector3; color: string; intensity: number; center: Vector3; shadows: boolean }) {
   const light = useMemo(() => {
     const l = new DirectionalLight(color, intensity);
     l.castShadow = true;
@@ -630,11 +630,12 @@ function SunLight({ dir, color, intensity, center }: { dir: Vector3; color: stri
   useEffect(() => {
     light.color.set(color);
     light.intensity = intensity;
+    light.castShadow = shadows;
     light.position.copy(center).addScaledVector(dir, 25);
     light.target.position.copy(center);
     light.target.updateMatrixWorld();
     light.shadow.needsUpdate = true;
-  }, [light, dir, color, intensity, center]);
+  }, [light, dir, color, intensity, center, shadows]);
   useEffect(() => () => light.dispose(), [light]);
   return (
     <>
@@ -665,9 +666,10 @@ function Atmosphere({ night }: { night: boolean }) {
 
 /**
  * @param center Fahrzeugmitte am Boden (Weltkoordinaten, m)
- * @param interior Position der Innenraumleuchte (Weltkoordinaten), nachts warmweiß an
+ * @param interior position of the interior lamp (world coordinates), warm white at night
+ * @param shadows sun/moon cast shadows (photo render only; the planning view stays shadow-free)
  */
-export function Scenery({ center, night, interior }: { center: Vector3; night: boolean; interior: Vector3 }) {
+export function Scenery({ center, night, interior, shadows }: { center: Vector3; night: boolean; interior: Vector3; shadows: boolean }) {
   return (
     <group>
       <HdriEnvironment name={night ? "night" : "forest"} intensity={night ? 0.16 : 0.85} rotationY={night ? 0 : -1.1} />
@@ -685,13 +687,13 @@ export function Scenery({ center, night, interior }: { center: Vector3; night: b
       </group>
       {night ? (
         <>
-          <SunLight dir={MOON_DIR} color="#a9bcff" intensity={0.7} center={center} />
+          <SunLight dir={MOON_DIR} color="#a9bcff" intensity={0.7} center={center} shadows={shadows} />
           <hemisphereLight args={["#34477a", "#0b0f08", 0.32]} />
           <pointLight position={interior} color="#ffc98a" intensity={1.6} distance={4.5} decay={1.4} />
         </>
       ) : (
         <>
-          <SunLight dir={SUN_DIR} color="#fff2df" intensity={2.7} center={center} />
+          <SunLight dir={SUN_DIR} color="#fff2df" intensity={2.7} center={center} shadows={shadows} />
           <hemisphereLight args={["#cfe2ff", "#4f5d31", 0.32]} />
         </>
       )}

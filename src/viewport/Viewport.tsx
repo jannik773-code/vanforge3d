@@ -17,6 +17,9 @@ import { MmGrid } from "./MmGrid";
 import { FastenerBar, MeasureBar, PhotoBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { MeasureTool } from "./MeasureTool";
 import { StorageOverlay } from "./StorageOverlay";
+import { EverydayFigures } from "./EverydayFigures";
+import { EverydayPanel } from "../ui/EverydayPanel";
+import { PreviewBar } from "../ui/AdvisorPreview";
 import { Scenery } from "./scenery/Scenery";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
@@ -26,7 +29,8 @@ import { photoListeners, texturesFor, tileOf } from "./materialLook";
 import { Effects } from "./render/Effects";
 import { useRenderInfo } from "./render/quality";
 import { PhotoRenderer } from "./render/PhotoRenderer";
-import { SoftShadows } from "@react-three/drei";
+import { ContactShadows, SoftShadows } from "@react-three/drei";
+import { InteriorFill } from "./render/InteriorFill";
 import { CameraNav } from "./CameraNav";
 
 /**
@@ -354,20 +358,27 @@ export function Viewport() {
         {high && <SoftShadows size={18} samples={10} focus={0.6} />}
         {photo && <PhotoRenderer />}
         {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
+        {!photo && (
+          <>
+            {/* Planning view: bright, shadow-free interior; a soft contact shadow still grounds the van */}
+            <InteriorFill L={L} H={H} night={night && scenery} />
+            {!software && <ContactShadows position={[sceneCenter.x, groundY + 0.004, sceneCenter.z]} scale={[3.2, 6.2]} resolution={512} blur={2.4} far={1.2} opacity={0.5} />}
+          </>
+        )}
         <SectionPlane />
         <DropBridge floorZ={floorZ} />
         {scenery ? (
-          <Scenery center={sceneCenter} night={night} interior={interiorLight} />
+          <Scenery center={sceneCenter} night={night} interior={interiorLight} shadows={photo} />
         ) : (
           <>
-            {/* Studio: real outdoor HDRI for reflections and sky light, one sun for crisp but soft shadows */}
+            {/* Studio: real outdoor HDRI for reflections and sky light, one sun (shadows only in the photo render) */}
             <HdriEnvironment name={theme === "dark" ? "night" : "sky"} intensity={theme === "dark" ? 0.35 : 0.9} rotationY={0.6} />
-            <hemisphereLight args={["#ffffff", "#b9b2a6", theme === "dark" ? 0.12 : 0.18]} />
+            <hemisphereLight args={["#ffffff", "#b9b2a6", photo ? (theme === "dark" ? 0.12 : 0.18) : theme === "dark" ? 0.35 : 0.6]} />
             <directionalLight
               position={[3.2, 6, 2.2]}
               intensity={theme === "dark" ? 0.5 : 1.6}
               color="#fff4e6"
-              castShadow
+              castShadow={photo}
               shadow-mapSize={[2048, 2048]}
               shadow-camera-left={-4}
               shadow-camera-right={4}
@@ -386,6 +397,7 @@ export function Viewport() {
           <NodesView />
           <MeasureTool />
           <StorageOverlay />
+          <EverydayFigures />
           <SketchLayer />
           <FastenerPlacer />
         </group>
@@ -397,6 +409,8 @@ export function Viewport() {
       <SketchPalette />
       <FastenerBar />
       <MeasureBar />
+      <EverydayPanel />
+      <PreviewBar />
       {photo ? <PhotoBar /> : <VehicleControls />}
       <div className="axis-legend">
         {tr("X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte")}

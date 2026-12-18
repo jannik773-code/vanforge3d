@@ -29,9 +29,11 @@ src/
     storage.ts         Storage analysis: voxel classes (storage / open space / pockets), access and reach by day and
                        night, compartments with packing boxes, unused cavities, heat map
     inventory.ts       Inventory (things to take along) and packing them into the reachable storage
+    everydayTest.ts    Everyday test: day/night/cooking/dog scenarios with rule-placed scale figures and checks
+    advisor.ts         AI advisor: proposal format (operations), validation, apply to a copy, before/after figures
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
-  examples/    Example project, build presets, presets as generator candidates (concepts.ts)
+  examples/    Example project, build presets, presets as generator candidates (concepts.ts), layout composer from kit furniture (composer.ts)
   state/       zustand store, undo/redo, derived analysis, animation playback
   viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, scenery/
     render/            HDRI lighting, post-processing (quality levels), path-traced photo render

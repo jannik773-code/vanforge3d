@@ -20,6 +20,8 @@ import { decodeShare, fragmentToCode } from "./core/share";
 import { sharedCodeFromWindow } from "./io/selfHtml";
 import { GeminiChat } from "./ui/GeminiChat";
 import { StoragePanel } from "./ui/StoragePanel";
+import { enterScenario } from "./ui/EverydayPanel";
+import { useEveryday } from "./state/everyday";
 import { numberLocale, tr } from "./core/i18n";
 
 function StatusBar() {
@@ -113,6 +115,7 @@ function useKeyboard() {
       else if (k === "n") st.setUi({ dialog: "newPart" });
       else if (k === "escape") {
         if (st.ui.dialog) st.setUi({ dialog: null });
+        else if (useEveryday.getState().scenario) enterScenario(null);
         else if (st.ui.fastenerTool) st.setUi({ fastenerTool: null });
         else if (st.ui.sketchTool) st.setUi({ sketchTool: null });
         else if (st.ui.measureMode) {
@@ -142,7 +145,8 @@ function useKeyboard() {
 }
 
 function useAutosave() {
-  const project = useStore((s) => s.project);
+  // A preview (AI advisor) is not saved until it is accepted
+  const project = useStore((s) => s.preview?.base ?? s.project);
   useEffect(() => {
     // Jeder Projektstand wird gesichert (auch frisch geladene Presets), damit ein Neuladen der Seite nichts verliert
     const t = setTimeout(() => {
@@ -151,7 +155,7 @@ function useAutosave() {
     return () => clearTimeout(t);
   }, [project]);
   useEffect(() => {
-    const flush = () => void writeAutosave(useStore.getState().project).catch(() => {});
+    const flush = () => void writeAutosave(useStore.getState().preview?.base ?? useStore.getState().project).catch(() => {});
     const onBefore = (e: BeforeUnloadEvent) => {
       flush();
       if (useStore.getState().dirty) e.preventDefault();

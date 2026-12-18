@@ -23,15 +23,18 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
 ## Smart build assistant (roadmap)
 
 The build generator (`core/buildGenerator.ts`, dialog "Generator") is step 1: requirements → three measured, scored
-and checked concepts. It ranks complete, collision-checked layouts (the presets); it does not yet invent new ones.
+and checked concepts. It ranks the presets together with layouts the composer (`examples/composer.ts`) builds from kit
+furniture for the requirements: three floor plans (comb pull-out over the rear kitchen, rear bed + cross bench, rear
+bed + longitudinal bench) × sofa depth × equipment package ("fest"/"mobil"), sizes derived from body height and dog.
 The engine stays deterministic; an AI may later propose changes, but geometry and checks always come from the engine.
 Planned next steps, in this order:
 
 1. **Parametric furniture kit:** done (`core/furnitureKit.ts`, dialog "Werkbank"). Six types (pull-out slatted
    bed, storage bench, wheel-arch cabinet, cooler pull-out, rear kitchen, camping module); parameters regenerate all
-   parts, the bed computes beams from load and slat section and checks pull-out deflection and bearing. Next for the
-   generator: build layouts from kit types (bed length from body height, kitchen width from the arch gap, cooler and
-   bench placed in the remaining floor) and vary their parameters, instead of only ranking the presets.
+   parts, the bed computes beams from load and slat section and checks pull-out deflection and bearing. The generator
+   composes layouts from kit types (done). Next: more floor plans (raised bed with a garage of camping modules,
+   wheel-arch cabinets, cooler pull-out under a higher bed) and a value for windows/ventilation in the scoring, so
+   the "fest" package is not judged by its cost alone.
 2. **Storage analysis:** done: `core/storage.ts`, panel "Stauraum" (heat map, compartments, reach by day and
    night, unused cavities with suggestions).
 3. **Dynamic function check:** also check the day ↔ night conversion animation (moved parts, not only joints) along
@@ -40,9 +43,18 @@ Planned next steps, in this order:
    packed into the reachable storage, reasons for items that fit nowhere). Next: feed the packed items into the
    weight and axle-load calculation instead of the fixed load entries; let the generator score concepts by how much
    of the inventory they take.
-5. **AI build advisor** in the editor: works on the project through the engine, shows changes as a preview to accept or
-   discard.
-6. **Everyday simulation** (day, night, cooking, dog modes) with scale figures of the travellers and the dog.
+5. **AI build advisor:** done (`core/advisor.ts`, chat option "Ausbauberater", `ui/AdvisorPreview.tsx`). The model
+   answers with a fenced `vanforge` JSON block of operations (move, rotate, resize, setParams, addFurniture, delete,
+   rename, setMaterial); the engine validates them, applies them to a copy and measures before/after (collisions,
+   storage, floor, weight, bed, everyday test). Preview in the store (`preview`), accept = one undo step; saving and
+   autosave keep the pre-preview project. Offline planning review without AI. Next: several variants side by side,
+   ops for joints/modes and drawers of cabinets, letting the advisor read the storage analysis.
+6. **Everyday simulation:** done (`core/everydayTest.ts`, panel "Alltagstest", figures in `viewport/EverydayFigures.tsx`).
+   Day, night, cooking and dog scenarios place scale figures by rules (seat cushions facing the table, sleepers side by
+   side on the mattress, cook outside at the kitchen, dog on its place) and check seats, headroom, bed length and
+   width per person, getting out at night, the way to the cab, working height, water and cooler reach, and the dog's
+   lying, standing, turning and getting in. Figures are display only; they never take part in collision. Next: walk
+   paths (moving figures through the van), a seated figure at the hob for inside kitchens.
 7. **Build comparison** of saved project versions with the generator's criteria; **cut optimisation and step-by-step
    build manual** (extends cut list and instructions PDF); later community/product library, electrics, insulation and
    cost planners.
