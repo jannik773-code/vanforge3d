@@ -174,7 +174,7 @@ const modeStep = z.object({
   lift: z.number().finite().min(0).optional(),
 });
 
-export const projectSchema = z.object({
+const baseProjectSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta: z.object({ name: z.string(), createdAt: z.string(), modifiedAt: z.string(), appVersion: z.string(), notes: z.string() }),
   vehicle: z.object({
@@ -223,6 +223,16 @@ export const projectSchema = z.object({
   planning: planningSchema.optional(),
   counters: z.object({ part: z.number().int().min(0) }),
 });
+
+const versionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.string(),
+  note: z.string().optional(),
+  content: baseProjectSchema.pick({ vehicle: true, layers: true, materials: true, nodes: true, sketches: true, mode: true, modeAnimation: true, planning: true, counters: true }).extend({ notes: z.string().optional() }),
+});
+
+export const projectSchema = baseProjectSchema.extend({ versions: z.array(versionSchema).optional() });
 
 export const FILE_MAGIC = "vanforge3d-project";
 

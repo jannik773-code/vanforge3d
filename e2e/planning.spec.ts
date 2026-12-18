@@ -109,3 +109,26 @@ test("PL5: cost planner (target vs actual) and weight manager", async ({ page })
   await expect(page.getByTestId("cost-lines")).toBeVisible();
   await page.screenshot({ path: "test-results/costs.png" });
 });
+
+test("PL6: project versions and weighted build comparison", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.getByTestId("tb-planning").click();
+  await page.getByTestId("plan-tab-versions").click();
+  await page.getByTestId("version-name").fill("Klappsofa");
+  await page.getByTestId("version-save").click();
+  await expect(page.getByTestId("version-list")).toContainText("Klappsofa");
+  // Change the build: load another preset, then compare both
+  await page.locator(".modal-head button").first().click();
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("lib-preset-festbett").click();
+  await expect(page.getByTestId("project-notes")).toContainText("immer gebaut");
+  await page.getByTestId("tb-planning").click();
+  await page.getByTestId("plan-tab-versions").click();
+  await page.getByTestId("compare-run").click();
+  await expect(page.getByTestId("compare-total")).toHaveCount(2, { timeout: 120_000 });
+  await expect(page.getByTestId("compare-table")).toContainText("Klappsofa");
+  await page.getByTestId("cmp-weight-storage").fill("0");
+  await page.screenshot({ path: "test-results/versions.png" });
+  await page.getByTestId("version-restore").first().click();
+  await expect(page.getByTestId("project-notes")).toContainText("Sofa quer");
+});

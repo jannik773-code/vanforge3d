@@ -291,6 +291,23 @@ export interface Project {
   /** Planungsdaten (Gewicht, Strom, Zuschnitt, Zulassung); optional, ältere Dateien haben keine */
   planning?: PlanningData;
   counters: { part: number };
+  /** Saved alternatives of this build (core/versions.ts); optional, older files have none */
+  versions?: ProjectVersion[];
+}
+
+/** The parts of a project a version captures. */
+export type VersionContent = Pick<Project, "vehicle" | "layers" | "materials" | "nodes" | "sketches" | "mode" | "modeAnimation" | "planning" | "counters"> & {
+  /** Project notes (concept description) at the time of the version. */
+  notes?: string;
+};
+
+export interface ProjectVersion {
+  id: string;
+  name: string;
+  /** ISO timestamp */
+  createdAt: string;
+  note?: string;
+  content: VersionContent;
 }
 
 export function v3(x = 0, y = 0, z = 0): Vec3 {
