@@ -8,6 +8,15 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Build generator** ("Generator" in the toolbar). Enter who travels (1 or 2 people, body height), the dog (name,
+  lying length), bed system and width, material budget, whether holes in the body or a roof tent are acceptable, and
+  how much each criterion matters (storage, sleeping comfort, dog comfort, room to move, low weight, easy conversion,
+  cost). The generator measures every checked layout on its 3D model – covered storage volume in litres, bed size,
+  headroom, free floor, weight, conversion steps, the dog's day and night places, cooler box access – ranks them with
+  your weights and proposes three concepts with different bed systems, each with a top view by day and night, scores,
+  key figures and a function check (no collisions, bed and drawers move freely along their whole path, doors clear,
+  bed long and wide enough, sitting height, dog places, cooler box, seating group, budget). "Apply and edit" loads a
+  concept as a normal, editable project (Ctrl+Z brings the previous build back).
 - **Wall cladding preset "felt + wood inlays".** Library (Verkleidung & Dämmung) and Material tab → Wände: the
   recesses between the body ribs stay; Alubutyl patches (~28 % of each field), Armaflex 19 mm in the fields and 6 mm
   around them, 4 mm birch plywood (or poplar) inlays, grey 4-way stretch felt on pillars, edges and wheel arches,

@@ -38,7 +38,7 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim" | "cut";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim" | "cut" | "generator";
   planningTab: PlanningTab;
   /** Projekt wurde über einen geteilten Link geöffnet */
   sharedView: boolean;
