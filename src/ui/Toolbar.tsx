@@ -39,7 +39,7 @@ import {
   Split,
   Sun,
   Trash2,
-  Trees,
+  Warehouse,
   Undo2,
   Ungroup,
   WandSparkles,
@@ -235,7 +235,7 @@ export function Toolbar() {
           <Btn label={tr("KI-Chat")} className="compact" icon={<Bot {...I} />} title={tr("Gemini-Chat als Seitenleiste ein/aus (Taste J) – kennt deinen aktuellen Ausbau")} active={ui.chatOpen} onClick={() => setUi({ chatOpen: !ui.chatOpen })} testId="tb-chat" />
         </div>
         <div className="tb-group right">
-          <Btn label={tr("Natur")} icon={<Trees {...I} />} iconOnly title={tr("Natur-Szenerie um das Fahrzeug ein/aus (Taste L) – Wiese, Wald, Berge, Himmel; nur Darstellung")} active={ui.scenery} onClick={() => setUi({ scenery: !ui.scenery })} testId="tb-scenery" />
+          <Btn label={tr("Werkstatt")} icon={<Warehouse {...I} />} iconOnly title={tr("Werkstatt um das Fahrzeug ein/aus (Taste L) – helle, schattenfreie Halle mit Werkbank und Regalen; nur Darstellung")} active={ui.scenery} onClick={() => setUi({ scenery: !ui.scenery })} testId="tb-scenery" />
           <Btn label={ui.theme === "dark" ? tr("Hell") : tr("Dunkel")} icon={ui.theme === "dark" ? <Sun {...I} /> : <Moon {...I} />} iconOnly title={tr("Farbschema wechseln")} onClick={() => setUi({ theme: ui.theme === "dark" ? "light" : "dark" })} />
           <select className="tb-select quality" title={tr("Grafikqualität der 3D-Ansicht. Automatisch: hohe Qualität mit Grafikkarte, schnelle Darstellung ohne.")} value={ui.renderQuality} onChange={(e) => setUi({ renderQuality: e.target.value as RenderQuality })} data-testid="tb-quality">
             {QUALITY.map((q) => (
