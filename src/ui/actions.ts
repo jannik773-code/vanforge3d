@@ -2,7 +2,7 @@ import { askConfirm } from "./confirm";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { addCabinet, addFastener, addPanel, addSolid, changeFastener, createProject, fastenerRow, deleteNodes, duplicateNode, findNode, groupNodes, mirrorAcrossCenter, ungroup } from "../core/project";
 import { bomToCsv, computeBom } from "../core/bom";
-import type { CabinetParams, Vec3 } from "../core/model";
+import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
 import { findProduct } from "../core/products";
 import { rectInfo, toUV, type Sketch } from "../core/sketch";
@@ -23,7 +23,7 @@ import { getLang, persistLang, tr, type Lang } from "../core/i18n";
 
 const st = () => useStore.getState();
 
-/** Fahrzeuggeometrie zum aktuellen Projekt (für Aktionen außerhalb von React) */
+/** Vehicle geometry of the current project (for actions outside React) */
 function vehicleNow() {
   const p = st().project;
   try {
@@ -35,7 +35,7 @@ function vehicleNow() {
   }
 }
 
-/** Gehört der Knoten (als Kind) zu einer parametrischen Baugruppe? */
+/** Does the node belong (as a child) to a parametric assembly? */
 export function isGenerated(id: string): boolean {
   const p = st().project;
   let cur = findNode(p, id);
@@ -58,17 +58,21 @@ export const actions = {
     st().replaceProject(createProject(), null);
     clearAutosave();
   },
-  /** Loads a preset: asks first if something is already built; the previous state stays reachable via undo (Ctrl+Z). */
+  /** Loads a preset: asks first if something is built already; the previous state stays reachable with undo (Ctrl+Z). */
   async loadPreset(id: PresetId) {
     const label = usePresetOverrides.getState().overrides.texts[id]?.label ?? PRESETS.find((x) => x.id === id)!.label;
+    await actions.loadLayout(label, () => buildPresetProject(id, "day"));
+  },
+  /** Loads a generator concept (preset or composed layout), replacing the current build with undo. */
+  async loadLayout(label: string, build: () => Project) {
     const prev = st().project;
     if (prev.nodes.length > 0 && !(await askConfirm(tr("„{0}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.", label)))) return;
     const ui = st().ui;
-    st().replaceProject(buildPresetProject(id, "day"), null);
+    st().replaceProject(build(), null);
     useStore.setState((s) => ({
       past: prev.nodes.length > 0 ? [prev] : [],
       dirty: prev.nodes.length > 0 || s.dirty,
-      // Ansichts-Einstellungen (Maße, ausgeblendete Bereiche, Röntgen …) bleiben, wie sie waren
+      // View settings (dimensions, hidden areas, x-ray …) stay as they were
       ui: { ...ui, leftTab: "tree", dialog: null },
     }));
     st().toast("info", tr("{0} geladen – unten links zwischen ☀ Tag und ☾ Nacht umschalten.{1}", label, prev.nodes.length > 0 ? tr(" Strg+Z holt den vorherigen Ausbau zurück.") : ""));
@@ -85,6 +89,10 @@ export const actions = {
     }
   },
   async save(saveAs = false) {
+    if (st().preview) {
+      st().toast("info", tr("Erst die Vorschau übernehmen oder verwerfen."));
+      return;
+    }
     try {
       const path = await saveProjectFile(st().project, st().filePath, saveAs);
       if (!path) return;
@@ -104,7 +112,7 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
-  /** Armaflex-Zuschnitt in festen Maßen, flächig aufs Blech geklebt (nächste Fläche zum Ablegepunkt, sonst Wand links) */
+  /** Armaflex piece of fixed size glued flat to the sheet metal (surface nearest to the drop point, otherwise left wall) */
   addArmaflex(thickness: number, len = 500, height = 300, at?: Vec3) {
     const geo = vehicleNow();
     if (!geo) return;
@@ -118,7 +126,7 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
-  /** Ausgewählte Platten flächig an Wand/Dach/Boden kleben */
+  /** Glues the selected panels flat to wall/roof/floor */
   glueSelection(surface: GlueSurface) {
     const geo = vehicleNow();
     if (!geo) return;
@@ -137,7 +145,7 @@ export const actions = {
       }
     });
   },
-  /** Einzelne Verkleidungsplatte, an die nächste Wand geklebt */
+  /** Single lining panel glued to the nearest wall */
   addCladdingPanel(at?: Vec3) {
     const geo = vehicleNow();
     if (!geo) return;
@@ -151,7 +159,7 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
-  /** Wandverkleidung als Zuschnittplatten: in die Blechfelder oder ganze Wand mit Radkasten-Ausklinkung */
+  /** Wall lining as cut panels: into the sheet-metal fields or a whole wall with a wheel-arch notch */
   addWallCladding(mode: CladdingMode) {
     const geo = vehicleNow();
     if (!geo) return;
@@ -195,7 +203,7 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
-  /** Fertiges Kaufteil (Kühlbox, Powerstation) mit Herstellermaßen einfügen, Standard: Laderaummitte auf dem Boden. */
+  /** Inserts a bought part (cooler, power station) with the manufacturer's dimensions, default: middle of the cargo floor. */
   addProduct(productId: string, at?: Vec3) {
     const pr = findProduct(productId);
     if (!pr) return;
@@ -217,17 +225,17 @@ export const actions = {
   removeMeasureLine(id: string | null) {
     st().setUi({ measureLines: id ? st().ui.measureLines.filter((l) => l.id !== id) : [] });
   },
-  /** Befestiger-Werkzeug ein (Typ wählen) bzw. aus */
+  /** Fastener tool on (choose a type) or off */
   startFastenerTool(fastenerId: string | null) {
     const f = findFastener(fastenerId ?? undefined);
     st().setUi({ fastenerTool: f ? f.id : null, ...(f ? { sketchTool: null, measureMode: false, measureStart: null } : {}) });
     if (f) st().toast("info", tr("{0}: auf ein Bauteil oder die Karosserie klicken, um zu setzen. Esc beendet.", tr(f.label)));
   },
-  /** Setzt einen Befestiger auf eine Fläche (Treffer aus der 3D-Ansicht). */
+  /** Places a fastener on a surface (hit from the 3D view). */
   placeFastener(fastenerId: string, hit: { at: Vec3; normal: Vec3; parentId: string | null }) {
     let id = "";
     let parentId = hit.parentId;
-    // Gesperrte Teile bleiben unverändert: dann an der Karosserie/Welt setzen
+    // Locked parts stay unchanged: then attach to the body/world
     if (parentId && findNode(st().project, parentId)?.locked) parentId = null;
     st().commit(tr("Befestiger setzen"), (d) => {
       id = addFastener(d, fastenerId, { parentId, at: hit.at, normal: hit.normal })?.id ?? "";
@@ -237,7 +245,7 @@ export const actions = {
   changeFastenerType(id: string, fastenerId: string) {
     st().commit(tr("Befestiger tauschen"), (d) => void changeFastener(d, id, fastenerId));
   },
-  /** Reihe aus count Befestigern im Abstand spacing (inkl. des gewählten) */
+  /** Row of count fasteners at the given spacing (including the selected one) */
   fastenerRow(id: string, count: number, spacing: number, dir: "u" | "v") {
     let ids: string[] = [];
     st().commit(tr("Befestiger-Reihe"), (d) => {
@@ -252,7 +260,7 @@ export const actions = {
     });
     if (id) st().select([id]);
   },
-  /** Verschiebt die Auswahl um dx/dy/dz mm (Fahrzeugkoordinaten). Gesperrte und generierte Teile bleiben stehen. */
+  /** Moves the selection by dx/dy/dz mm (vehicle coordinates). Locked and generated parts stay put. */
   nudgeSelection(dx: number, dy: number, dz: number) {
     const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked && !isGenerated(id));
     if (!sel.length) return;
@@ -264,7 +272,7 @@ export const actions = {
       }
     });
   },
-  /** Dreht die Auswahl um die Hochachse (Z) um ihre Bezugsecke. */
+  /** Rotates the selection about the vertical axis (Z) around its reference corner. */
   rotateSelection(deg: number) {
     const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked && !isGenerated(id));
     if (!sel.length) return;
@@ -276,7 +284,7 @@ export const actions = {
       }
     });
   },
-  /** Skizze übernehmen (ein Undo-Schritt) */
+  /** Applies the sketch (one undo step) */
   addSketch(sk: Omit<Sketch, "id" | "name">) {
     st().commit(tr("Skizze"), (d) => {
       const list = (d.sketches ??= []);
@@ -296,7 +304,7 @@ export const actions = {
       if (s) s.visible = !s.visible;
     });
   },
-  /** Achsparalleles Rechteck als Holzplatte übernehmen (liegt auf/an der Zeichenebene). */
+  /** Applies an axis-parallel rectangle as a wooden panel (lies on/against the drawing plane). */
   sketchToPanel(id: string, thickness = 15) {
     const sk = st().project.sketches?.find((x) => x.id === id);
     if (sk && !rectInfo(sk) && sk.closed && sk.points.length >= 3) {
@@ -332,7 +340,7 @@ export const actions = {
   deleteSelection() {
     const sel = st().selection.filter((id) => !findNode(st().project, id)?.locked);
     if (!sel.length) return;
-    // Generierte Teile können nicht einzeln gelöscht werden
+    // Generated parts cannot be deleted one by one
     const generated = sel.filter((id) => isGenerated(id));
     if (generated.length) {
       st().toast("error", tr("Teile einer parametrischen Baugruppe werden über deren Parameter gesteuert. Bitte die Baugruppe löschen oder auflösen."));
