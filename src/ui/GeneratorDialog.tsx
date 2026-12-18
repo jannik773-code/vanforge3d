@@ -23,7 +23,7 @@ import { useStore } from "../state/store";
 import { actions } from "./actions";
 import { Modal } from "./Dialogs";
 
-const STORAGE_KEY = "vanforge.buildRequirements";
+export const STORAGE_KEY = "vanforge.buildRequirements";
 
 export const CRITERION_LABEL: Record<Criterion, string> = {
   storage: tr("Stauraum"),
@@ -61,7 +61,7 @@ const ICON: Record<CheckState, string> = { ok: "✓", warn: "!", fail: "✗" };
 
 const fmt = (v: number, d = 0) => v.toLocaleString(numberLocale(), { maximumFractionDigits: d, minimumFractionDigits: d });
 
-function loadRequirements(): BuildRequirements {
+export function loadRequirements(): BuildRequirements {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? normalizeRequirements(JSON.parse(raw)) : defaultRequirements();
@@ -180,7 +180,7 @@ function PlanView({ rects, mode, dogName }: { rects: PlanRect[]; mode: LivingMod
   );
 }
 
-function Plans({ m, dogName }: { m: ConceptMetrics; dogName: string }) {
+export function Plans({ m, dogName }: { m: ConceptMetrics; dogName: string }) {
   const [mode, setMode] = useState<LivingMode>("day");
   return (
     <div className="gen-plans">

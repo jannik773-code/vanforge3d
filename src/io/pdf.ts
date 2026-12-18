@@ -1,7 +1,9 @@
 import { jsPDF } from "jspdf";
 import type { CutGroup, CutPlan } from "../core/cutlist";
 import { flattenOutline, holePolygon, rotateCut90 } from "../core/panelCut";
-import type { BuildStep } from "../core/instructions";
+import type { BuildStep, HardwareRow } from "../core/instructions";
+import { explodedDrawing, furnitureAssemblies, partsTable, stageDrawing, type IsoDrawing } from "../core/assembly";
+import type { Project } from "../core/model";
 import type { PowerResult } from "../core/power";
 import type { RegCheck } from "../core/registration";
 import type { WeightResult } from "../core/weight";
@@ -181,6 +183,12 @@ function drawCutGroup(w: Writer, g: CutGroup) {
       const lines = doc.splitTextToSize(pdfSafe(label), Math.max(6, pl.w * k - 2)) as string[];
       if (pl.h * k > fs * 0.4 + 1) doc.text(lines.slice(0, Math.max(1, Math.floor((pl.h * k - 1) / (fs * 0.42)))), x0 + pl.x * k + 1, y0 + pl.y * k + fs * 0.42 + 0.5);
     });
+    doc.setDrawColor(110, 115, 125).setLineDashPattern([2, 1.2], 0);
+    for (const o of s.offcuts) {
+      doc.rect(x0 + o.x * k, y0 + o.y * k, o.w * k, o.h * k, "S");
+      if (o.w * k > 22 && o.h * k > 5) doc.setFont("helvetica", "italic").setFontSize(6.5).setTextColor(110, 115, 125).text(pdfSafe(tr("Rest {0} × {1}", fmt(o.w, 0), fmt(o.h, 0))), x0 + o.x * k + 1.5, y0 + o.y * k + 3.5);
+    }
+    doc.setLineDashPattern([], 0);
     w.y = y0 + g.sheetWidth * k + 6;
     w.p(tr("Legende Farben = Baugruppen: {0}. Maße in mm, Lage ab Plattenecke inkl. Besäumung.", groups.join(" · ")), { size: 7.5, color: [100, 105, 115] });
   }
@@ -233,11 +241,89 @@ export interface InstructionsInput {
   power: PowerResult;
   registration: RegCheck[];
   cut: CutPlan;
+  /** With the project, the manual adds exploded views and assembly steps per piece of furniture. */
+  project?: Project;
+  hardware?: HardwareRow[];
+}
+
+const hexRgb = (hex: string): [number, number, number] => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+/** Draws an isometric drawing into the box (x, y, w, h) in mm, centred and scaled to fit. */
+export function drawIso(doc: jsPDF, d: IsoDrawing, x: number, y: number, w: number, h: number): void {
+  const dw = d.maxX - d.minX || 1;
+  const dh = d.maxY - d.minY || 1;
+  const k = Math.min(w / dw, h / dh);
+  const ox = x + (w - dw * k) / 2 - d.minX * k;
+  const oy = y + (h - dh * k) / 2 - d.minY * k;
+  doc.setLineWidth(0.12);
+  for (const f of d.faces) {
+    if (f.state === "ghost") continue;
+    const pts = f.pts.map(([px, py]) => [ox + px * k, oy + py * k] as [number, number]);
+    const segs = pts.slice(1).map((q, i) => [q[0] - pts[i]![0], q[1] - pts[i]![1]]);
+    doc.setFillColor(...hexRgb(f.fill)).setDrawColor(45, 50, 58);
+    doc.lines(segs, pts[0]![0], pts[0]![1], [1, 1], "FD", true);
+  }
+  const r = Math.max(2, Math.min(3.2, Math.max(dw, dh) * k * 0.025));
+  for (const b of d.balloons) {
+    const ax = ox + b.ax * k;
+    const ay = oy + b.ay * k;
+    const bx = ox + b.x * k;
+    const by = oy + b.y * k;
+    doc.setDrawColor(45, 50, 58).setLineWidth(0.15).line(ax, ay, bx, by);
+    doc.setFillColor(45, 50, 58).circle(ax, ay, 0.35, "F");
+    doc.setFillColor(255, 255, 255).circle(bx, by, r, "FD");
+    doc.setFont("helvetica", "bold").setFontSize(r * (b.text.length > 2 ? 2.3 : 2.8)).setTextColor(25, 30, 40);
+    doc.text(b.text, bx, by + r * 0.35, { align: "center" });
+  }
+  doc.setLineWidth(0.2);
+}
+
+/** Manual part: per piece of furniture an exploded view with numbered parts, the parts table and the stages. */
+function furnitureSection(w: Writer, project: Project) {
+  const list = furnitureAssemblies(project);
+  if (!list.length) return;
+  for (const a of list) {
+    w.newPage();
+    w.h2(tr("Möbel: {0}", a.name));
+    w.p(tr("Explosionszeichnung mit Positionsnummern ({0} Teile). Bauteilnummern (P-…) stehen in der Zuschnittliste und sollten mit Bleistift auf die Innenseiten geschrieben werden.", a.parts.length), { size: 8.5, color: [100, 105, 115] });
+    const h = 118;
+    drawIso(w.doc, explodedDrawing(project, a), w.left, w.y, w.width, h);
+    w.y += h + 4;
+    w.table(
+      [tr("Pos."), tr("Bezeichnung"), tr("Anz."), tr("Maße (mm)"), tr("Material"), tr("Nr.")],
+      partsTable(a).map((r) => [r.pos, r.name, String(r.count), r.dims, r.material, r.partNos]),
+      [1, 3.4, 0.6, 2, 2.4, 2],
+      { alignRight: [2] },
+    );
+    w.ensure(80);
+    w.h3(tr("Montage in {0} Schritten", a.stages.length));
+    const colW = (w.width - 6) / 2;
+    const imgH = 58;
+    for (let i = 0; i < a.stages.length; i += 2) {
+      const pair = a.stages.slice(i, i + 2);
+      const texts = pair.map((s) => w.doc.splitTextToSize(pdfSafe(s.text), colW) as string[]);
+      const blockH = 6 + imgH + 2 + Math.max(...texts.map((t) => t.length)) * 3.4 + 4;
+      w.ensure(blockH);
+      pair.forEach((s, j) => {
+        const x = w.left + j * (colW + 6);
+        w.doc.setFont("helvetica", "bold").setFontSize(9.5).setTextColor(20, 30, 45);
+        w.doc.text(pdfSafe(`${s.no}. ${s.title}`), x, w.y + 3);
+        w.doc.setDrawColor(225, 228, 233).setFillColor(248, 249, 251).roundedRect(x, w.y + 5, colW, imgH, 2, 2, "FD");
+        drawIso(w.doc, stageDrawing(project, a, s.no, { ghost: false }), x + 2, w.y + 7, colW - 4, imgH - 4);
+        w.doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(30, 35, 45);
+        w.doc.text(texts[j]!, x, w.y + 6 + imgH + 4);
+      });
+      w.y += blockH;
+    }
+  }
 }
 
 export function instructionsPdf(d: InstructionsInput): Blob {
   const w = new Writer();
-  w.h1(tr("Bauanleitung: {0}", d.projectName));
+  w.h1(d.project ? tr("Ausbauhandbuch: {0}", d.projectName) : tr("Bauanleitung: {0}", d.projectName));
   w.p(tr("{0} · erstellt am {1} mit VanForge 3D", d.vehicle, new Date().toLocaleDateString(numberLocale())), { color: [100, 105, 115] });
   w.p(tr("Alle Mengen von Kleinteilen sind Schätzungen. Fahrzeugmaße mit Status GESCHÄTZT vor dem Zuschnitt am Fahrzeug messen. Diese Anleitung ersetzt keine fachgerechte Elektroinstallation und keine technische Abnahme."), { size: 8.5, color: [140, 90, 10] });
 
@@ -266,6 +352,14 @@ export function instructionsPdf(d: InstructionsInput): Blob {
     for (const t of s.text) w.p(t, { bullet: true });
     if (s.parts.length) w.table([tr("Bauteile"), tr("Anz."), tr("Maße (mm)"), tr("Material"), tr("Nr.")], s.parts.map((p) => [p.name, String(p.count), p.dims, p.material, p.partNos.join(", ")]), [3.4, 0.6, 2, 2.2, 2.6], { alignRight: [1] });
     if (s.hardware.length) w.table([tr("Kleinteile (geschätzt)"), tr("Menge")], s.hardware.map((h) => [h.label, h.qty]), [5, 1.6]);
+  }
+
+  if (d.project) furnitureSection(w, d.project);
+  if (d.hardware?.length) {
+    w.newPage();
+    w.h2(tr("Schrauben- und Beschlägeliste"));
+    w.p(tr("Gesetzte Befestiger und modellierte Beschläge mit genauer Anzahl; Verbrauchsmaterial je Bauschritt geschätzt (≈)."), { size: 8.5, color: [100, 105, 115] });
+    w.table([tr("Teil"), tr("Menge"), tr("Wo")], d.hardware.map((h) => [`${tr(h.label)}${h.source === "estimated" ? " (≈)" : ""}`, h.qty, h.where]), [4.5, 2.2, 3.5]);
   }
 
   w.newPage();

@@ -93,3 +93,64 @@ test("PL2: share link opens the same build", async ({ page, context }) => {
   expect(await other.evaluate(() => document.querySelectorAll("[data-testid^=tree-]").length)).toBe(nodes);
   await other.screenshot({ path: "docs/images/planning-shared.png" });
 });
+
+test("PL5: cost planner (target vs actual) and weight manager", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.getByTestId("weight-pill").click();
+  await expect(page.getByTestId("weight-manager")).toContainText("links");
+  await page.getByTestId("weight-swap").first().click();
+  await page.getByTestId("plan-tab-costs").click();
+  await expect(page.getByTestId("cost-categories")).toContainText("Plattenmaterial");
+  await page.getByTestId("cost-expenses-add").click();
+  await page.getByTestId("cost-expenses").locator("input[inputmode], .field-input input").first().fill("250");
+  await page.getByTestId("cost-expenses").locator("input[inputmode], .field-input input").first().press("Enter");
+  await expect(page.getByTestId("cost-totals")).toContainText("250 €");
+  await page.getByTestId("cost-lines-toggle").click();
+  await expect(page.getByTestId("cost-lines")).toBeVisible();
+  await page.screenshot({ path: "test-results/costs.png" });
+});
+
+test("PL6: project versions and weighted build comparison", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.getByTestId("tb-planning").click();
+  await page.getByTestId("plan-tab-versions").click();
+  await page.getByTestId("version-name").fill("Klappsofa");
+  await page.getByTestId("version-save").click();
+  await expect(page.getByTestId("version-list")).toContainText("Klappsofa");
+  // Change the build: load another preset, then compare both
+  await page.locator(".modal-head button").first().click();
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("lib-preset-festbett").click();
+  await expect(page.getByTestId("project-notes")).toContainText("immer gebaut");
+  await page.getByTestId("tb-planning").click();
+  await page.getByTestId("plan-tab-versions").click();
+  await page.getByTestId("compare-run").click();
+  await expect(page.getByTestId("compare-total")).toHaveCount(2, { timeout: 120_000 });
+  await expect(page.getByTestId("compare-table")).toContainText("Klappsofa");
+  await page.getByTestId("cmp-weight-storage").fill("0");
+  await page.screenshot({ path: "test-results/versions.png" });
+  await page.getByTestId("version-restore").first().click();
+  await expect(page.getByTestId("project-notes")).toContainText("Sofa quer");
+});
+
+test("PL7: step-by-step assembly, screws list, offcuts and PDF manual", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.getByTestId("tb-planning").click();
+  await page.getByTestId("plan-tab-cut").click();
+  await expect(page.getByTestId("sheet-offcut").first()).toBeAttached();
+  await page.getByTestId("plan-tab-instructions").click();
+  await expect(page.getByTestId("assembly-svg")).toBeVisible();
+  await expect(page.getByTestId("assembly-stage")).toContainText("Explosionszeichnung");
+  await page.getByTestId("assembly-next").click();
+  await page.getByTestId("assembly-next").click();
+  await expect(page.getByTestId("assembly-stage")).toContainText("Schritt 2");
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: "test-results/assembly.png" });
+  await page.getByTestId("hardware-list").locator("summary").click();
+  await expect(page.getByTestId("hardware-list")).toContainText("Vollauszug");
+  const download = page.waitForEvent("download");
+  await page.getByTestId("instr-pdf").click();
+  const bytes = readFileSync((await (await download).path())!);
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(bytes.length).toBeGreaterThan(100_000);
+});

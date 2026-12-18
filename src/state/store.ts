@@ -13,7 +13,7 @@ import { modePlayback, type PlaybackItem } from "./modePlayback";
 import { tr } from "../core/i18n";
 import { startupBudget, useDevice } from "./device";
 
-export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
+export type PlanningTab = "weight" | "costs" | "versions" | "power" | "cut" | "registration" | "instructions" | "share";
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
 export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
 

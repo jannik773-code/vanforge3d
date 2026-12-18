@@ -15,6 +15,23 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   down). Phones render at a lower pixel ratio without post-processing and contact shadow, start without the workshop
   hall and the dimension labels, and the portrait view steps back so the whole van fits. Added to the home screen
   (Safari: Share → Add to Home Screen) the app opens full screen with its own icon.
+- **Build manual with step-by-step assembly** (Planning → "Bauanleitung"). Every piece of furniture gets numbered
+  positions and an assembly order in stages (base, frame, sides, dividers, back, shelves, top, fittings, drawers,
+  fronts, handles, cushions, appliances). A player shows the exploded view with position balloons and then each
+  stage as an isometric drawing: earlier stages assembled, the new parts highlighted and flying in, later ones pale;
+  play/pause or step through. Parts list per piece with positions, part numbers, dimensions and material. A screws
+  and fittings list collects placed fasteners (exact count, pack size), modelled fittings (slides, hinges, handles)
+  and the estimated consumables of every build step. The PDF is now a build manual: per piece an exploded drawing,
+  the parts table and every stage with its drawing, plus the screws and fittings list.
+- **Better cut optimisation:** the cut plan tries twelve combinations of piece order and placement rule and keeps
+  the one with the fewest sheets and the largest reusable rest piece. Offcuts (from 10 cm wide) are drawn dashed with
+  their size on the plans, in the app and in the PDF.
+- **Project versions and build comparison** (Planning → "⇄ Varianten"). Save the current build as a named version
+  (stored in the project file, loading a preset keeps them), load a version back (Ctrl+Z undoes it) and compare any
+  versions with the current state side by side: top view by day and night, weighted scores (same criteria and
+  weights as the generator), key figures (storage litres, bed, headroom, free floor, weight, target cost, conversion
+  steps, panels), collision/motion/function checks, and per build its strengths and weaknesses. Best values are
+  highlighted; changing a weight re-ranks instantly. Share links leave the versions out.
 - **Storage & inventory panel** ("Stauraum" in the toolbar, key H). The storage analysis measures the build on a
   4 cm grid in day and night mode: storage in litres per compartment, how it is reached (drawer, flap, lid, open
   side), what is deeper than arm's reach or has no access at all, what the made bed blocks at night, drawers that
@@ -49,6 +66,13 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   budget variant). Costs are counted on the model's parts. Every composed layout passes the collision, motion and door
   checks like a preset; "Apply and edit" loads it with all furniture editable in the workbench. With a tight budget
   the generator no longer ends up with presets 5 and 11 only.
+- **Cost planner** (Planning → "€ Kosten"): budget, an automatic estimate from the model (sheet materials in whole
+  sheets from the cut plan, other materials by area, products, slides and handles, screws in packs, insulation and
+  cladding layers by area; reference prices where a material has no own price), manual target items for what the
+  model does not contain (electrics, vehicle work, tools) and the real expenses with date. Target vs actual per
+  category, money left, a forecast (per category the higher of target and actual) and a CSV export.
+- **Weight manager** (Planning → "Gewicht & Achslast"): left/right balance of the build with its off-centre distance,
+  and ideas to save weight, largest first (e.g. birch furniture panels → poplar, with a one-click switch).
 - **Workbench with a parametric furniture kit** ("Werkbank" in the toolbar, or the library section "Möbelbaukasten").
   Six complete furniture types – pull-out slatted bed (comb pull-out), storage bench, wheel-arch cabinet, cooler
   pull-out, rear kitchen and removable camping module – are set up in their own window with exact dimensions (0.5 mm

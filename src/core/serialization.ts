@@ -109,6 +109,14 @@ const consumer = z.object({
   cableM: z.number().min(0),
   enabled: z.boolean(),
 });
+const costEntry = z.object({
+  id: z.string(),
+  label: z.string(),
+  category: z.enum(["panels", "materials", "products", "hardware", "layers", "electrics", "other"]),
+  eur: z.number().finite(),
+  date: z.string().optional(),
+  note: z.string().optional(),
+});
 const inventoryItem = z.object({
   id: z.string(),
   name: z.string(),
@@ -148,6 +156,13 @@ const planningSchema = z.object({
     .optional(),
   cut: z.object({ kerf: z.number().min(0).optional(), trim: z.number().min(0).optional(), respectGrain: z.boolean().optional() }).optional(),
   registration: z.record(z.string(), z.boolean()).optional(),
+  costs: z
+    .object({
+      budgetEur: z.number().min(0).optional(),
+      planned: z.array(costEntry).optional(),
+      expenses: z.array(costEntry).optional(),
+    })
+    .optional(),
   inventory: z.array(inventoryItem).optional(),
 });
 
@@ -159,7 +174,7 @@ const modeStep = z.object({
   lift: z.number().finite().min(0).optional(),
 });
 
-export const projectSchema = z.object({
+const baseProjectSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta: z.object({ name: z.string(), createdAt: z.string(), modifiedAt: z.string(), appVersion: z.string(), notes: z.string() }),
   vehicle: z.object({
@@ -208,6 +223,16 @@ export const projectSchema = z.object({
   planning: planningSchema.optional(),
   counters: z.object({ part: z.number().int().min(0) }),
 });
+
+const versionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.string(),
+  note: z.string().optional(),
+  content: baseProjectSchema.pick({ vehicle: true, layers: true, materials: true, nodes: true, sketches: true, mode: true, modeAnimation: true, planning: true, counters: true }).extend({ notes: z.string().optional() }),
+});
+
+export const projectSchema = baseProjectSchema.extend({ versions: z.array(versionSchema).optional() });
 
 export const FILE_MAGIC = "vanforge3d-project";
 
