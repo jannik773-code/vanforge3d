@@ -8,6 +8,13 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Cost planner** (Planning → "€ Kosten"): budget, an automatic estimate from the model (sheet materials in whole
+  sheets from the cut plan, other materials by area, products, slides and handles, screws in packs, insulation and
+  cladding layers by area; reference prices where a material has no own price), manual target items for what the
+  model does not contain (electrics, vehicle work, tools) and the real expenses with date. Target vs actual per
+  category, money left, a forecast (per category the higher of target and actual) and a CSV export.
+- **Weight manager** (Planning → "Gewicht & Achslast"): left/right balance of the build with its off-centre distance,
+  and ideas to save weight, largest first (e.g. birch furniture panels → poplar, with a one-click switch).
 - **Workbench with a parametric furniture kit** ("Werkbank" in the toolbar, or the library section "Möbelbaukasten").
   Six complete furniture types – pull-out slatted bed (comb pull-out), storage bench, wheel-arch cabinet, cooler
   pull-out, rear kitchen and removable camping module – are set up in their own window with exact dimensions (0.5 mm

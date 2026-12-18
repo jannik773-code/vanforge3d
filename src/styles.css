@@ -579,3 +579,27 @@ input.text.wide { flex: 1; min-width: 260px; }
 .wb-foot { padding: 10px 16px; border-top: 1px solid var(--line); margin-top: 0; align-items: center; }
 .wb-place { margin: 0; min-width: 300px; display: flex; gap: 8px; align-items: center; }
 .wb-env { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Weight manager and cost planner */
+.weight-manager { margin-top: 6px; }
+.balance { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; }
+.balance-track { position: relative; height: 12px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); overflow: hidden; }
+.balance-track::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px dashed var(--muted); }
+.balance-fill { height: 100%; }
+.balance-fill.lvl-ok { background: var(--ok); } .balance-fill.lvl-warn { background: #e0a21b; } .balance-fill.lvl-unknown { background: var(--line2); }
+.saving-ideas { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.saving-ideas li { display: flex; gap: 8px; align-items: center; }
+.saving-ideas b { min-width: 64px; font-variant-numeric: tabular-nums; }
+.saving-ideas button { margin-left: auto; }
+.cost-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.cost-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px; align-items: center; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.cost-row > input.text { grid-column: 1 / -1; }
+.cost-row .field { margin: 0; }
+.cost-row .field-input input { width: 70px; }
+.cost-row select, .cost-row input[type="date"] { font-size: 12px; }
+.cost-cats .cost-bar-cell { width: 34%; }
+.cost-bar { height: 5px; border-radius: 3px; margin: 1px 0; }
+.cost-bar.planned { background: var(--line2); }
+.cost-bar.actual { background: var(--ok); }
+.cost-bar.actual.over { background: var(--err); }
+.cost-row.no-date { grid-template-columns: minmax(0, 1fr) auto auto; }

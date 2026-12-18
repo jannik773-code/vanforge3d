@@ -11,7 +11,7 @@ import { stepsFor, animationLength } from "../core/modeAnimation";
 import { indexNodes } from "../core/transforms";
 import { modePlayback, type PlaybackItem } from "./modePlayback";
 
-export type PlanningTab = "weight" | "power" | "cut" | "registration" | "instructions" | "share";
+export type PlanningTab = "weight" | "costs" | "power" | "cut" | "registration" | "instructions" | "share";
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
 export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
 

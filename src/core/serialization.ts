@@ -109,6 +109,14 @@ const consumer = z.object({
   cableM: z.number().min(0),
   enabled: z.boolean(),
 });
+const costEntry = z.object({
+  id: z.string(),
+  label: z.string(),
+  category: z.enum(["panels", "materials", "products", "hardware", "layers", "electrics", "other"]),
+  eur: z.number().finite(),
+  date: z.string().optional(),
+  note: z.string().optional(),
+});
 const planningSchema = z.object({
   weight: z
     .object({
@@ -133,6 +141,13 @@ const planningSchema = z.object({
     .optional(),
   cut: z.object({ kerf: z.number().min(0).optional(), trim: z.number().min(0).optional(), respectGrain: z.boolean().optional() }).optional(),
   registration: z.record(z.string(), z.boolean()).optional(),
+  costs: z
+    .object({
+      budgetEur: z.number().min(0).optional(),
+      planned: z.array(costEntry).optional(),
+      expenses: z.array(costEntry).optional(),
+    })
+    .optional(),
 });
 
 const modeStep = z.object({
