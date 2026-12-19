@@ -16,10 +16,11 @@ reads it through its GitHub app.
 - **Stable release:** pushing a tag `v*` (see [building.md](building.md#cutting-a-release)) moves `release` to the
   tag. The website then shows exactly the version of the GitHub release.
 - **Manual:** Actions → *Publish website* → *Run workflow*, field *ref*: a tag (`v0.3.0`), a branch (`main`, e.g. for
-  a hotfix) or a commit. Empty = newest `v*` tag. An older tag rolls the website back.
+  a hotfix) or a commit. Default `main`; empty = newest `v*` tag. An older tag rolls the website back.
 
 Before moving `release` the workflow runs the same build as Cloudflare, so a broken build never reaches the branch.
-Tags older than this setup (`v0.2.0`) have no `build:pages` script and can't be published.
+Tags older than this setup (`v0.2.0`) have no `build:pages` script; the workflow stops with a message naming
+them.
 
 ## Build
 
