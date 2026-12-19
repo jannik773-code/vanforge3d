@@ -56,11 +56,37 @@ function buildBvhLater(scene: Group) {
   setTimeout(step, 0);
 }
 
+/**
+ * Decodes a base64 data URL without fetch(). The single-file browser build inlines the GLBs as data URLs, and the
+ * claude.ai artifact sandbox blocks fetch() even for data: URLs ("Failed to fetch").
+ */
+export function dataUrlToArrayBuffer(url: string): ArrayBuffer {
+  const comma = url.indexOf(",");
+  const bin = atob(url.slice(comma + 1));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+function loadGltf(loader: GLTFLoader, url: string) {
+  if (!url.startsWith("data:")) return loader.loadAsync(url);
+  return new Promise<Awaited<ReturnType<GLTFLoader["loadAsync"]>>>((resolve, reject) => {
+    // Let the UI show "loading" before the synchronous decode
+    setTimeout(() => {
+      try {
+        loader.parse(dataUrlToArrayBuffer(url), "", resolve, reject);
+      } catch (e) {
+        reject(e instanceof Error ? e : new Error(String(e)));
+      }
+    }, 0);
+  });
+}
+
 export function loadVehicleAsset(variant: AssetVariant): Promise<VehicleAsset> {
   if (current?.variant === variant) return current.promise;
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const promise = loader.loadAsync(URLS[variant]).then((gltf) => {
+  const promise = loadGltf(loader, URLS[variant]).then((gltf) => {
     let triangles = 0;
     let meshes = 0;
     gltf.scene.traverse((o) => {
