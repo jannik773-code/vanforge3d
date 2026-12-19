@@ -32,6 +32,7 @@ src/
     everydayTest.ts    Everyday test: day/night/cooking/dog scenarios with rule-placed scale figures and checks
     advisor.ts         AI advisor: proposal format (operations), validation, apply to a copy, before/after figures
     touch.ts           Touch rules: long press vs. swipe, compact (phone) layout, render budget per device
+    legal.ts           Operator details for legal notice and privacy policy, legal tabs (texts in ui/legal, docs/legal.md)
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
     contour.ts         Body contour of the L2 model (data/proace-city-l2-contour.json): widths per height,
@@ -44,11 +45,12 @@ src/
     render/            HDRI lighting, post-processing (quality levels), path-traced photo render
     materialLook.ts    Procedural finishes; photoTextures.ts adds photographed CC0 scans (src/assets/textures)
   ui/          Toolbar, side panels, dialogs, editors; MobileShell.tsx = phone layout (app bar, bottom sheets, nav)
+    legal/             "Rechtliches" dialog: legal notice, privacy policy, terms, third-party licenses (DE + EN)
   io/          File access (Tauri commands or browser APIs), PDF, Gemini client
 src-tauri/     Rust shell: atomic save with backup, autosave rotation, file dialogs
 tests/         Vitest unit tests (one file per core module or feature)
 e2e/           Playwright acceptance tests (A, C, D, F, G and feature tests)
-scripts/       Build scripts (browser build + vehicle packs, Windows, vehicle asset + contour extraction)
+scripts/       Build scripts (browser build + vehicle packs, Windows, vehicle asset + contour extraction, license notices)
 assets/        Versioned source assets, kept unchanged (vehicles/proace-city-l2/v1.0: GLB, .blend, spec)
 docs/          Documentation; docs/images holds screenshots written by the e2e tests
 ```

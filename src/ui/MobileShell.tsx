@@ -240,6 +240,12 @@ export function MobileMenu() {
         </select>
       </div>
       <p className="hint">{tr("Bedienung: ein Finger dreht die Ansicht, zwei Finger zoomen und verschieben. Möbel antippen wählt sie aus; kurz gedrückt halten und ziehen verschiebt sie.")}</p>
+      <p className="legal-links menu-legal">
+        <button className="linkish" onClick={() => dialog("legal", { legalTab: "impressum" })} data-testid="menu-impressum">{tr("Impressum")}</button>
+        <button className="linkish" onClick={() => dialog("legal", { legalTab: "datenschutz" })} data-testid="menu-datenschutz">{tr("Datenschutz")}</button>
+        <button className="linkish" onClick={() => dialog("legal", { legalTab: "nutzung" })}>{tr("Nutzung & Haftung")}</button>
+        <button className="linkish" onClick={() => dialog("legal", { legalTab: "lizenzen" })}>{tr("Lizenzen")}</button>
+      </p>
     </div>
   );
 }

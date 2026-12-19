@@ -3152,4 +3152,16 @@ export const EN: Record<string, string> = {
   "Ausbauhandbuch: {0}": "Build manual: {0}",
   "Schrauben- und Beschlägeliste": "Screws and fittings list",
   "Gesetzte Befestiger und modellierte Beschläge mit genauer Anzahl; Verbrauchsmaterial je Bauschritt geschätzt (≈).": "Placed fasteners and modelled fittings with exact counts; consumables per build step estimated (≈).",
+  // Legal dialog
+  "Rechtliches": "Legal",
+  "Impressum": "Legal notice",
+  "Datenschutz": "Privacy",
+  "Nutzung & Haftung": "Terms & liability",
+  "Lizenzen": "Licenses",
+  "Die Lizenztexte konnten nicht geladen werden.": "The license texts could not be loaded.",
+  "Lizenztexte werden geladen …": "Loading license texts …",
+  "[noch nicht eingetragen]": "[not filled in yet]",
+  "Die Betreiberangaben sind in dieser Version noch nicht eingetragen (src/core/legal.ts).": "The operator details have not been filled in for this version yet (src/core/legal.ts).",
+  "Deine Nachrichten und (falls aktiviert) eine Projektzusammenfassung gehen direkt an Google; es gelten die Bedingungen von Google.": "Your messages and (if enabled) a project summary go directly to Google; Google's terms apply.",
+  "Mehr in der Datenschutzerklärung": "More in the privacy policy",
 };

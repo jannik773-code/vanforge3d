@@ -46,7 +46,13 @@ cargo test --manifest-path src-tauri/Cargo.toml
 More: [architecture](docs/architecture.md) · [building and releasing](docs/building.md) ·
 [vehicle data](docs/vehicle-data.md) · [contributing](CONTRIBUTING.md)
 
+## License
+
+VanForge is freeware: free to use, all rights reserved (see [LICENSE](LICENSE)). Results you create belong to you.
+Open-source components keep their own licenses; the app lists them under *Rechtliches → Lizenzen*. Legal notice,
+privacy policy and terms live in the app as well, see [docs/legal.md](docs/legal.md).
+
 ## Disclaimer
 
-VanForge 3D does not replace structural calculations, a technical inspection, or a professional electrical or gas
+VanForge does not replace structural calculations, a technical inspection, or a professional electrical or gas
 installation.
