@@ -277,6 +277,11 @@ export interface Project {
     definitionVersion: string;
     variant: "L1" | "L2";
     overrides: Record<string, MeasurementOverride>;
+    /**
+     * Collision model of the body (optional, schema v1): "contour" follows the reference vehicle model (L2 only),
+     * missing or "nominal" uses boxes from the published dimensions as before.
+     */
+    bodyModel?: "nominal" | "contour";
   };
   layers: BuildLayer[];
   materials: Material[];

@@ -8,6 +8,15 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Detailed Toyota Proace City L2 model** (reconstruction from photos/video, not a scan or OEM CAD) replaces the
+  simplified van: browser quality by default, "Detail" with outer skin as option, simple model as fallback.
+  Component groups (walls, roof, rear, sliding door, rear doors, arches, cab, wiring, roof rack, outer skin) can be
+  hidden one by one; floor and wheel arches stay visible. Doors open with their animation (sliders 0–100 %).
+  Datum markers check the scale (1,229 mm between the arches, 2,167 mm floor length), a slice shows the space at a
+  chosen height, a table lists the narrowest/typical/widest width per height, and the selection panel shows the
+  distance to the walls and the roof. New projects collide against the model contour (pillars, pressed wall fields,
+  roof bows, arches); wiring and vent zones give warnings; pull-outs that only open with the doors open are flagged.
+  Measured widths per height correct the contour. All model values are marked as estimated.
 - **Phone and tablet use (touch).** On a phone the browser version switches to a compact layout: the 3D view fills
   the screen, library, properties and a menu with all tools open as bottom sheets, and a bar for the selection offers
   rotate 90°, duplicate, focus, delete and a height switch. Gestures: one finger turns the view, two fingers zoom and

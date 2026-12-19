@@ -1,0 +1,23 @@
+{
+  "asset": "toyota_proace_city_l2_prefacelift_reference",
+  "version": "1.0",
+  "source": "assets/vehicles/proace-city-l2/v1.0",
+  "variants": {
+    "browser": {
+      "runtime": "proace-city-l2-browser.glb",
+      "bytes": 1621296,
+      "sha256": "6b453c69ab1439dc3582eb42bb0445a191ca6dc8be965895af5ba2a02d1039ae",
+      "source": "Proace_City_L2_Browser.glb",
+      "sourceBytes": 6469452,
+      "sourceSha256": "c189d6cd5fa117427bd1c4ace30c6ec22a392cbdfe8b918af9c4833cd415b87e"
+    },
+    "detailed": {
+      "runtime": "proace-city-l2-detailed.glb",
+      "bytes": 4790980,
+      "sha256": "a6c996203deb82c4964d9d6263f842bae5a02b642945048757bef0957f789426",
+      "source": "Proace_City_L2_Detailed.glb",
+      "sourceBytes": 23901364,
+      "sourceSha256": "10b86972f645fb87400d3c9662bdb87edea29a6980d88e6fdb7930356cff71e9"
+    }
+  }
+}

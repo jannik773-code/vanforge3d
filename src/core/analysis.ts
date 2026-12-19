@@ -9,7 +9,7 @@ import { isActiveInMode, projectMode } from "./modes";
 import { descendantIds, indexNodes, topLevelAncestor, worldMatrix, type NodeIndex } from "./transforms";
 import { numberLocale, tr } from "./i18n";
 
-export type IssueKind = "overlap" | "clearance" | "opening" | "uncertain" | "motion";
+export type IssueKind = "overlap" | "clearance" | "opening" | "uncertain" | "motion" | "service";
 
 export interface CollisionIssue {
   key: string;
@@ -32,7 +32,7 @@ export interface MotionResult {
   freeUntil: number;
   max: number;
   blocked: boolean;
-  firstHit?: { value: number; partId: string; partName: string; otherLabel: string; depth: number };
+  firstHit?: { value: number; partId: string; partName: string; otherLabel: string; depth: number; doorLeaf?: "rear" | "slide" };
   samples: number;
 }
 
@@ -129,11 +129,18 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
     const isWindow = p.node.type === "part" && findProduct(p.node.productId)?.kind === "window";
     for (const s of solids) {
       const sol = s.solid!;
+      // Door leaves only matter along motion paths (a closed door stops a pull-out at the back)
+      if (sol.doorLeaf) continue;
       const tol = isUnconfirmed(sol.status) ? sol.tolerance : 0;
       const m = sol.kind === "opening" ? 0 : margin;
       if (!aabbOverlap(p.aabb, s.aabb, m + tol)) continue;
       const r = satObb(p.obb, s.obb);
       const unc = isUnconfirmed(sol.status) ? tr(" Fahrzeuggeometrie {0} (±{1} mm).", STATUS_LABEL[sol.status], fmt(sol.tolerance)) : "";
+      if (sol.kind === "service") {
+        // Wiring looms, vents and connectors: may be lined around, but access and airflow must stay free
+        if (r.intersects) addSoft(`${p.topId}|${sol.id}`, { key: `${p.topId}|${sol.id}`, kind: "service", severity: "warning", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: tr("„{0}“ verdeckt {1} (Lage geschätzt). Zugang, Kabel und Entlüftung freihalten und am Fahrzeug prüfen.", groupLabel, tr(sol.label)) });
+        continue;
+      }
       if (sol.kind === "opening") {
         // Extended moving parts (e.g. a rear pull-out with the door open) may reach into openings;
         // windows sit in the door itself and move with it when it opens
@@ -198,7 +205,7 @@ export function analyzeMotion(project: Project, geom: VehicleGeometry, jointId: 
   if (!jn || jn.type !== "group" || !jn.joint) return null;
   const j = jn.joint;
   const moving = descendantIds(project.nodes, jointId);
-  const solids = solidBoxes(geom).filter((s) => s.solid!.kind !== "opening");
+  const solids = solidBoxes(geom).filter((s) => s.solid!.kind !== "opening" && s.solid!.kind !== "service");
   // Day ↔ night conversion: cushions are moved by hand, mode-dependent parts do not count for the conversion path
   // Lids and flaps: loose cushions lying on them are lifted off before opening, they do not block the swing
   const liftedOff = (p: PartNode) => j.type === "revolute" && p.category === "solid" && !p.productId && (/cushion|upholstery/.test(p.materialId) || /matratze|polster/i.test(p.name));
@@ -222,7 +229,7 @@ export function analyzeMotion(project: Project, geom: VehicleGeometry, jointId: 
         if (!aabbOverlap(m.aabb, o.aabb)) continue;
         const r = satObb(m.obb, o.obb);
         if (r.intersects && (!hit || r.depth > hit.depth)) {
-          hit = { value: v, partId: m.node.id, partName: partLabel(m.node, index), otherLabel: o.label, depth: r.depth };
+          hit = { value: v, partId: m.node.id, partName: partLabel(m.node, index), otherLabel: o.label, depth: r.depth, ...(o.solid?.doorLeaf ? { doorLeaf: o.solid.doorLeaf } : {}) };
         }
       }
     }
@@ -247,6 +254,21 @@ export function motionIssues(project: Project, geom: VehicleGeometry): { results
     if (r.firstHit) {
       const unit = (n as GroupNode).joint!.type === "prismatic" ? "mm" : "°";
       const top = index.get(topLevelAncestor(n.id, index));
+      if (r.firstHit.doorLeaf) {
+        // Blocked only by a closed door: usable once the door is open, so a hint rather than an error
+        const door = r.firstHit.doorLeaf === "rear" ? tr("bei geöffneten Hecktüren") : tr("bei geöffneter Schiebetür");
+        issues.push({
+          key: `motion|${n.id}`,
+          kind: "motion",
+          severity: "warning",
+          nodeId: r.firstHit.partId,
+          jointId: n.id,
+          jointValue: r.firstHit.value,
+          depth: r.firstHit.depth,
+          message: tr("„{0}“{1} geht nur {2} ganz auf: bei {3} {4} stößt „{5}“ an {6}.", tr(n.name), top && top.id !== n.id ? ` (${tr(top.name)})` : "", door, fmt(r.firstHit.value), unit, tr(r.firstHit.partName), r.firstHit.otherLabel),
+        });
+        continue;
+      }
       issues.push({
         key: `motion|${n.id}`,
         kind: "motion",

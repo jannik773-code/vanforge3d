@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { analyzeStatic, motionIssues, type CollisionIssue, type MotionResult } from "../core/analysis";
 import type { Project } from "../core/model";
 import { projectMode } from "../core/modes";
-import { buildVehicleGeometry, type VehicleGeometry } from "../vehicle/geometry";
+import { bodyModelOf, buildVehicleGeometry, type VehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import { useStore } from "./store";
@@ -21,7 +21,7 @@ export function computeDerived(project: Project): Derived {
   let geometry: VehicleGeometry | null = null;
   let geometryError: string | null = null;
   try {
-    geometry = buildVehicleGeometry(measurements, project.layers);
+    geometry = buildVehicleGeometry(measurements, project.layers, { bodyModel: bodyModelOf(project) });
   } catch (e) {
     geometryError = (e as Error).message;
   }
@@ -34,15 +34,19 @@ export function computeDerived(project: Project): Derived {
 /** Vehicle + Analyse; Bewegungsprüfung hängt NICHT vom aktuellen Gelenkwert ab, daher wird sie mit "Ruhelage" gerechnet. */
 export function useVehicle() {
   const project = useStore((s) => s.project);
+  const bodyModel = bodyModelOf(project);
+  // Door leaves count as open only when the door is fully open (deliberately chosen state)
+  const slideOpen = useStore((s) => s.ui.doors.slide >= 1);
+  const rearOpen = useStore((s) => s.ui.doors.rearLeft >= 1 && s.ui.doors.rearRight >= 1);
   const def = getDefinition(project.vehicle.definitionId);
   const measurements = useMemo(() => resolveMeasurements(def, project.vehicle.variant, project.vehicle.overrides), [def, project.vehicle.variant, project.vehicle.overrides]);
   const geo = useMemo(() => {
     try {
-      return { geometry: buildVehicleGeometry(measurements, project.layers), error: null as string | null };
+      return { geometry: buildVehicleGeometry(measurements, project.layers, { bodyModel, doors: { slideOpen, rearOpen } }), error: null as string | null };
     } catch (e) {
       return { geometry: null, error: (e as Error).message };
     }
-  }, [measurements, project.layers]);
+  }, [measurements, project.layers, bodyModel, slideOpen, rearOpen]);
   return { def, measurements, geometry: geo.geometry, geometryError: geo.error };
 }
 
