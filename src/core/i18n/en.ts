@@ -2369,6 +2369,7 @@ export const EN: Record<string, string> = {
   "Hinterachse": "Rear axle",
   "Vorderachse": "Front axle",
   "Fahrzeugmodell konnte nicht geladen werden ({0}). Es wird das vereinfachte Modell angezeigt.": "The vehicle model could not be loaded ({0}). The simplified model is shown.",
+  "Fahrzeugmodell fehlt: Der Ordner „vehicles“ muss neben der HTML-Datei liegen ({0}). Es wird das vereinfachte Modell angezeigt.": "Vehicle model missing: the “vehicles” folder must sit next to the HTML file ({0}). The simplified model is shown.",
   "Seitenwand links (Kontur)": "Side wall left (contour)",
   "Seitenwand rechts (Kontur)": "Side wall right (contour)",
   "Dach mit Spriegeln (Kontur)": "Roof with crossbows (contour)",

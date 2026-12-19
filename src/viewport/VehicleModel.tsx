@@ -4,6 +4,7 @@ import { AnimationMixer, type AnimationAction, type Material, type Mesh, type Me
 import { create } from "zustand";
 import { useStore, type DoorTargets, type VehicleZoneToggle } from "../state/store";
 import { ALWAYS_VISIBLE, DOOR_NODES, doorClipTime, isOuterSkin, partToggle, type DoorNode, type ModelPartToggle } from "../vehicle/modelParts";
+import { AssetPackMissingError } from "./assetPack";
 import { loadVehicleAsset, type AssetVariant, type VehicleAsset } from "./vehicleAsset";
 import { tr } from "../core/i18n";
 
@@ -45,7 +46,14 @@ export function useVehicleAsset(variant: AssetVariant | null): VehicleAsset | nu
         setAsset(null);
         const msg = e instanceof Error ? e.message : String(e);
         useAssetStatus.setState({ variant, status: "error", error: msg });
-        useStore.getState().toast("error", tr("Fahrzeugmodell konnte nicht geladen werden ({0}). Es wird das vereinfachte Modell angezeigt.", msg));
+        useStore
+          .getState()
+          .toast(
+            "error",
+            e instanceof AssetPackMissingError
+              ? tr("Fahrzeugmodell fehlt: Der Ordner „vehicles“ muss neben der HTML-Datei liegen ({0}). Es wird das vereinfachte Modell angezeigt.", e.url)
+              : tr("Fahrzeugmodell konnte nicht geladen werden ({0}). Es wird das vereinfachte Modell angezeigt.", msg),
+          );
       },
     );
     return () => {

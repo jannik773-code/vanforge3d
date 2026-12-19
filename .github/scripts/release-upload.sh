@@ -6,7 +6,7 @@ tag="$1"; platform="$2"; shift 2
 case "$platform" in
   windows) pattern='\.(exe|msi)$' ;;
   mac)     pattern='\.dmg$' ;;
-  browser) pattern='\.html$' ;;
+  browser) pattern='\.(html|zip)$' ;;
   *) echo "unknown platform: $platform" >&2; exit 1 ;;
 esac
 # The test job creates the release; wait briefly in case this job got here first

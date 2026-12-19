@@ -27,13 +27,13 @@ Tags older than this setup (`v0.2.0`) have no `build:pages` script and can't be 
 
 | File | Source |
 |---|---|
-| `index.html` | `dist-web/VanForge3D.html` (single file, everything embedded) |
+| `index.html` | `dist-web/VanForge3D.html` (the app, everything except vehicle models embedded) |
+| `vehicles/*.js` | `dist-web/vehicles/`: vehicle models, loaded when needed |
 | `_headers` | `deploy/cloudflare/_headers`: security headers, `index.html` revalidated on every visit |
 | `robots.txt` | `deploy/cloudflare/robots.txt` |
 
-The script fails if a file exceeds 25 MiB and warns above 20 MiB; CI runs it on every pull request. The detailed
-vehicle model makes `index.html` about 16 MiB, so more vehicles must be loaded as separate files (not inlined)
-before the limit is reached.
+The script fails if a file exceeds 25 MiB and warns above 20 MiB; CI runs it on every pull request. Vehicle models
+are separate files (see [building.md](building.md#browser-build)), so more vehicles don't grow `index.html`.
 
 Node version: `.node-version` (22), read by Cloudflare's build image and matching CI.
 
