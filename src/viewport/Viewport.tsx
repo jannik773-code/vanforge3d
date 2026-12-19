@@ -16,6 +16,7 @@ import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
 import { FastenerBar, MeasureBar, PhotoBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
 import { MeasureTool } from "./MeasureTool";
+import { StorageOverlay } from "./StorageOverlay";
 import { Workshop } from "./workshop/Workshop";
 import { EverydayFigures } from "./EverydayFigures";
 import { EverydayPanel } from "../ui/EverydayPanel";
@@ -395,6 +396,7 @@ export function Viewport() {
           <MmGrid />
           <NodesView />
           <MeasureTool />
+          <StorageOverlay />
           <EverydayFigures />
           <SketchLayer />
           <FastenerPlacer />

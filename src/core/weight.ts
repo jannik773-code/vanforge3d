@@ -217,3 +217,90 @@ export function computeWeight(project: Project, ms: Map<string, ResolvedMeasurem
     seats,
   };
 }
+
+/* ---------- Lateral balance and saving ideas (weight manager) ---------- */
+
+export interface LateralBalance {
+  leftKg: number;
+  rightKg: number;
+  /** Centre of mass of the build across the vehicle (X, mm; negative = left, driver side). */
+  centerX: number;
+  level: Level;
+}
+
+/**
+ * Left/right split of the build (furniture and products, without loads: their side is unknown).
+ * A one-sided build makes the van lean and loads one wheel more; warn from 40 kg difference and 15 % of the build.
+ */
+export function lateralBalance(project: Project): LateralBalance {
+  const index = indexNodes(project.nodes);
+  const mats = new Map<string, Material>(project.materials.map((m) => [m.id, m]));
+  const c = new Vector3();
+  let left = 0;
+  let right = 0;
+  let mx = 0;
+  for (const n of project.nodes) {
+    if (n.type !== "part" || n.modeOnly === "day") continue;
+    const kg = partMass(n, mats);
+    if (kg <= 0) continue;
+    c.set(n.size.x / 2, n.size.y / 2, n.size.z / 2).applyMatrix4(worldMatrix(n.id, index));
+    mx += kg * c.x;
+    if (c.x < 0) left += kg;
+    else right += kg;
+  }
+  const total = left + right;
+  const diff = Math.abs(left - right);
+  const level: Level = total === 0 ? "unknown" : diff > 40 && diff > total * 0.15 ? "warn" : "ok";
+  return { leftKg: left, rightKg: right, centerX: total > 0 ? mx / total : 0, level };
+}
+
+export interface SavingIdea {
+  label: string;
+  savingKg: number;
+  /** Material id to switch to, if the idea is a material swap. */
+  toMaterialId?: string;
+  fromMaterialId?: string;
+}
+
+/** Lighter plywood for the same job (same thickness, same sheet format). */
+const LIGHTER: Record<string, string> = { birch: "poplar", "birch-white": "poplar", mdf: "poplar", "mdf-white": "poplar", screenprint: "poplar", "plywood-hpl-white": "poplar", "plywood-hpl-anthracite": "poplar", "plywood-hpl-sage": "poplar" };
+
+/**
+ * Ways to save weight, largest first: swap heavy panel materials for poplar plywood (same thickness), and leave
+ * the heaviest optional loads at home. Panels of the floor and the bed frame keep their material (load-bearing).
+ */
+export function savingIdeas(project: Project): SavingIdea[] {
+  const mats = new Map<string, Material>(project.materials.map((m) => [m.id, m]));
+  const bySwap = new Map<string, number>();
+  for (const n of project.nodes) {
+    if (n.type !== "part" || n.modeOnly === "day" || n.category !== "panel" || n.productId || n.fastenerId) continue;
+    if (/boden|latte|lattenrost|rahmen|balken|träger/i.test(n.name)) continue;
+    const to = LIGHTER[n.materialId];
+    const from = mats.get(n.materialId);
+    const alt = to ? mats.get(to) : undefined;
+    if (!from || !alt || alt.density >= from.density) continue;
+    const kg = partMass(n, mats) * (1 - alt.density / from.density);
+    bySwap.set(`${from.id}|${alt.id}`, (bySwap.get(`${from.id}|${alt.id}`) ?? 0) + kg);
+  }
+  const ideas: SavingIdea[] = [];
+  for (const [key, kg] of bySwap) {
+    const [fromId, toId] = key.split("|") as [string, string];
+    if (kg < 1) continue;
+    ideas.push({ label: tr("Möbelplatten aus {0} durch {1} ersetzen (gleiche Stärke, nicht tragende Teile)", tr(mats.get(fromId)!.name), tr(mats.get(toId)!.name)), savingKg: kg, fromMaterialId: fromId, toMaterialId: toId });
+  }
+  const loads = (project.planning?.weight?.loads ?? []).filter((l) => l.enabled && l.kg >= 5 && !/beifahrer|hund|passenger|dog/i.test(l.label));
+  for (const l of loads) ideas.push({ label: tr("Beladung „{0}“ prüfen: nur mitnehmen, was wirklich gebraucht wird", tr(l.label)), savingKg: l.kg * 0.3 });
+  return ideas.sort((a, b) => b.savingKg - a.savingKg);
+}
+
+/** Swaps the material of the non-load-bearing panels (the action behind a saving idea). Returns the changed count. */
+export function applyMaterialSwap(project: Project, fromId: string, toId: string): number {
+  let n = 0;
+  for (const p of project.nodes) {
+    if (p.type !== "part" || p.category !== "panel" || p.materialId !== fromId || p.productId || p.fastenerId) continue;
+    if (/boden|latte|lattenrost|rahmen|balken|träger/i.test(p.name)) continue;
+    p.materialId = toId;
+    n++;
+  }
+  return n;
+}
