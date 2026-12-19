@@ -4,7 +4,7 @@ import { need } from "./resolve";
 import type { ResolvedMeasurement } from "./types";
 import { worstStatus } from "./types";
 import { tr } from "../core/i18n";
-import { buildContour, ceilingCells, liningBands, minCeiling, wallCells, widthAtHeight, type BodyContour, type WidthRow } from "./contour";
+import { buildContour, ceilingCells, hasReferenceContour, liningBands, minCeiling, wallCells, widthAtHeight, type BodyContour, type WidthRow } from "./contour";
 
 export type VehicleSolidKind = "body" | "wheelarch" | "seat" | "opening" | "layer" | "service";
 export type VehicleZone = "floor" | "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers";
@@ -83,7 +83,7 @@ export interface GeometryOptions {
 
 /** Body model actually used for a project: the contour exists for the L2 reference van only. */
 export function bodyModelOf(p: { vehicle: { variant: "L1" | "L2"; bodyModel?: BodyModel | undefined } }): BodyModel {
-  return p.vehicle.bodyModel === "contour" && p.vehicle.variant === "L2" ? "contour" : "nominal";
+  return p.vehicle.bodyModel === "contour" && hasReferenceContour(p.vehicle.variant) ? "contour" : "nominal";
 }
 
 /** Rear door leaves of the reference model (hinge axis, leaf width, opening angle). Estimated, not OEM kinematics. */

@@ -406,3 +406,8 @@ export function liningBands(c: BodyContour, grid: (number | null)[][], y0: numbe
   });
   return out.map(({ z0, z1, x }) => ({ z0, z1, x }));
 }
+
+/** Vehicle variants that ship a reference body contour (the detailed model); others use the nominal boxes. */
+export function hasReferenceContour(variant: string): boolean {
+  return variant === "L2";
+}

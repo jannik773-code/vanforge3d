@@ -79,15 +79,22 @@ describe("Free panel cut", () => {
   it("collision uses the outline: notch above the wheel arch is clear", () => {
     const p = createProject();
     const g = geom(p);
-    const panels = buildWallCladding(g, ms(p), "full", 4);
-    const notched = panels.find((x) => x.side === "left" && x.cut);
-    expect(notched).toBeDefined();
-    const n = addPanel(p, { name: "Wand", size: { x: 4, y: notched!.w, z: notched!.h }, thicknessAxis: "x", position: { x: notched!.x, y: notched!.y, z: notched!.z }, cut: notched!.cut!, mount: "body" });
+    const arch = g.solids.find((s) => s.id === "arch-left")!;
+    const [ay0, az1] = [arch.matrix.elements[13]!, arch.matrix.elements[14]! + arch.size.z];
+    const ay1 = ay0 + arch.size.y;
+    // wall sheet from y 100 to 1600 with a notch over the arch (10 mm gap)
+    const [ys, w, h] = [100, 1500, 900];
+    const a = ay0 - 10 - ys;
+    const b = ay1 + 10 - ys;
+    const nv = az1 + 10;
+    const cut = { outline: [{ u: 0, v: 0 }, { u: a, v: 0 }, { u: a, v: nv }, { u: b, v: nv }, { u: b, v: 0 }, { u: w, v: 0 }, { u: w, v: h }, { u: 0, v: h }] };
+    expect(validateCut(cut)).toEqual([]);
+    const n = addPanel(p, { name: "Wand", size: { x: 4, y: w, z: h }, thicknessAxis: "x", position: { x: -g.dims.W / 2, y: ys, z: 0 }, cut, mount: "body" });
     expect(analyzeStatic(p, g).filter((i) => i.nodeId === n.id && i.severity === "error")).toEqual([]);
-    // ohne Zuschnitt (volles Rechteck) überschneidet sie den Radkasten
+    // without the cut (full rectangle) it overlaps the wheel arch
     delete n.cut;
     expect(analyzeStatic(p, g).some((i) => i.nodeId === n.id && i.otherSolidId === "arch-left")).toBe(true);
-    expect(cutBoxes({ size: { x: 4, y: notched!.w, z: notched!.h }, thicknessAxis: "x", cut: notched!.cut! }).length).toBeGreaterThan(1);
+    expect(cutBoxes({ size: { x: 4, y: w, z: h }, thicknessAxis: "x", cut }).length).toBeGreaterThan(1);
   });
   it("wall fields: panels with rounded corners, right side only behind the sliding door", () => {
     const p = createProject();

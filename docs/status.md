@@ -89,7 +89,8 @@ Planned next steps, in this order:
 - Detailed vehicle model: ~1.1 M triangles and ~1,300 draw calls incl. shadows (browser variant ~450–530); no draw
   call merging yet, because doors and component groups must stay separate. Wheels sit ~27 mm below the app ground.
   Presets and older projects keep the nominal box collision (they were designed against it); new projects use the
-  model contour. The cladding preset still uses nominal wall fields.
+  model contour. Wall cladding follows the model contour in both cases (recesses detected, pieces stepped where the
+  wall steps, felt as flat strips rather than one stretched sheet).
 - Collision bodies of the vehicle are simplified boxes (nominal) or stepped boxes from the estimated model contour; many dimensions are ESTIMATED, so "possible conflict" warnings
   near them are intentional until measured.
 - Joint values (drawer open/closed) are UI state and create no undo step.

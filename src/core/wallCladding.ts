@@ -1,12 +1,14 @@
+import { buildContour, hasReferenceContour } from "../vehicle/contour";
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
-import type { Material, PanelCut, PanelCutPoint, Project } from "./model";
+import type { Material, PanelCut, Project } from "./model";
+import { buildWallSurface, type WallSurface } from "./wallSurface";
 
 /**
- * Wandverkleidung als einzelne Zuschnittplatten (statt einer durchgehenden Schicht):
- *  - "fields": je geprägtem Blechfeld der Seitenwände eine Platte mit runden Ecken, die genau ins Feld passt
- *  - "full":   ganze Seitenwand, an den Säulen gestoßen, mit Ausklinkung über dem Radkasten; Schiebetür bleibt frei
- * Ergebnis in Fahrzeugkoordinaten; Platten stehen an der Wand (Stärke X), Ebene u = Y, v = Z.
+ * Wall lining as individual cut panels (instead of one continuous layer), fitted to the wall surface (wallSurface.ts):
+ *  - "fields": one panel with round corners per stamped recess of the side walls
+ *  - "full":   flat sheets over the whole side wall, notched around the wheel arch; the sliding door stays free
+ * Result in vehicle coordinates; panels stand at the wall (thickness along X), plane u = Y, v = Z.
  */
 
 export type CladdingMode = "fields" | "full";
@@ -14,11 +16,11 @@ export type CladdingMode = "fields" | "full";
 export interface CladdingPanel {
   name: string;
   side: "left" | "right";
-  /** Lage der Bezugsecke (kleinstes X/Y/Z) */
+  /** reference corner (smallest X/Y/Z) */
   x: number;
   y: number;
   z: number;
-  /** Länge entlang Y, Höhe entlang Z */
+  /** length along Y, height along Z */
   w: number;
   h: number;
   cut?: PanelCut;
@@ -31,7 +33,7 @@ export interface WallField {
   z0: number;
   z1: number;
   r: number;
-  /** breites Feld mit senkrechter Mittelsicke (zwei Teilfelder) */
+  /** wide field with a vertical centre bead (two halves) */
   split: boolean;
 }
 
@@ -43,6 +45,8 @@ interface WallFrame {
   ay0: number;
   ay1: number;
   aH: number;
+  /** top of the wheel arch (z) */
+  aTop: number;
   d0: number;
   d1: number;
   dH: number;
@@ -70,18 +74,19 @@ function frame(geometry: VehicleGeometry, measurements: Map<string, ResolvedMeas
     ay0,
     ay1: arch ? ay0 + arch.size.y : 1450,
     aH: arch ? arch.size.z : 260,
+    aTop: arch ? arch.matrix.elements[14]! + arch.size.z : 260,
     d0,
     d1: side ? d0 + side.size.y : L,
     dH: side ? side.size.z : zTaper,
     floorZ: geometry.usable.finishedFloorZ,
     wallT: geometry.usable.wallBuildUp,
     archT: archLayer ? archLayer.size.x : 0,
-    // Säulen (Hutprofile) in den Seitenwänden – zwischen ihnen liegen die geprägten Wandfelder
+    // pillars (hat profiles) in the side walls; the stamped fields lie between them
     pillarsY: [Math.min(d0 - 50, L * 0.38), L * 0.66, L - 60].filter((y) => y > 200),
   };
 }
 
-/** Geprägte Blechfelder der Seitenwände (gleiche Annahme wie die Innenraum-Darstellung; GESCHÄTZT, bitte messen). */
+/** Estimated stamped fields of a flat side wall (same assumption as the interior display; ESTIMATED, please measure). */
 export function wallFields(geometry: VehicleGeometry, measurements: Map<string, ResolvedMeasurement>): WallField[] {
   const f = frame(geometry, measurements);
   const bounds = [f.rDepth + 10, ...f.pillarsY, f.L];
@@ -91,7 +96,7 @@ export function wallFields(geometry: VehicleGeometry, measurements: Map<string, 
       const y0 = b + 70;
       const y1 = bounds[i + 1]! - 70;
       if (y1 - y0 < 220) return;
-      // rechts: nur hinter der Schiebetür
+      // right: only behind the sliding door
       if (side === "right" && y1 > f.d0 && y0 < f.L) return;
       const z0 = Math.max(380, f.aH + 120);
       const z1 = f.zTaper - 90;
@@ -104,38 +109,42 @@ export function wallFields(geometry: VehicleGeometry, measurements: Map<string, 
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-/** Platte mit Ausklinkung unten (Radkasten) zwischen ya und yb bis zur Höhe nh (absolute Werte) */
-function notchedCut(ys: number, ye: number, z0: number, z1: number, ya: number, yb: number, nh: number): PanelCut | null {
-  const w = ye - ys;
-  const h = z1 - z0;
-  const a = Math.max(0, ya - ys);
-  const b = Math.min(w, yb - ys);
-  const nv = nh - z0;
-  if (b <= a || nv <= 0) return null;
-  const pts: PanelCutPoint[] = [];
-  if (a > 0.5) pts.push({ u: 0, v: 0 }, { u: r1(a), v: 0 }, { u: r1(a), v: r1(nv) });
-  else pts.push({ u: 0, v: r1(nv) });
-  if (b < w - 0.5) pts.push({ u: r1(b), v: r1(nv) }, { u: r1(b), v: 0 }, { u: r1(w), v: 0 });
-  else pts.push({ u: r1(w), v: r1(nv) });
-  pts.push({ u: r1(w), v: r1(h) }, { u: 0, v: r1(h) });
-  return { outline: pts };
+/** Wall surface of the project's vehicle: its body contour where one exists, otherwise the flat nominal wall. */
+export function wallSurfaceFor(project: Pick<Project, "vehicle"> | null, geometry: VehicleGeometry, measurements: Map<string, ResolvedMeasurement>): WallSurface {
+  const contour = geometry.contour ?? (project && hasReferenceContour(project.vehicle.variant) ? buildContour(measurements) : undefined);
+  return buildWallSurface({
+    geometry,
+    measurements,
+    contour,
+    estimatedFields: () => wallFields(geometry, measurements).map((f) => ({ side: f.side, y0: f.y0, y1: f.y1, z0: f.z0, z1: f.z1, r: f.r, detected: false, split: f.split })),
+  });
 }
 
 /**
- * @param behind zusätzlicher Wandabstand je Seite, z. B. für schon aufgeklebte Armaflex-Stücke (Verkleidung kommt davor)
+ * Wall lining as cut panels fitted to the wall surface. "fields": one panel per recess; "full": flat sheets that rest
+ * on the innermost steel, split where the wall steps (roof taper) and notched around the wheel arch.
+ * @param behind extra distance from the wall per side, e.g. for Armaflex already glued on (the lining goes in front)
  */
-export function buildWallCladding(geometry: VehicleGeometry, measurements: Map<string, ResolvedMeasurement>, mode: CladdingMode, thickness: number, inset = 5, behind: { left: number; right: number } = { left: 0, right: 0 }): CladdingPanel[] {
+export function buildWallCladding(
+  geometry: VehicleGeometry,
+  measurements: Map<string, ResolvedMeasurement>,
+  mode: CladdingMode,
+  thickness: number,
+  inset = 5,
+  behind: { left: number; right: number } = { left: 0, right: 0 },
+  surface: WallSurface = wallSurfaceFor(null, geometry, measurements),
+): CladdingPanel[] {
   const f = frame(geometry, measurements);
-  const xOf = (side: "left" | "right") => (side === "left" ? -f.hw + f.wallT + behind.left : f.hw - f.wallT - behind.right - thickness);
+  const xOf = (side: "left" | "right", X: number) => r1(side === "left" ? -X + behind.left : X - behind.right - thickness);
   const out: CladdingPanel[] = [];
   if (mode === "fields") {
     const count = { left: 0, right: 0 };
-    const bead = 22; // halbe Breite der Mittelsicke
-    for (const fl of wallFields(geometry, measurements)) {
+    const bead = 22; // half width of the vertical centre bead of an estimated wide field
+    for (const fl of surface.fields) {
       const h = r1(fl.z1 - fl.z0 - 2 * inset);
       const r = Math.max(0, fl.r - inset);
       const cy = (fl.y0 + fl.y1) / 2;
-      // geteiltes Feld: zwei Platten, außen rund, an der Sicke gerade
+      // estimated split field: two panels, round outside, straight at the bead; detected recesses get one panel
       const parts: { y0: number; y1: number; rl: number; rr: number }[] = fl.split
         ? [
             { y0: fl.y0 + inset, y1: cy - bead, rl: r, rr: 0 },
@@ -144,12 +153,14 @@ export function buildWallCladding(geometry: VehicleGeometry, measurements: Map<s
         : [{ y0: fl.y0 + inset, y1: fl.y1 - inset, rl: r, rr: r }];
       for (const p of parts) {
         const w = r1(p.y1 - p.y0);
+        const X = surface.inner(fl.side, { y0: p.y0, y1: p.y1, z0: fl.z0 + inset, z1: fl.z1 - inset }, r);
+        if (X === null) continue;
         count[fl.side] += 1;
         const pt = (u: number, v: number, rr: number) => (rr > 0 ? { u, v, r: rr } : { u, v });
         out.push({
           name: `Wandfeld ${fl.side === "left" ? "links" : "rechts"} ${count[fl.side]}`,
           side: fl.side,
-          x: xOf(fl.side),
+          x: xOf(fl.side, X),
           y: r1(p.y0),
           z: r1(fl.z0 + inset),
           w,
@@ -160,35 +171,21 @@ export function buildWallCladding(geometry: VehicleGeometry, measurements: Map<s
     }
     return out;
   }
-  const z0 = f.floorZ;
-  const z1 = f.zTaper;
   const gap = 10;
-  const na = f.ay0 - f.archT - gap;
-  const nb = f.ay1 + f.archT + gap;
-  const nh = f.aH + f.archT + gap;
-  for (const side of ["left", "right"] as const) {
-    const end = side === "left" ? f.L - 20 : Math.min(f.L - 20, f.d0);
-    const joints = [f.rDepth, ...f.pillarsY.filter((y) => y > f.rDepth + 100 && y < end - 100), end];
-    let k = 0;
-    const label = side === "left" ? "links" : "rechts";
-    for (let i = 0; i + 1 < joints.length; i++) {
-      const ys = joints[i]!;
-      const ye = joints[i + 1]!;
-      if (ye - ys < 100) continue;
-      k += 1;
-      const cut = ye > na && ys < nb ? notchedCut(ys, ye, z0, z1, na, nb, nh) : null;
-      out.push({ name: `Wandverkleidung ${label} ${k}`, side, x: xOf(side), y: r1(ys), z: r1(z0), w: r1(ye - ys), h: r1(z1 - z0), ...(cut ? { cut } : {}) });
-    }
-    if (side === "right") {
-      // über der Schiebetür und davor
-      if (z1 - f.dH > 40) out.push({ name: "Wandverkleidung rechts über Schiebetür", side, x: xOf(side), y: r1(f.d0), z: r1(f.dH), w: r1(f.d1 - f.d0), h: r1(z1 - f.dH) });
-      if (f.L - 20 - f.d1 > 100) out.push({ name: "Wandverkleidung rechts vor Schiebetür", side, x: xOf(side), y: r1(f.d1), z: r1(z0), w: r1(f.L - 20 - f.d1), h: r1(z1 - z0) });
+  const notch = { y0: f.ay0 - f.archT - gap, y1: f.ay1 + f.archT + gap, z0: -1e6, z1: f.aTop + f.archT + gap };
+  const count = { left: 0, right: 0 };
+  for (const sec of surface.sections) {
+    const label = sec.side === "left" ? "links" : "rechts";
+    // sheets of 1250 mm (plywood format), flat: they rest on the innermost steel of their area
+    for (const t of surface.tile(sec, [notch], { tol: 40, maxLength: 1250, minSize: 40 })) {
+      count[sec.side] += 1;
+      out.push({ name: `Wandverkleidung ${label} ${count[sec.side]}`, side: sec.side, x: xOf(sec.side, t.x), y: t.y0, z: t.z0, w: r1(t.y1 - t.y0), h: r1(t.z1 - t.z0) });
     }
   }
   return out;
 }
 
-/** Material/Stärke für Verkleidungsplatten: vorhandene Holz-Wandschicht, sonst Pappelsperrholz 4 mm */
+/** Material and thickness for lining panels: an existing wooden wall layer, otherwise poplar plywood 4 mm */
 export function claddingMaterial(project: Project): { materialId: string; thickness: number } {
   const mats = new Map<string, Material>(project.materials.map((m) => [m.id, m]));
   const layer = project.layers.find((l) => l.zone === "wall" && mats.get(l.materialId)?.kind === "wood");
@@ -196,7 +193,7 @@ export function claddingMaterial(project: Project): { materialId: string; thickn
   return { materialId: mats.has("poplar") ? "poplar" : project.materials[0]?.id ?? "birch", thickness: 4 };
 }
 
-/** Stärke der schon an die Seitenwände geklebten Teile (z. B. Armaflex), damit die Verkleidung davor sitzt */
+/** Thickness of parts already glued to the side walls (e.g. Armaflex), so that the lining goes in front of them */
 export function gluedWallDepth(project: Project, geometry: VehicleGeometry): { left: number; right: number } {
   const hw = geometry.dims.W / 2;
   const out = { left: 0, right: 0 };
