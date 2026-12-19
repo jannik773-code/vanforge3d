@@ -23,6 +23,8 @@ import { StoragePanel } from "./ui/StoragePanel";
 import { enterScenario } from "./ui/EverydayPanel";
 import { useEveryday } from "./state/everyday";
 import { numberLocale, tr } from "./core/i18n";
+import { useDevice } from "./state/device";
+import { MobileMenu, MobileNav, MobileToolbar, Sheet, useTouchHint } from "./ui/MobileShell";
 
 function StatusBar() {
   const { issues, enabled: collisionOn } = useAnalysis();
@@ -148,7 +150,7 @@ function useAutosave() {
   // A preview (AI advisor) is not saved until it is accepted
   const project = useStore((s) => s.preview?.base ?? s.project);
   useEffect(() => {
-    // Jeder Projektstand wird gesichert (auch frisch geladene Presets), damit ein Neuladen der Seite nichts verliert
+    // Every project state is saved (freshly loaded presets too), so reloading the page loses nothing
     const t = setTimeout(() => {
       writeAutosave(project).catch((e) => useStore.getState().toast("error", tr("Automatische Sicherung fehlgeschlagen: {0}", (e as Error).message)));
     }, 800);
@@ -172,7 +174,7 @@ function useAutosave() {
   }, []);
 }
 
-/** Beim Start den letzten Stand automatisch zurückholen (z. B. nach Neuladen der Online-Version). */
+/** Restore the last state automatically on start (e.g. after reloading the online version). */
 function RestoreOnStart() {
   useRestoreOnStart();
   return null;
@@ -190,7 +192,7 @@ function useRestoreOnStart() {
   }, []);
 }
 
-/** Geteilter Ausbau aus Link (#vf-…) oder Ansichtsdatei: beim Start und bei Änderung des Fragments laden. */
+/** Shared build from a link (#vf-…) or a viewer file: load on start and when the fragment changes. */
 function useSharedLink() {
   useEffect(() => {
     const load = async (code: string | null) => {
@@ -228,14 +230,84 @@ function SharedBanner() {
   );
 }
 
-export function App() {
+/** Dialogs shared by both layouts. */
+function Dialogs() {
   const dialog = useStore((s) => s.ui.dialog);
+  return (
+    <>
+      {dialog === "cabinet" && <CabinetWizard />}
+      {dialog === "bom" && <BomDialog />}
+      {dialog === "about" && <AboutDialog />}
+      {dialog === "newPart" && <NewPartDialog />}
+      {dialog === "drawer" && <DrawerEditor />}
+      {dialog === "planning" && <PlanningDialog />}
+      {dialog === "modeAnim" && <ModeAnimDialog />}
+      {dialog === "cut" && <CutEditor />}
+      {dialog === "generator" && <GeneratorDialog />}
+      {dialog === "workbench" && <Workbench />}
+    </>
+  );
+}
+
+/** Phone layout: full-screen 3D view, panels as bottom sheets, bottom navigation. */
+function CompactApp() {
   const theme = useStore((s) => s.ui.theme);
   const chatOpen = useStore((s) => s.ui.chatOpen);
   const storageOpen = useStore((s) => s.ui.storageOpen);
+  const setUi = useStore((s) => s.setUi);
+  const sheet = useDevice((s) => s.sheet);
+  const setSheet = useDevice((s) => s.setSheet);
+  const close = () => setSheet(null);
+  return (
+    <div className={`app compact theme-${theme}`}>
+      <MobileToolbar />
+      <SharedBanner />
+      {!sharedOnStart && <RestoreOnStart />}
+      <div className="main">
+        <div className="center">
+          <Viewport />
+        </div>
+        {sheet === "library" && (
+          <Sheet onClose={close} tall testId="sheet-library">
+            <LeftPanel />
+          </Sheet>
+        )}
+        {sheet === "properties" && (
+          <Sheet onClose={close} testId="sheet-properties">
+            <RightPanel />
+          </Sheet>
+        )}
+        {sheet === "menu" && (
+          <Sheet onClose={close} tall testId="sheet-menu">
+            <MobileMenu />
+          </Sheet>
+        )}
+        {sheet === null && (chatOpen || storageOpen) && (
+          <Sheet onClose={() => setUi({ chatOpen: false, storageOpen: false, storageFocus: null })} tall>
+            {chatOpen ? <GeminiChat /> : <StoragePanel />}
+          </Sheet>
+        )}
+      </div>
+      <MobileNav />
+      <Toasts />
+      <Dialogs />
+    </div>
+  );
+}
+
+export function App() {
+  const compact = useDevice((s) => s.compact);
   useKeyboard();
   useAutosave();
   useSharedLink();
+  useTouchHint();
+  return compact ? <CompactApp /> : <DesktopApp />;
+}
+
+function DesktopApp() {
+  const theme = useStore((s) => s.ui.theme);
+  const chatOpen = useStore((s) => s.ui.chatOpen);
+  const storageOpen = useStore((s) => s.ui.storageOpen);
   return (
     <div className={`app theme-${theme}`}>
       <Toolbar />
@@ -251,16 +323,7 @@ export function App() {
       </div>
       <StatusBar />
       <Toasts />
-      {dialog === "cabinet" && <CabinetWizard />}
-      {dialog === "bom" && <BomDialog />}
-      {dialog === "about" && <AboutDialog />}
-      {dialog === "newPart" && <NewPartDialog />}
-      {dialog === "drawer" && <DrawerEditor />}
-      {dialog === "planning" && <PlanningDialog />}
-      {dialog === "modeAnim" && <ModeAnimDialog />}
-      {dialog === "cut" && <CutEditor />}
-      {dialog === "generator" && <GeneratorDialog />}
-      {dialog === "workbench" && <Workbench />}
+      <Dialogs />
     </div>
   );
 }

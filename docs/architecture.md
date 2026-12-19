@@ -31,14 +31,15 @@ src/
     inventory.ts       Inventory (things to take along) and packing them into the reachable storage
     everydayTest.ts    Everyday test: day/night/cooking/dog scenarios with rule-placed scale figures and checks
     advisor.ts         AI advisor: proposal format (operations), validation, apply to a copy, before/after figures
+    touch.ts           Touch rules: long press vs. swipe, compact (phone) layout, render budget per device
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
   examples/    Example project, build presets, presets as generator candidates (concepts.ts), layout composer from kit furniture (composer.ts)
-  state/       zustand store, undo/redo, derived analysis, animation playback
+  state/       zustand store, undo/redo, derived analysis, animation playback, device.ts (touch, compact layout, sheets)
   viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, workshop/ (hall around the van)
     render/            HDRI lighting, post-processing (quality levels), path-traced photo render
     materialLook.ts    Procedural finishes; photoTextures.ts adds photographed CC0 scans (src/assets/textures)
-  ui/          Toolbar, side panels, dialogs, editors
+  ui/          Toolbar, side panels, dialogs, editors; MobileShell.tsx = phone layout (app bar, bottom sheets, nav)
   io/          File access (Tauri commands or browser APIs), PDF, Gemini client
 src-tauri/     Rust shell: atomic save with backup, autosave rotation, file dialogs
 tests/         Vitest unit tests (one file per core module or feature)
@@ -71,3 +72,6 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
 - Texture scans are CC0 only; add them with `scripts/import-textures.py` and list them in
   `src/assets/textures/README.md`.
 - Every vehicle dimension has a status and a source in `src/vehicle/data/*.json`; estimated values are shown in orange.
+- Touch screens: a finger never needs a key. Every keyboard or right-button action needs a touch path (long press,
+  the selection bar or the menu sheet). The phone layout (`useDevice().compact`) renders the same panels inside bottom
+  sheets instead of a second set of editors.
