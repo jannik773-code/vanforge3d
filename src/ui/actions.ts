@@ -70,7 +70,10 @@ export const actions = {
     const prev = st().project;
     if (prev.nodes.length > 0 && !(await askConfirm(tr("„{0}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.", label)))) return;
     const ui = st().ui;
-    st().replaceProject(build(), null);
+    const next = build();
+    // Saved versions are the user's alternatives: keep them, so a preset can be compared with them
+    if (prev.versions?.length) next.versions = structuredClone(prev.versions);
+    st().replaceProject(next, null);
     useStore.setState((s) => ({
       past: prev.nodes.length > 0 ? [prev] : [],
       dirty: prev.nodes.length > 0 || s.dirty,

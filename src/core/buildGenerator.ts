@@ -228,11 +228,11 @@ export function interiorOf(geom: VehicleGeometry): Interior {
   return { x0: -u.clearWidthMax / 2, x1: u.clearWidthMax / 2, y0: 0, y1: u.cargoLength, z0: u.finishedFloorZ, z1: geom.dims.H - u.ceilingBuildUp };
 }
 
-const VOXEL = 40;
+export const VOXEL = 40;
 /** Covers up to this height above the floor count the whole space below them as storage. */
-const LOW_COVER = 720;
+export const LOW_COVER = 720;
 /** Groups whose underside is not storage: tables, ceiling, windows, the dog's places. */
-const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hundeplatz|Dachhaube)/;
+export const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hundeplatz|Dachhaube)/;
 export const isCushion = (n: PartNode) => /cushion|upholstery/.test(n.materialId) || /matratze|polster/i.test(n.name);
 
 /**

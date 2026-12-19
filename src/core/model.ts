@@ -296,6 +296,23 @@ export interface Project {
   /** Planungsdaten (Gewicht, Strom, Zuschnitt, Zulassung); optional, ältere Dateien haben keine */
   planning?: PlanningData;
   counters: { part: number };
+  /** Saved alternatives of this build (core/versions.ts); optional, older files have none */
+  versions?: ProjectVersion[];
+}
+
+/** The parts of a project a version captures. */
+export type VersionContent = Pick<Project, "vehicle" | "layers" | "materials" | "nodes" | "sketches" | "mode" | "modeAnimation" | "planning" | "counters"> & {
+  /** Project notes (concept description) at the time of the version. */
+  notes?: string;
+};
+
+export interface ProjectVersion {
+  id: string;
+  name: string;
+  /** ISO timestamp */
+  createdAt: string;
+  note?: string;
+  content: VersionContent;
 }
 
 export function v3(x = 0, y = 0, z = 0): Vec3 {
@@ -366,10 +383,64 @@ export interface CutSettings {
   respectGrain?: boolean;
 }
 
+export type CostCategory = "panels" | "materials" | "products" | "hardware" | "layers" | "electrics" | "other";
+
+/** A manual target item or a real expense (cost planner, core/costs.ts). */
+export interface CostEntry {
+  id: string;
+  label: string;
+  category: CostCategory;
+  /** Amount in € incl. VAT. */
+  eur: number;
+  /** ISO date (expenses). */
+  date?: string;
+  note?: string;
+}
+
+export interface CostSettings {
+  budgetEur?: number;
+  /** Target items the model does not contain (electrics, vehicle work, tools). */
+  planned?: CostEntry[];
+  /** What was really spent. */
+  expenses?: CostEntry[];
+}
+
 export interface PlanningData {
   weight?: WeightSettings;
   power?: PowerSettings;
   cut?: CutSettings;
   /** Manuell bestätigte Prüfpunkte des Zulassungs-Checks */
   registration?: Record<string, boolean>;
+  /** Cost planner: budget, manual target items, expenses */
+  costs?: CostSettings;
+  /** Things to take along (core/inventory.ts); missing = the default list for the owner's profile */
+  inventory?: InventoryItem[];
+}
+
+/** How often an item is needed on a trip. */
+export type ItemFrequency = "daily" | "often" | "rare";
+
+/** One thing to take along, as a box (packed or folded size). */
+export interface InventoryItem {
+  id: string;
+  /** Display name (German default names are translated with tr()) */
+  name: string;
+  /** Outer size in mm: width, depth, height (height = upright position) */
+  w: number;
+  d: number;
+  h: number;
+  /** Weight per piece in kg */
+  kg: number;
+  /** Number of pieces (default 1) */
+  count?: number;
+  frequency: ItemFrequency;
+  /** Needed at night (head torch, bedding): should stay reachable with the bed made */
+  night?: boolean;
+  /** Must stay upright (cooler, water canister, gas cooker) */
+  upright?: boolean;
+  /** Soft and squeezable (clothes, bedding): fits any space with enough volume */
+  soft?: boolean;
+  /** Counts as built in when the project contains a product of this kind (core/products.ts) */
+  productKind?: "fridge" | "power" | "water";
+  enabled?: boolean;
 }

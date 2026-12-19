@@ -26,6 +26,9 @@ src/
     fasteners.ts, products.ts, materials.ts                                     Catalogues
     modes.ts, modeAnimation.ts   Day/night layouts and conversion animation
     buildGenerator.ts  Requirements → measured, scored and checked layout concepts (storage voxels, function checks)
+    storage.ts         Storage analysis: voxel classes (storage / open space / pockets), access and reach by day and
+                       night, compartments with packing boxes, unused cavities, heat map
+    inventory.ts       Inventory (things to take along) and packing them into the reachable storage
     everydayTest.ts    Everyday test: day/night/cooking/dog scenarios with rule-placed scale figures and checks
     advisor.ts         AI advisor: proposal format (operations), validation, apply to a copy, before/after figures
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
