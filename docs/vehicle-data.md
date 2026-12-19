@@ -65,3 +65,23 @@ platform EMP2/K9) very likely share the body, but their data is only used once i
 7. Lashing points: X/Y positions.
 
 Each entered value gets status MEASURED with a timestamp; geometry and collisions are recomputed immediately.
+
+## 5. Detailed 3D model (asset `proace-city-l2` v1.0)
+
+Source: `assets/vehicles/proace-city-l2/v1.0` (unchanged delivery, see its README). It is a **manual procedural
+reconstruction from photos and video**: no scan, no OEM CAD. The app keeps three kinds of values apart and shows
+them side by side (vehicle panel → "Maße nach Herkunft"):
+
+| Kind | Examples | Status |
+|---|---|---|
+| Manufacturer nominal (Toyota EU newsroom, price list) | floor length 2,167, width between arches 1,229, max width 1,630 (one sliding door), max height 1,200–1,270, rear opening 1,241/1,087 × 1,196, sliding door 675–759 × 1,072, wheelbase 2,975 | documented, not measured on this van |
+| Owner's approximations | local width ~1,400, between arches ~1,220, height ~1,250 | rough tape measure |
+| Model (visual estimate) | wall half-widths per height, pillars, pressed fields, roof bows ~1,080, ceiling 1,110–1,251, arch envelope y 368–1,164 × z 330, door angles 95°, sliding travel 780 mm | ESTIMATED |
+
+The model is scaled so that the datums match the nominal values (floor 2,167 and arch gap 1,229 exactly). Everything
+else is estimated. Known disagreement: the modelled sliding-door opening is narrower than the nominal 675–759 mm.
+Mounting holes in the model are illustrative and are **not** drilling positions. Service zones (wiring looms, vents,
+PDC control unit) are estimated positions and only produce warnings.
+
+Before cutting, drilling or any structural work, take real measurements and templates and have the work checked.
+Measured widths per height (`body.widthAtZ*`) shift the contour at that height; `cargo.maxHeight` shifts the ceiling.

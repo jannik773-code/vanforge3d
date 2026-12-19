@@ -46,7 +46,10 @@ test("WB2: wheel-arch cabinet takes the arch from the vehicle", async ({ page })
   await page.getByTestId("tb-workbench").click();
   await page.getByTestId("wb-type-wheelArchCabinet").click();
   await page.getByTestId("wb-fit").click();
-  await expect(page.getByTestId("wb-cutlist")).toContainText(/Kontur|contour/);
+  // The arch length now comes from the vehicle instead of the kit default (780 mm); whether the side panels need a
+  // notch depends on the arch length of the chosen collision model, so it is not asserted here
+  await expect(page.getByTestId("wb-p-archLength")).not.toHaveValue(/^780([.,]0)?$/);
+  await expect(page.getByTestId("wb-cutlist")).toContainText(/Radkasten|wheel arch/);
   await page.getByTestId("wb-insert").click();
   await expect(page.getByTestId("furniture-summary")).toBeVisible();
 });

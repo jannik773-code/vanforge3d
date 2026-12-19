@@ -7,6 +7,7 @@ import { SCENE_ROOT_ROTATION, SCENE_SCALE, snap, DEG2RAD, RAD2DEG, roundTo } fro
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { VehicleView } from "./VehicleView";
+import { RenderStats } from "./VehicleModel";
 import { NodesView } from "./NodesView";
 import { ModeAnimator } from "./ModeAnimator";
 import { cadToThree, objectRegistry, sceneRootRef, useRegistryVersion, worldToCad } from "./registry";
@@ -15,6 +16,7 @@ import { SketchLayer } from "./SketchLayer";
 import { FastenerPlacer } from "./FastenerPlacer";
 import { MmGrid } from "./MmGrid";
 import { FastenerBar, MeasureBar, PhotoBar, SketchPalette, VehicleControls } from "../ui/ViewportOverlays";
+import { TouchSelectionBar } from "../ui/MobileShell";
 import { MeasureTool } from "./MeasureTool";
 import { StorageOverlay } from "./StorageOverlay";
 import { Workshop } from "./workshop/Workshop";
@@ -32,6 +34,7 @@ import { PhotoRenderer } from "./render/PhotoRenderer";
 import { ContactShadows, SoftShadows } from "@react-three/drei";
 import { InteriorFill } from "./render/InteriorFill";
 import { CameraNav } from "./CameraNav";
+import { startupBudget, useDevice } from "../state/device";
 
 /**
  * Studio without the workshop: bright sky gradient and a floor with a visible horizon,
@@ -84,7 +87,7 @@ function StudioSky({ dark, groundY }: { dark: boolean; groundY: number }) {
   );
 }
 
-/** Kamera-Voreinstellungen in Fahrzeugkoordinaten (mm): Ziel = Laderaummitte */
+/** Camera presets in vehicle coordinates (mm): target = centre of the cargo space */
 function viewTarget(L: number, H: number) {
   return cadToThree({ x: 0, y: L / 2 + 300, z: H / 2 });
 }
@@ -93,21 +96,24 @@ function CameraRig({ L, H, sill }: { L: number; H: number; sill: number }) {
   const view = useStore((s) => s.ui.view);
   const nonce = useStore((s) => s.ui.viewNonce);
   const focusNonce = useStore((s) => s.ui.focusNonce);
-  const { camera, controls } = useThree();
+  const { camera, controls, size } = useThree();
+  // Portrait phone screens see much less sideways: step back (perspective) or zoom out (orthographic) to fit the van
+  const narrow = Math.min(1, Math.max(0.35, size.width / Math.max(1, size.height) / 1.25));
   useEffect(() => {
     const ctrl = controls as unknown as { target: Vector3; update: () => void } | null;
     const t = viewTarget(L, H);
     const d = 5.5;
+    const back = 1 / Math.sqrt(narrow);
     const pos: Record<string, Vector3> = {
-      persp: new Vector3(t.x + 3.2, t.y + 2.4, t.z + 3.6),
+      persp: new Vector3(t.x + 3.2 * back, t.y + 2.4 * back, t.z + 3.6 * back),
       top: new Vector3(t.x, t.y + d, t.z + 0.0001),
       left: new Vector3(t.x - d, t.y, t.z),
       right: new Vector3(t.x + d, t.y, t.z),
       front: new Vector3(t.x, t.y, t.z - d),
       rear: new Vector3(t.x, t.y, t.z + d),
       eye: cadToThree({ x: 0, y: -350, z: 1050 }),
-      // Außen in Stehhöhe (ca. 1,65 m über Boden), schräg von hinten rechts – wie ein Foto vom Stellplatz
-      outside: cadToThree({ x: 4300, y: -2600, z: 1650 - sill }),
+      // Outside at standing eye height (about 1.65 m above ground), from the rear right – like a photo at the pitch
+      outside: cadToThree({ x: 4300 * back, y: -2600 * back, z: 1650 - sill }),
     };
     let target = t;
     if (view === "eye") target = cadToThree({ x: 0, y: L, z: 800 });
@@ -115,7 +121,7 @@ function CameraRig({ L, H, sill }: { L: number; H: number; sill: number }) {
     camera.position.copy(pos[view]!);
     camera.up.set(0, 1, 0);
     if ("zoom" in camera && (camera as { isOrthographicCamera?: boolean }).isOrthographicCamera) {
-      (camera as unknown as { zoom: number; updateProjectionMatrix: () => void }).zoom = 180;
+      (camera as unknown as { zoom: number; updateProjectionMatrix: () => void }).zoom = 180 * narrow;
       (camera as unknown as { updateProjectionMatrix: () => void }).updateProjectionMatrix();
     }
     camera.lookAt(target);
@@ -123,8 +129,10 @@ function CameraRig({ L, H, sill }: { L: number; H: number; sill: number }) {
       ctrl.target.copy(target);
       ctrl.update();
     }
+    // the size only matters for the first framing, not on every resize
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, nonce, camera, controls, L, H, sill]);
-  // Fokus auf Auswahl
+  // Focus on the selection
   useEffect(() => {
     if (!focusNonce) return;
     const sel = useStore.getState().selection;
@@ -145,7 +153,7 @@ function CameraRig({ L, H, sill }: { L: number; H: number; sill: number }) {
   return null;
 }
 
-/** Nur Entwicklungsserver: Kamera für automatisierte Bildschirmfotos erreichbar machen. */
+/** Development server only: expose the camera for automated screenshots. */
 function DevHook() {
   const { camera, controls, gl, scene } = useThree();
   useEffect(() => {
@@ -182,7 +190,7 @@ function Animator() {
   return null;
 }
 
-/** Globale Schnittebene (wirkt auf alle Materialien, auch Fahrzeug) */
+/** Global section plane (affects all materials, the vehicle too) */
 function SectionPlane() {
   const section = useStore((s) => s.ui.section);
   const { gl } = useThree();
@@ -191,7 +199,7 @@ function SectionPlane() {
       gl.clippingPlanes = [];
       return;
     }
-    // CAD-Achse -> Three-Normal; behalten wird die Seite "kleiner als value" (bzw. größer bei flip)
+    // CAD axis -> Three normal; the side "less than value" is kept (greater when flipped)
     const n = section.axis === "x" ? new Vector3(-1, 0, 0) : section.axis === "y" ? new Vector3(0, 0, 1) : new Vector3(0, -1, 0);
     const p = cadToThree({ x: section.axis === "x" ? section.value : 0, y: section.axis === "y" ? section.value : 0, z: section.axis === "z" ? section.value : 0 });
     if (section.flip) n.negate();
@@ -212,10 +220,10 @@ function SelectionGizmo() {
   useRegistryVersion((s) => s.v);
   const primary = selection.length === 1 ? selection[0]! : null;
   const node = primary ? findNode(project, primary) : undefined;
-  // Gelenk-Unterbaugruppen werden über ihr Gelenk bewegt, nicht frei verschoben
+  // Joint sub-assemblies move through their joint, not freely
   if (!node || node.locked || measure || sketching) return null;
-  // Verschieben geschieht mit der rechten Maustaste direkt am Möbel; die linke Maustaste soll nichts
-  // verschieben, daher kein Verschiebe-Gizmo (nur der Dreh-Gizmo im Modus „Drehen“, T).
+  // Moving happens with the right mouse button (or a long press) directly on the furniture; the left button must
+  // not move anything, so there is no translate gizmo (only the rotate gizmo in "rotate" mode, T).
   if (mode === "translate") return null;
   if (node.type === "group" && node.joint) return null;
   const parentHasJoint = node.parentId ? project.nodes.some((n) => n.id === node.parentId && n.type === "group" && !!n.joint) : false;
@@ -248,13 +256,13 @@ function SelectionGizmo() {
   );
 }
 
-/** Ablage per Drag & Drop aus der Bibliothek: Strahl gegen den fertigen Boden */
+/** Drop from the library by drag and drop: ray against the finished floor */
 export const dropRef: { toCad: ((clientX: number, clientY: number) => { x: number; y: number; z: number } | null) | null } = { toCad: null };
 
 function DropBridge({ floorZ }: { floorZ: number }) {
   const { camera, gl } = useThree();
   useEffect(() => {
-    // Hilfsfunktion für automatisierte Oberflächentests: Bildschirmposition eines Knotens (Mitte des Hüllquaders)
+    // Helper for automated UI tests: screen position of a node (centre of its bounding box)
     (window as unknown as { __vanforgeScreenOf?: (id: string) => { x: number; y: number } | null }).__vanforgeScreenOf = (id) => {
       const o = objectRegistry.get(id);
       if (!o) return null;
@@ -310,13 +318,15 @@ export function Viewport() {
     return { xMin: -hw, xMax: hw, zMin: -(L + 900) * SCENE_SCALE, zMax: 0 };
   }, [W, L]);
   const sceneCenter = useMemo(() => cadToThree({ x: 0, y: van ? (van.y0 + van.y1) / 2 : L / 2, z: -sill }), [van, L, sill]);
-  // Bildschärfe automatisch anpassen, falls die Grafikkarte nicht hinterherkommt (Planung bleibt flüssig)
-  const [maxDpr, setMaxDpr] = useState(1.75);
-  // Software-Rendering (keine Grafikkarte): reduzierte Auflösung, damit Bedienung und Planung flüssig bleiben
+  // Lower the resolution automatically when the GPU cannot keep up (planning stays fluid); phones start lower
+  const [maxDpr, setMaxDpr] = useState(startupBudget.maxDpr);
+  // Software rendering (no GPU): reduced resolution so that interaction and planning stay fluid
   const [software, setSoftware] = useState(false);
   const qualityPref = useStore((s) => s.ui.renderQuality);
   const photo = useStore((s) => s.ui.photoRender);
-  const high = qualityPref === "high" || (qualityPref === "auto" && !software);
+  const high = qualityPref === "high" || (qualityPref === "auto" && !software && startupBudget.allowHigh);
+  const touch = useDevice((s) => s.touch);
+  const compact = useDevice((s) => s.compact);
   useEffect(() => useRenderInfo.setState({ high, software }), [high, software]);
   return (
     <div className="viewport" data-testid="viewport" onContextMenu={(e) => e.preventDefault()}>
@@ -324,21 +334,21 @@ export function Viewport() {
       <Canvas
         shadows
         dpr={software ? 0.6 : [1, maxDpr]}
-        gl={{ localClippingEnabled: true, antialias: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping }}
+        gl={{ localClippingEnabled: true, antialias: startupBudget.antialias, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping }}
         onCreated={({ gl }) => {
           // Software rendering (no GPU): workshop off by default so planning stays fluid
           try {
             const ctx = gl.getContext();
             const ext = ctx.getExtension("WEBGL_debug_renderer_info");
             const name = ext ? String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
-            // ?hq (nur Entwicklungsserver): volle Qualität für Bildschirmfotos
+            // ?hq (development server only): full quality for screenshots
             const hq = import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).has("hq");
             if (!hq && /swiftshader|llvmpipe|software|basic render/i.test(name)) {
               setSoftware(true);
               if (globalThis.localStorage?.getItem("vanforge.scenery") === null) useStore.setState((s) => ({ ui: { ...s.ui, scenery: false } }));
             }
           } catch {
-            /* ohne Erweiterung: Standard beibehalten */
+            /* without the extension: keep the default */
           }
         }}
         onPointerMissed={(e) => {
@@ -347,22 +357,24 @@ export function Viewport() {
       >
         <color attach="background" args={[bg]} />
         {ortho ? <OrthographicCamera makeDefault near={-100} far={100} zoom={180} /> : <PerspectiveCamera makeDefault fov={45} near={0.01} far={200} />}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={ortho} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
+        {/* Perspective wheel zoom is CameraNav's; on touch screens OrbitControls handles the pinch */}
+        <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={ortho || touch} mouseButtons={sketching ? { LEFT: -1 as unknown as MOUSE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE } : undefined} />
         <CameraRig L={L} H={H} sill={sill} />
         <CameraNav groundY={groundY} cargoFloorY={floorZ * SCENE_SCALE} roofY={H * SCENE_SCALE} footprint={footprint} />
         <Animator />
         <ModeAnimator />
         <DevHook />
+        <RenderStats />
         {high && !photo && <Effects interior={view === "eye"} night={night && !workshop} />}
         {high && <SoftShadows size={18} samples={10} focus={0.6} />}
         {photo && <PhotoRenderer />}
-        {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(1.75)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
+        {!software && <PerformanceMonitor onDecline={() => setMaxDpr(1)} onIncline={() => setMaxDpr(startupBudget.maxDpr)} flipflops={3} onFallback={() => setMaxDpr(1)} />}
         {!photo && (
           <>
             {/* Planning view: bright, shadow-free interior; a soft contact shadow still grounds the van */}
             <InteriorFill L={L} H={H} />
             {/* the workshop is lit completely shadow-free, without a contact shadow either */}
-            {!software && !workshop && <ContactShadows position={[sceneCenter.x, groundY + 0.004, sceneCenter.z]} scale={[3.2, 6.2]} resolution={512} blur={2.4} far={1.2} opacity={0.5} />}
+            {!software && !workshop && startupBudget.contactShadows && <ContactShadows position={[sceneCenter.x, groundY + 0.004, sceneCenter.z]} scale={[3.2, 6.2]} resolution={512} blur={2.4} far={1.2} opacity={0.5} />}
           </>
         )}
         <SectionPlane />
@@ -402,9 +414,11 @@ export function Viewport() {
           <FastenerPlacer />
         </group>
         <SelectionGizmo />
-        <GizmoHelper alignment="bottom-right" margin={[70, 70]} renderPriority={(high && !photo) || photo ? 2 : 1}>
-          <GizmoViewport axisColors={["#d9534f", "#3aa76d", "#2f6fe0"]} labels={["X", "Z", "−Y"]} labelColor="#fff" />
-        </GizmoHelper>
+        {!compact && (
+          <GizmoHelper alignment="bottom-right" margin={[70, 70]} renderPriority={(high && !photo) || photo ? 2 : 1}>
+            <GizmoViewport axisColors={["#d9534f", "#3aa76d", "#2f6fe0"]} labels={["X", "Z", "−Y"]} labelColor="#fff" />
+          </GizmoHelper>
+        )}
       </Canvas>
       <SketchPalette />
       <FastenerBar />
@@ -412,6 +426,7 @@ export function Viewport() {
       <EverydayPanel />
       <PreviewBar />
       {photo ? <PhotoBar /> : <VehicleControls />}
+      {compact && <TouchSelectionBar />}
       <div className="axis-legend">
         {tr("X → rechts (Schiebetür) · Y → vorne · Z → oben · Ursprung: Bodenblech an hinterer Ladekante, Fahrzeugmitte")}
       </div>

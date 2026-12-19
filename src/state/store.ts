@@ -11,10 +11,41 @@ import { stepsFor, animationLength } from "../core/modeAnimation";
 import { indexNodes } from "../core/transforms";
 import { modePlayback, type PlaybackItem } from "./modePlayback";
 import { tr } from "../core/i18n";
+import { startupBudget, useDevice } from "./device";
 
 export type PlanningTab = "weight" | "costs" | "versions" | "power" | "cut" | "registration" | "instructions" | "share";
 export type ViewPreset = "persp" | "top" | "left" | "right" | "front" | "rear" | "eye" | "outside";
-export type VehicleZoneToggle = "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers" | "openings" | "floor" | "exterior";
+export type VehicleZoneToggle =
+  | "roof"
+  | "wallLeft"
+  | "wallRight"
+  | "rear"
+  | "cab"
+  | "arches"
+  | "layers"
+  | "openings"
+  | "floor"
+  | "exterior"
+  // component groups of the detailed vehicle model
+  | "doorSlide"
+  | "doorRearLeft"
+  | "doorRearRight"
+  | "wiring"
+  | "roofRack";
+
+/**
+ * Vehicle model in the viewport. "browser": reduced reference model without outer skin (default, fast);
+ * "detailed": full reference model with outer skin, wheels and roof rack; "simple": the former procedural model.
+ * Only one of the two reference files is loaded at a time.
+ */
+export type VehicleModelPref = "browser" | "detailed" | "simple";
+
+/** Door opening 0 (closed) … 1 (fully open) as target of the door animation */
+export interface DoorTargets {
+  slide: number;
+  rearLeft: number;
+  rearRight: number;
+}
 
 export interface Animation {
   from: number;
@@ -56,6 +87,17 @@ export interface UiState {
   slideDoorOpen: boolean;
   /** Hecktüren (60/40): Zielzustand offen/zu */
   rearDoorOpen: boolean;
+  /**
+   * Continuous door targets (0 = closed, 1 = open). Kept in sync with slideDoorOpen/rearDoorOpen. A door counts as
+   * open for the collision check only at 1 (deliberately opened); partly open doors are checked as closed.
+   */
+  doors: DoorTargets;
+  /** Vehicle model shown in the viewport (remembered locally) */
+  vehicleModel: VehicleModelPref;
+  /** Reference points of the vehicle model (datums) with the scale check */
+  showDatums: boolean;
+  /** "Einbauraum": free contour at this height above the raw floor (mm), null = off */
+  spaceSliceZ: number | null;
   /** Kollisions- und Bewegungsprüfung an/aus (Bedienzustand, wird lokal gemerkt, nicht im Projekt) */
   collisionEnabled: boolean;
   /** Auszug-Editor: vorhandenes Möbel bearbeiten (Knoten-ID) bzw. mit gespeicherter Vorlage starten */
@@ -152,6 +194,14 @@ function readPref(key: string, fallback: boolean): boolean {
     return fallback;
   }
 }
+function readVehicleModelPref(): VehicleModelPref {
+  try {
+    const v = globalThis.localStorage?.getItem("vanforge.vehicleModel");
+    return v === "detailed" || v === "simple" ? v : "browser";
+  } catch {
+    return "browser";
+  }
+}
 function readQualityPref(): RenderQuality {
   try {
     const v = globalThis.localStorage?.getItem("vanforge.renderQuality");
@@ -169,7 +219,7 @@ function writePref(key: string, value: boolean) {
 }
 let toastId = 0;
 
-/** Ansichts-Einstellungen, die einen Neustart/Neuladen der Seite überleben (nicht Teil des Projekts). */
+/** View settings that survive a restart or page reload (not part of the project). */
 const VIEW_PREFS_KEY = "vanforge.viewPrefs";
 const VIEW_PREF_FIELDS = ["showDimensions", "hidden", "xray", "expert", "bodyTransparency"] as const;
 type ViewPrefs = Partial<Pick<UiState, (typeof VIEW_PREF_FIELDS)[number]>>;
@@ -189,8 +239,15 @@ function readViewPrefs(): ViewPrefs {
 }
 const viewPrefs = readViewPrefs();
 
+/** Fresh start (no autosave): an empty project planned against the body contour of the reference model */
+function startProject(): Project {
+  const p = createProject();
+  p.vehicle.bodyModel = "contour";
+  return p;
+}
+
 export const useStore = create<State>((set, get) => ({
-  project: createProject(),
+  project: startProject(),
   past: [],
   future: [],
   selection: [],
@@ -209,7 +266,8 @@ export const useStore = create<State>((set, get) => ({
     measureMode: false,
     measureStart: null,
     measureLines: [],
-    showDimensions: true,
+    // Phones: the dimension labels would cover most of the small view
+    showDimensions: !useDevice.getState().compact,
     section: { enabled: false, axis: "y", value: 1000, flip: false },
     leftTab: "library",
     dialog: null,
@@ -221,8 +279,12 @@ export const useStore = create<State>((set, get) => ({
     bodyTransparency: 80,
     slideDoorOpen: false,
     rearDoorOpen: false,
+    doors: { slide: 0, rearLeft: 0, rearRight: 0 },
+    vehicleModel: readVehicleModelPref(),
+    showDatums: false,
+    spaceSliceZ: null,
     collisionEnabled: readPref("vanforge.collisionEnabled", true),
-    scenery: readPref("vanforge.scenery", true),
+    scenery: readPref("vanforge.scenery", startupBudget.workshopDefault),
     windowsOpen: false,
     modeSplit: readPref("vanforge.modeSplit", false),
     chatOpen: readPref("vanforge.chatOpen", false),
@@ -242,7 +304,7 @@ export const useStore = create<State>((set, get) => ({
     sharedView: false,
     ...viewPrefs,
     hidden: {
-      ...{ roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false, exterior: false },
+      ...{ roof: true, wallLeft: false, wallRight: false, rear: false, cab: false, arches: false, layers: false, openings: false, floor: false, exterior: false, doorSlide: false, doorRearLeft: false, doorRearRight: false, wiring: false, roofRack: false },
       ...(viewPrefs.hidden ?? {}),
     },
   },
@@ -367,6 +429,21 @@ export const useStore = create<State>((set, get) => ({
     if (patch.storageHeatmap !== undefined) writePref("vanforge.storageHeatmap", patch.storageHeatmap);
     if (patch.storageItems !== undefined) writePref("vanforge.storageItems", patch.storageItems);
     if (patch.modeSplit !== undefined) writePref("vanforge.modeSplit", patch.modeSplit);
+    if (patch.vehicleModel !== undefined) {
+      try {
+        globalThis.localStorage?.setItem("vanforge.vehicleModel", patch.vehicleModel);
+      } catch {
+        /* storage unavailable: the setting lasts for this session only */
+      }
+    }
+    // Door toggles and continuous door targets describe the same state
+    const cur = get().ui.doors;
+    if (patch.doors) {
+      patch = { ...patch, slideDoorOpen: patch.doors.slide > 0.5, rearDoorOpen: patch.doors.rearLeft > 0.5 || patch.doors.rearRight > 0.5 };
+    } else if (patch.slideDoorOpen !== undefined || patch.rearDoorOpen !== undefined) {
+      const rear = patch.rearDoorOpen === undefined ? null : patch.rearDoorOpen ? 1 : 0;
+      patch = { ...patch, doors: { slide: patch.slideDoorOpen === undefined ? cur.slide : patch.slideDoorOpen ? 1 : 0, rearLeft: rear ?? cur.rearLeft, rearRight: rear ?? cur.rearRight } };
+    }
     if (patch.renderQuality !== undefined) {
       try {
         globalThis.localStorage?.setItem("vanforge.renderQuality", patch.renderQuality);

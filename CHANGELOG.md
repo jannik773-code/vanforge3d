@@ -11,6 +11,22 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 - **Delete build-out presets and edit their texts.** Each preset in the library now has ✎ (edit title and
   description) and 🗑 (remove from the list). Changes are stored locally in the app, not in project files;
   "restore deleted presets" at the bottom of the list and "Originaltext" in the edit form undo them.
+- **Detailed Toyota Proace City L2 model** (reconstruction from photos/video, not a scan or OEM CAD) replaces the
+  simplified van: browser quality by default, "Detail" with outer skin as option, simple model as fallback.
+  Component groups (walls, roof, rear, sliding door, rear doors, arches, cab, wiring, roof rack, outer skin) can be
+  hidden one by one; floor and wheel arches stay visible. Doors open with their animation (sliders 0–100 %).
+  Datum markers check the scale (1,229 mm between the arches, 2,167 mm floor length), a slice shows the space at a
+  chosen height, a table lists the narrowest/typical/widest width per height, and the selection panel shows the
+  distance to the walls and the roof. New projects collide against the model contour (pillars, pressed wall fields,
+  roof bows, arches); wiring and vent zones give warnings; pull-outs that only open with the doors open are flagged.
+  Measured widths per height correct the contour. All model values are marked as estimated.
+- **Phone and tablet use (touch).** On a phone the browser version switches to a compact layout: the 3D view fills
+  the screen, library, properties and a menu with all tools open as bottom sheets, and a bar for the selection offers
+  rotate 90°, duplicate, focus, delete and a height switch. Gestures: one finger turns the view, two fingers zoom and
+  pan, a tap selects, press and hold then drag moves furniture or pulls a drawer (with the height switch: up and
+  down). Phones render at a lower pixel ratio without post-processing and contact shadow, start without the workshop
+  hall and the dimension labels, and the portrait view steps back so the whole van fits. Added to the home screen
+  (Safari: Share → Add to Home Screen) the app opens full screen with its own icon.
 - **Build manual with step-by-step assembly** (Planning → "Bauanleitung"). Every piece of furniture gets numbered
   positions and an assembly order in stages (base, frame, sides, dividers, back, shelves, top, fittings, drawers,
   fronts, handles, cushions, appliances). A player shows the exploded view with position balloons and then each

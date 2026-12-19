@@ -4,8 +4,9 @@ import { need } from "./resolve";
 import type { ResolvedMeasurement } from "./types";
 import { worstStatus } from "./types";
 import { tr } from "../core/i18n";
+import { buildContour, ceilingCells, liningBands, minCeiling, wallCells, widthAtHeight, type BodyContour, type WidthRow } from "./contour";
 
-export type VehicleSolidKind = "body" | "wheelarch" | "seat" | "opening" | "layer";
+export type VehicleSolidKind = "body" | "wheelarch" | "seat" | "opening" | "layer" | "service";
 export type VehicleZone = "floor" | "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers";
 
 /** Quaderförmiger Fahrzeug-Festkörper in Fahrzeugkoordinaten (mm). */
@@ -33,6 +34,8 @@ export interface VehicleSolid {
   layerPart?: "batten" | "infill";
   /** Maserrichtung (0 = X, 1 = Y), sonst aus der Verlegerichtung der Schicht */
   grain?: 0 | 1;
+  /** Door leaf in its current state (closed or deliberately opened): only checked along motion paths */
+  doorLeaf?: "rear" | "slide";
 }
 
 export interface UsableSpace {
@@ -46,6 +49,8 @@ export interface UsableSpace {
   ceilingBuildUp: number;
   /** Einfluss der unsicheren Geometrie auf die Breite/Höhe (±mm) */
   uncertainty: number;
+  /** Contour model only: free width per height after wall build-up (narrowest, typical, widest) */
+  widthByHeight?: WidthRow[];
 }
 
 export interface VehicleGeometry {
@@ -55,7 +60,43 @@ export interface VehicleGeometry {
   partitionY: number;
   /** roofW = lichte Breite am Dach (zwischen den Dacheinzügen) */
   dims: { W: number; Wa: number; H: number; L: number; roofW?: number };
+  /** Which body model the collision solids come from */
+  bodyModel: BodyModel;
+  /** Calibrated body contour (contour model only) */
+  contour?: BodyContour;
 }
+
+/**
+ * Collision model of the body. "nominal": boxes from the published dimensions (walls at the maximum width).
+ * "contour": walls, roof, crossbows and wheel housings follow the reference model (estimated, calibratable).
+ */
+export type BodyModel = "nominal" | "contour";
+
+export interface GeometryOptions {
+  bodyModel?: BodyModel;
+  /**
+   * Door states for the motion check. Without this option no door leaves are added (legacy behaviour).
+   * A door counts as open only when it is fully and deliberately opened; anything else is checked as closed.
+   */
+  doors?: { slideOpen: boolean; rearOpen: boolean };
+}
+
+/** Body model actually used for a project: the contour exists for the L2 reference van only. */
+export function bodyModelOf(p: { vehicle: { variant: "L1" | "L2"; bodyModel?: BodyModel | undefined } }): BodyModel {
+  return p.vehicle.bodyModel === "contour" && p.vehicle.variant === "L2" ? "contour" : "nominal";
+}
+
+/** Rear door leaves of the reference model (hinge axis, leaf width, opening angle). Estimated, not OEM kinematics. */
+export const REAR_DOORS = {
+  hingeX: 706,
+  hingeY: -47,
+  leftWidth: 811,
+  rightWidth: 594,
+  openDeg: 95,
+  thickness: 80,
+  z0: -205,
+  z1: 1245,
+} as const;
 
 const SHELL = 40; // Darstellungsstärke der Blechhaut nach außen (kein Maß des Fahrzeugs)
 
@@ -152,7 +193,9 @@ export function layerThickness(layers: BuildLayer[], zone: BuildLayer["zone"]): 
   return layers.filter((l) => l.enabled && l.zone === zone).reduce((s, l) => s + l.thickness, 0);
 }
 
-export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layers: BuildLayer[]): VehicleGeometry {
+export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layers: BuildLayer[], opts: GeometryOptions = {}): VehicleGeometry {
+  const bodyModel: BodyModel = opts.bodyModel ?? "nominal";
+  const contour = bodyModel === "contour" ? buildContour(ms) : undefined;
   const W = need(ms, "cargo.maxWidth");
   const Wa = need(ms, "cargo.widthBetweenArches");
   const H = need(ms, "cargo.maxHeight");
@@ -165,9 +208,19 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const rWt = need(ms, "door.rearWidthTop");
   const rH = need(ms, "door.rearHeight");
   const rDepth = need(ms, "door.rearPillarDepth");
-  const aLen = need(ms, "arch.length");
-  const aH = need(ms, "arch.height");
-  const aC = need(ms, "arch.centerY");
+  let aLen = need(ms, "arch.length");
+  let aH = need(ms, "arch.height");
+  let aC = need(ms, "arch.centerY");
+  if (contour) {
+    // Contour model: wheel housings as modelled (estimated) unless they were measured
+    const wl = contour.wheelhouse.left;
+    const wr = contour.wheelhouse.right;
+    const y0 = Math.min(wl.min.y, wr.min.y);
+    const y1 = Math.max(wl.max.y, wr.max.y);
+    if (!ms.get("arch.length")?.overridden) aLen = { ...aLen, v: y1 - y0 };
+    if (!ms.get("arch.centerY")?.overridden) aC = { ...aC, v: (y0 + y1) / 2 };
+    if (!ms.get("arch.height")?.overridden) aH = { ...aH, v: Math.max(wl.max.z, wr.max.z) };
+  }
   const taperZ = need(ms, "body.wallTaperStartZ");
   const roofW = need(ms, "body.roofWidth");
   const bP = need(ms, "body.bPillarDepth");
@@ -184,21 +237,52 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   // Boden (Z=0 per Definition; Sicken/Bodenwellen UNBEKANNT)
   s.push({ ...box("floor", tr("Laderaumboden (eben vereinfacht)"), "body", "floor", { x: -hw - SHELL, y: -SHELL, z: -SHELL }, { x: hw + SHELL, y: cabEnd, z: 0 }, worstStatus(W.s, L.s, "ABGELEITET"), 0), support: true });
 
+  // Contour model: the body follows the reference model instead of flat walls at the maximum width
+  const contourStatus: VerificationStatus = contour && contour.correction.every((c) => c !== 0) ? "GEMESSEN" : "GESCHAETZT";
+  const contourTol = contourStatus === "GEMESSEN" ? 5 : 25;
+  if (contour) {
+    const yMax = L.v;
+    const outer = (x: number) => Math.max(hw, x) + SHELL;
+    wallCells(contour, contour.left, 10, 0, yMax).forEach((c, i) => {
+      s.push(box(`wall-left-c${i}`, tr("Seitenwand links (Kontur)"), "body", "wallLeft", { x: -outer(c.x), y: c.y0, z: c.z0 }, { x: -c.x, y: c.y1, z: c.z1 }, contourStatus, contourTol));
+    });
+    wallCells(contour, contour.rightOpen, 10, 0, yMax).forEach((c, i) => {
+      s.push(box(`wall-right-c${i}`, tr("Seitenwand rechts (Kontur)"), "body", "wallRight", { x: c.x, y: c.y0, z: c.z0 }, { x: outer(c.x), y: c.y1, z: c.z1 }, contourStatus, contourTol));
+    });
+    ceilingCells(contour).forEach((c, i) => {
+      const y0 = Math.max(0, c.y0);
+      const y1 = Math.min(yMax, c.y1);
+      if (y1 - y0 < 1) return;
+      s.push(box(`roof-c${i}`, tr("Dach mit Spriegeln (Kontur)"), "body", "roof", { x: c.x0, y: y0, z: c.z }, { x: c.x1, y: y1, z: Math.max(H.v, c.z) + SHELL }, contourStatus, contourTol));
+    });
+    // Service parts: wiring looms, pressure relief vents, parking sensor control unit (access must stay free)
+    for (const z of contour.service) {
+      s.push(box(`service-${z.id}`, tr(z.label), "service", z.min.x < 0 ? "wallLeft" : "wallRight", z.min, z.max, "GESCHAETZT", 30));
+    }
+    if (opts.doors && !opts.doors.slideOpen) {
+      // Closed sliding door: its inner panel closes the opening
+      const leaf = contour.slideDoor.map((col, i) => col.map((v, h) => (contour.rightOpen[i]![h] === null ? v : null)));
+      wallCells(contour, leaf, 10, 0, yMax).forEach((c, i) => {
+        s.push({ ...box(`door-slide-c${i}`, tr("Schiebetür (geschlossen)"), "body", "wallRight", { x: c.x, y: c.y0, z: c.z0 }, { x: outer(c.x), y: c.y1, z: c.z1 }, "GESCHAETZT", 30), doorLeaf: "slide" });
+      });
+    }
+  }
+
   // Dach
-  s.push(box("roof", tr("Dach (Innenhöhe max.)"), "body", "roof", { x: -hw - SHELL, y: -SHELL, z: H.v }, { x: hw + SHELL, y: cabEnd, z: H.v + SHELL }, H.s, H.tol));
+  if (!contour) s.push(box("roof", tr("Dach (Innenhöhe max.)"), "body", "roof", { x: -hw - SHELL, y: -SHELL, z: H.v }, { x: hw + SHELL, y: cabEnd, z: H.v + SHELL }, H.s, H.tol));
 
   // Linke Wand (geschlossen) bis Beginn Dacheinzug, durchgehend bis zur Kabine (keine Trennwand)
   const wallStatus = worstStatus(W.s, "ABGELEITET");
-  s.push(box("wall-left", tr("Seitenwand links"), "body", "wallLeft", { x: -hw - SHELL, y: 0, z: 0 }, { x: -hw, y: L.v, z: zTaper }, wallStatus, 30));
+  if (!contour) s.push(box("wall-left", tr("Seitenwand links"), "body", "wallLeft", { x: -hw - SHELL, y: 0, z: 0 }, { x: -hw, y: L.v, z: zTaper }, wallStatus, 30));
 
   // Rechte Wand mit Schiebetüröffnung
   const d1 = Math.min(dFront.v, L.v);
   const d0 = Math.max(0, d1 - dW.v);
   const doorStatus = worstStatus(dW.s, dFront.s);
   const doorTol = Math.max(dW.tol, dFront.tol);
-  if (d0 > 0) s.push(box("wall-right-rear", tr("Seitenwand rechts (hinter Schiebetür)"), "body", "wallRight", { x: hw, y: 0, z: 0 }, { x: hw + SHELL, y: d0, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
-  if (dH.v < zTaper) s.push(box("wall-right-top", tr("Seitenwand rechts (über Schiebetür)"), "body", "wallRight", { x: hw, y: d0, z: dH.v }, { x: hw + SHELL, y: d1, z: zTaper }, worstStatus(wallStatus, dH.s, doorStatus), doorTol));
-  if (d1 < L.v) s.push(box("wall-right-front", tr("Seitenwand rechts (vor Schiebetür)"), "body", "wallRight", { x: hw, y: d1, z: 0 }, { x: hw + SHELL, y: L.v, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
+  if (!contour && d0 > 0) s.push(box("wall-right-rear", tr("Seitenwand rechts (hinter Schiebetür)"), "body", "wallRight", { x: hw, y: 0, z: 0 }, { x: hw + SHELL, y: d0, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
+  if (!contour && dH.v < zTaper) s.push(box("wall-right-top", tr("Seitenwand rechts (über Schiebetür)"), "body", "wallRight", { x: hw, y: d0, z: dH.v }, { x: hw + SHELL, y: d1, z: zTaper }, worstStatus(wallStatus, dH.s, doorStatus), doorTol));
+  if (!contour && d1 < L.v) s.push(box("wall-right-front", tr("Seitenwand rechts (vor Schiebetür)"), "body", "wallRight", { x: hw, y: d1, z: 0 }, { x: hw + SHELL, y: L.v, z: zTaper }, worstStatus(wallStatus, doorStatus), doorTol));
 
   // Freihaltezone Schiebetür (Einstieg)
   s.push(box("opening-side", tr("Freihaltezone Schiebetür rechts"), "opening", "wallRight", { x: hw - 300, y: d0, z: 0 }, { x: hw, y: d1, z: dH.v }, doorStatus, doorTol));
@@ -207,7 +291,10 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const inset = Math.max(0, (W.v - roofW.v) / 2);
   const rise = H.v - zTaper;
   const slope = Math.hypot(inset, rise);
-  if (slope > 1) {
+  if (!contour && opts.doors && !opts.doors.slideOpen) {
+    s.push({ ...box("door-slide", tr("Schiebetür (geschlossen)"), "body", "wallRight", { x: hw, y: d0, z: 0 }, { x: hw + SHELL, y: d1, z: dH.v }, doorStatus, doorTol), doorLeaf: "slide" });
+  }
+  if (!contour && slope > 1) {
     const taperStatus = worstStatus(taperZ.s, roofW.s);
     const taperTol = Math.max(taperZ.tol, roofW.tol);
     // rechts: Normale nach außen (+x/+z), Richtung nach oben/innen
@@ -232,6 +319,24 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   s.push(box("rear-pillar-left", tr("Heckpfosten links"), "body", "rear", { x: -hw, y: 0, z: 0 }, { x: -rWb.v / 2, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
   s.push(box("rear-pillar-right", tr("Heckpfosten rechts"), "body", "rear", { x: rWb.v / 2, y: 0, z: 0 }, { x: hw, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
   if (rH.v < H.v) s.push(box("rear-header", tr("Heckquerträger oben"), "body", "rear", { x: -hw, y: 0, z: rH.v }, { x: hw, y: rDepth.v, z: H.v }, worstStatus(rH.s, rDepth.s), rDepth.tol));
+  if (opts.doors) {
+    const D = REAR_DOORS;
+    if (!opts.doors.rearOpen) {
+      // Closed rear doors: a pull-out cannot leave the van at the back
+      s.push({ ...box("door-rear-closed", tr("Hecktüren (geschlossen)"), "body", "rear", { x: -D.hingeX, y: D.hingeY - D.thickness / 2 - 20, z: D.z0 }, { x: D.hingeX, y: -20, z: D.z1 }, "GESCHAETZT", 20), doorLeaf: "rear" });
+    } else {
+      // Opened leaves (estimated angle): they stand beside the opening behind the van
+      const a = (D.openDeg * Math.PI) / 180;
+      for (const side of [-1, 1] as const) {
+        const width = side < 0 ? D.leftWidth : D.rightWidth;
+        // closed direction from the hinge toward the centre, rotated outward/backward by the opening angle
+        const dir = new Vector3(-side * Math.cos(a), -Math.sin(a), 0);
+        const n = new Vector3(-dir.y, dir.x, 0);
+        const o = new Vector3(side * D.hingeX, D.hingeY, D.z0).addScaledVector(n, -D.thickness / 2);
+        s.push({ ...basisBox(side < 0 ? "door-rear-left-open" : "door-rear-right-open", side < 0 ? tr("Hecktür links (geöffnet)") : tr("Hecktür rechts (geöffnet)"), "rear", { x: o.x, y: o.y, z: o.z }, dir, n, new Vector3(0, 0, 1), { x: width, y: D.thickness, z: D.z1 - D.z0 }, "GESCHAETZT", 50), doorLeaf: "rear" });
+      }
+    }
+  }
   s.push(box("opening-rear", tr("Hecköffnung (Möbel dürfen nicht über Y=0 hinausragen)"), "opening", "rear", { x: -rWb.v / 2, y: -400, z: 0 }, { x: rWb.v / 2, y: 0, z: rH.v }, worstStatus(rWb.s, rWt.s, rH.s), 0));
 
   // Verbleibende Struktur nach entfernter Trennwand: B-Säule links (rechts ist sie Teil des Türrahmens)
@@ -257,7 +362,9 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const ceilT = layerThickness(layers, "ceiling");
   const archT = layerThickness(layers, "wheelarch");
   // Bodenfläche wie zugeschnitten: Radkästen ausgespart, zwischen den Heckpfosten bis zur Ladekante
-  const floorRects = floorOutline({ hw, L: L.v, rDepth: rDepth.v, rearHalf: rWb.v / 2, archHalf: Wa.v / 2, ay0, ay1 });
+  // Contour model: floor boards end at the lowest wall bulge instead of the maximum width
+  const floorHw = contour ? Math.min(hw, ...[contour.left, contour.rightOpen].map((g) => liningBands(contour, g, rDepth.v, L.v - 20, 0, Math.max(50, floorT), 1000).reduce((m, b) => Math.min(m, b.x), hw))) : hw;
+  const floorRects = floorOutline({ hw: floorHw, L: L.v, rDepth: rDepth.v, rearHalf: rWb.v / 2, archHalf: Wa.v / 2, ay0, ay1 });
   let z = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "floor")) {
     const bt = l.battens && l.thickness > 0 ? l.battens : null;
@@ -293,6 +400,22 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
         s.push({ ...box(`layer-${l.id}-up-${key}`, `${label} oben: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: split }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, layerUpper: true });
       } else s.push({ ...box(`layer-${l.id}-${key}`, `${label}: ${l.label}`, "layer", "layers", { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, "ABGELEITET", 0), layerId: l.id, ...(split !== null && z0 >= split - 1 ? { layerUpper: true } : {}) });
     };
+    if (contour) {
+      // Contour model: panels rest on the innermost points of each wall section, banded by height
+      const top = (minCeiling(contour, -hw, hw, rDepth.v, L.v) ?? H.v) - 1;
+      const banded = (key: string, label: string, side: -1 | 1, grid: (number | null)[][], y0: number, y1: number, z0: number) => {
+        liningBands(contour, grid, y0, y1, z0, top).forEach((b, k) => {
+          const xi = b.x - w;
+          wallPanel(`${key}-b${k}`, label, side < 0 ? -xi : xi - t, side < 0 ? -xi + t : xi, y0, y1, b.z0, b.z1);
+        });
+      };
+      banded("L", tr("Schicht links"), -1, contour.left, rDepth.v, L.v - 20, floorT);
+      banded("R", tr("Schicht rechts"), 1, contour.rightOpen, rDepth.v, Math.max(rDepth.v, d0), floorT);
+      banded("top-R", tr("Schicht rechts über Schiebetür"), 1, contour.rightOpen, Math.max(rDepth.v, d0), d1, dH.v);
+      if (d1 < L.v - 20) banded("front-R", tr("Schicht rechts vor Schiebetür"), 1, contour.rightOpen, d1, L.v - 20, floorT);
+      w += t;
+      continue;
+    }
     wallPanel("L", tr("Schicht links"), -hw + w, -hw + w + t, rDepth.v, L.v - 20, floorT, zTaper);
     // rechts: hinter der Schiebetür, über der Türöffnung und davor
     wallPanel("R", tr("Schicht rechts"), hw - w - t, hw - w, rDepth.v, Math.max(rDepth.v, d0), floorT, zTaper);
@@ -312,9 +435,12 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     }
     w += t;
   }
+  // Contour model: the ceiling lining hangs below the crossbows, as wide as the wall lining allows up there
+  const ceilZ = contour ? (minCeiling(contour, -600, 600, rDepth.v, L.v) ?? H.v) : H.v;
+  const ceilHalf = contour ? Math.min(...[contour.left, contour.rightOpen].map((g) => liningBands(contour, g, rDepth.v, L.v - 20, ceilZ - 60, ceilZ).reduce((m, b) => Math.min(m, b.x), hw))) - wallT : roofW.v / 2;
   let c = 0;
   for (const l of layers.filter((x) => x.enabled && x.zone === "ceiling")) {
-    s.push({ ...box(`layer-${l.id}`, tr("Schicht: {0}", tr(l.label)), "layer", "layers", { x: -roofW.v / 2, y: rDepth.v, z: H.v - c - l.thickness }, { x: roofW.v / 2, y: L.v, z: H.v - c }, "ABGELEITET", 0), layerId: l.id });
+    s.push({ ...box(`layer-${l.id}`, tr("Schicht: {0}", tr(l.label)), "layer", "layers", { x: -ceilHalf, y: rDepth.v, z: ceilZ - c - l.thickness }, { x: ceilHalf, y: L.v, z: ceilZ - c }, "ABGELEITET", 0), layerId: l.id });
     c += l.thickness;
   }
   if (archT > 0) {
@@ -325,18 +451,20 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     s.push({ ...box("layer-arch-R", tr("Radkastenverkleidung rechts"), "layer", "layers", { x: Wa.v / 2 - archT, y: ay0 - archT, z: floorT }, { x: Wa.v / 2, y: ay1 + archT, z: aH.v + archT }, archStatus, archTol), ...lid });
   }
 
+  const widthByHeight = contour ? [100, 250, 450, 600, 800, 1000].map((zz) => widthAtHeight(contour, zz, wallT, rDepth.v, L.v - 20)) : undefined;
   const usable: UsableSpace = {
     finishedFloorZ: floorT,
     floorBuildUp: floorT,
     wallBuildUp: wallT,
     ceilingBuildUp: ceilT,
-    clearHeight: H.v - floorT - ceilT,
-    clearWidthMax: W.v - 2 * wallT,
+    clearHeight: (contour ? ceilZ : H.v) - floorT - ceilT,
+    clearWidthMax: contour ? Math.max(...widthByHeight!.map((r) => r.min ?? 0)) : W.v - 2 * wallT,
     clearWidthBetweenArches: Wa.v - 2 * archT,
     cargoLength: L.v,
-    uncertainty: Math.max(W.tol, H.tol, archTol),
+    uncertainty: contour ? Math.max(contourTol, archTol) : Math.max(W.tol, H.tol, archTol),
+    ...(widthByHeight ? { widthByHeight } : {}),
   };
-  return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v, roofW: Math.min(W.v, roofW.v) } };
+  return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v, roofW: Math.min(W.v, roofW.v) }, bodyModel, ...(contour ? { contour } : {}) };
 }
 
 /** Standard-Lattung der Bodenunterkonstruktion: Fichte 40 mm breit, Achsabstand höchstens 400 mm. */

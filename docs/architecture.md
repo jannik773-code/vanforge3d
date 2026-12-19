@@ -31,19 +31,25 @@ src/
     inventory.ts       Inventory (things to take along) and packing them into the reachable storage
     everydayTest.ts    Everyday test: day/night/cooking/dog scenarios with rule-placed scale figures and checks
     advisor.ts         AI advisor: proposal format (operations), validation, apply to a copy, before/after figures
+    touch.ts           Touch rules: long press vs. swipe, compact (phone) layout, render budget per device
     sketch.ts, share.ts, aiContext.ts, drawerTemplates.ts, units.ts, ids.ts
   vehicle/     Vehicle definition (data/*.json), resolution incl. calibration, collision geometry
+    contour.ts         Body contour of the L2 model (data/proace-city-l2-contour.json): widths per height,
+                       calibration by measured widths, conservative stepped wall/roof cells, lining bands
+    modelParts.ts      Component groups, door nodes and clip times of the glTF vehicle asset
+  assets/vehicle/      Runtime GLBs (meshopt) built from assets/vehicles/<id>/<version> + manifest.json
   examples/    Example project, build presets, presets as generator candidates (concepts.ts), layout composer from kit furniture (composer.ts)
-  state/       zustand store, undo/redo, derived analysis, animation playback
+  state/       zustand store, undo/redo, derived analysis, animation playback, device.ts (touch, compact layout, sheets)
   viewport/    React Three Fiber scene: vehicle and interior rendering, interaction, workshop/ (hall around the van)
     render/            HDRI lighting, post-processing (quality levels), path-traced photo render
     materialLook.ts    Procedural finishes; photoTextures.ts adds photographed CC0 scans (src/assets/textures)
-  ui/          Toolbar, side panels, dialogs, editors
+  ui/          Toolbar, side panels, dialogs, editors; MobileShell.tsx = phone layout (app bar, bottom sheets, nav)
   io/          File access (Tauri commands or browser APIs), PDF, Gemini client
 src-tauri/     Rust shell: atomic save with backup, autosave rotation, file dialogs
 tests/         Vitest unit tests (one file per core module or feature)
 e2e/           Playwright acceptance tests (A, C, D, F, G and feature tests)
-scripts/       Build scripts (browser single file, Windows)
+scripts/       Build scripts (browser single file, Windows, vehicle asset + contour extraction)
+assets/        Versioned source assets, kept unchanged (vehicles/proace-city-l2/v1.0: GLB, .blend, spec)
 docs/          Documentation; docs/images holds screenshots written by the e2e tests
 ```
 
@@ -54,6 +60,14 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
 - `src/core` must not import from `ui`, `viewport`, `state` or `io`.
 - Rendering-only geometry (`viewport/VanModel.tsx`, `CargoInterior.tsx`, `vanShape.ts`) never feeds collision.
   Collision uses `src/vehicle/geometry.ts` only.
+- The glTF vehicle (`viewport/VehicleModel.tsx`) is rendering only. Its body shape reaches collision solely through
+  the extracted contour file (`scripts/extract-vehicle-contour.mjs` → `src/vehicle/data/proace-city-l2-contour.json`),
+  turned into conservative boxes by `vehicle/contour.ts`. Never use the glTF bounding box or raw meshes as a collider.
+  Re-run both scripts when the source asset version changes; `tests/vehicleModel.test.ts` checks hashes and datums.
+- Only one vehicle variant (browser or detailed) is loaded at a time; switching disposes the previous one. Animated
+  doors, component groups and node names must stay separate meshes (no merging).
+- `vehicle.bodyModel` (optional) selects `nominal` (old boxes, default for existing files and presets) or `contour`
+  (new projects). Closed doors collide; a door counts as open only at 100 % (deliberate state).
 - `core/wallCladding.ts` (`wallFields`) and `viewport/CargoInterior.tsx` use the same wall-field formula: keep them in
   sync.
 - New project-file fields must be **optional** so older files stay valid without a schema bump. A breaking change needs
@@ -71,3 +85,6 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
 - Texture scans are CC0 only; add them with `scripts/import-textures.py` and list them in
   `src/assets/textures/README.md`.
 - Every vehicle dimension has a status and a source in `src/vehicle/data/*.json`; estimated values are shown in orange.
+- Touch screens: a finger never needs a key. Every keyboard or right-button action needs a touch path (long press,
+  the selection bar or the menu sheet). The phone layout (`useDevice().compact`) renders the same panels inside bottom
+  sheets instead of a second set of editors.

@@ -10,7 +10,7 @@ import { setPanelCut } from "../core/project";
 import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
 import { buildWallCladding, claddingMaterial, gluedWallDepth, type CladdingMode } from "../core/wallCladding";
 import { applyFeltInlayCladding, type FeltInlayOptions } from "../core/claddingPresets";
-import { buildVehicleGeometry } from "../vehicle/geometry";
+import { bodyModelOf, buildVehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
 import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
@@ -28,7 +28,7 @@ function vehicleNow() {
   const p = st().project;
   try {
     const measurements = resolveMeasurements(getDefinition(p.vehicle.definitionId), p.vehicle.variant, p.vehicle.overrides);
-    return { measurements, geometry: buildVehicleGeometry(measurements, p.layers) };
+    return { measurements, geometry: buildVehicleGeometry(measurements, p.layers, { bodyModel: bodyModelOf(p) }) };
   } catch (e) {
     st().toast("error", tr("Fahrzeuggeometrie nicht verfügbar: {0}", (e as Error).message));
     return null;
@@ -55,7 +55,10 @@ async function confirmDiscard(): Promise<boolean> {
 export const actions = {
   async newProject() {
     if (!(await confirmDiscard())) return;
-    st().replaceProject(createProject(), null);
+    // New projects plan against the body contour of the reference model; presets keep the nominal boxes
+    const p = createProject();
+    p.vehicle.bodyModel = "contour";
+    st().replaceProject(p, null);
     clearAutosave();
   },
   /** Loads a preset: asks first if something is built already; the previous state stays reachable with undo (Ctrl+Z). */

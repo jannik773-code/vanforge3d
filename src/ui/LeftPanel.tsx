@@ -1,3 +1,4 @@
+import { useDevice } from "../state/device";
 import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
 import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
@@ -18,6 +19,7 @@ import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
 import { ensureFloorSupport } from "../core/floorBuild";
 import { DEFAULT_BATTENS } from "../vehicle/geometry";
+import { VehicleModelPanel } from "./VehicleModelPanel";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 import { numberLocale, tr } from "../core/i18n";
 import { FURNITURE_TYPES, furnitureType } from "../core/furnitureKit";
@@ -156,7 +158,11 @@ function LibButton({ it }: { it: LibItem }) {
       draggable
       data-testid={`lib-${it.key}`}
       onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
-      onClick={() => it.run()}
+      onClick={() => {
+        it.run();
+        // Phone: show the new part instead of the library sheet
+        useDevice.getState().setSheet(null);
+      }}
       title={tr(it.hint)}
     >
       <span>{tr(it.label)}</span>
@@ -558,6 +564,7 @@ function VehicleTab() {
         </label>
         <p className="hint">{tr("Schiebetür rechts · Trennwand entfernt · Koordinaten: {0}", tr(def.coordinateSystem))}</p>
       </div>
+      <VehicleModelPanel />
       <div className="seg">
         <button className={filter === "geo" ? "active" : ""} onClick={() => setFilter("geo")}>{tr("Geometrie")}</button>
         <button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>{tr("Zu messen")}</button>

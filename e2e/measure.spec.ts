@@ -33,9 +33,10 @@ test("M1: Zollstock – two clicks draw a measuring line that stays until remove
   await page.mouse.move(c.x, c.y, { steps: 3 });
   await page.waitForTimeout(400);
   await page.mouse.click(c.x, c.y);
-  await page.mouse.move(c.x + 160, c.y + 40, { steps: 5 });
+  // Second point on the right wheel arch (the contour wall shell is thinner than the old nominal wall box)
+  await page.mouse.move(c.x + 120, c.y + 40, { steps: 5 });
   await expect(page.getByTestId("measure-live")).toBeVisible();
-  await page.mouse.click(c.x + 160, c.y + 40);
+  await page.mouse.click(c.x + 120, c.y + 40);
   await expect(page.getByTestId("measure-count")).toHaveText("1 Messlinie");
   await expect(page.getByTestId("measure-label")).toHaveCount(1);
   await expect(page.getByTestId("measure-label")).toContainText("mm");
