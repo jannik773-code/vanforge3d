@@ -12,7 +12,7 @@ The user interface is in German.
 |---|---|
 | Windows | [Releases](https://github.com/jannik773-code/vanforge3d/releases): `*_Update.exe` (small) or `*_Vollversion.exe` (offline, bundles WebView2) or `.msi` |
 | macOS | [Releases](https://github.com/jannik773-code/vanforge3d/releases): universal `.dmg` (Apple Silicon + Intel, unsigned, see [docs/building.md](docs/building.md#macos)) |
-| Browser | `VanForge3D.html` from the same release: open it by double-click in Chrome, Edge or Opera GX. Online copy: [claude.ai artifact](https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh) |
+| Browser | `VanForge3D-Browser.zip` from the same release: unpack it and open `VanForge3D.html` by double-click in Chrome, Edge or Opera GX (keep the `vehicles` folder next to it). Online copy: [claude.ai artifact](https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh) |
 
 Tagged releases (`v0.2.0`, …) are stable. The `nightly` pre-release is rebuilt on every push to `main`.
 
@@ -38,7 +38,7 @@ npm run tauri:dev    # desktop window
 npm run typecheck
 npm test             # unit tests (Vitest)
 npm run e2e          # end-to-end tests (Playwright, needs Chrome; set CHROME_PATH if needed)
-npm run build:web    # single-file browser build -> dist-web/VanForge3D.html
+npm run build:web    # browser build -> dist-web/VanForge3D.html + dist-web/vehicles/
 npm run build:pages  # website for Cloudflare Pages -> dist-pages/ (docs/website.md)
 cargo test --manifest-path src-tauri/Cargo.toml
 ```

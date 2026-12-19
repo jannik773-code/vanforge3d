@@ -56,7 +56,9 @@ jobs:
         with:
           retention-days: 2
           name: VanForge3D-Browser
-          path: dist-web/VanForge3D.html
+          path: |
+            dist-web/VanForge3D.html
+            dist-web/vehicles/
       - name: Prepare release
         if: env.RELEASE_TAG != ''
         env:
@@ -66,7 +68,10 @@ jobs:
         if: env.RELEASE_TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/release-upload.sh "$RELEASE_TAG" browser dist-web/VanForge3D.html
+        # HTML file plus the vehicles/ folder it loads the models from
+        run: |
+          (cd dist-web && zip -r -q VanForge3D-Browser.zip VanForge3D.html vehicles)
+          bash .github/scripts/release-upload.sh "$RELEASE_TAG" browser dist-web/VanForge3D-Browser.zip
 
   windows:
     needs: test

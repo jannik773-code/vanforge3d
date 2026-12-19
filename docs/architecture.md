@@ -48,7 +48,7 @@ src/
 src-tauri/     Rust shell: atomic save with backup, autosave rotation, file dialogs
 tests/         Vitest unit tests (one file per core module or feature)
 e2e/           Playwright acceptance tests (A, C, D, F, G and feature tests)
-scripts/       Build scripts (browser single file, Windows, vehicle asset + contour extraction)
+scripts/       Build scripts (browser build + vehicle packs, Windows, vehicle asset + contour extraction)
 assets/        Versioned source assets, kept unchanged (vehicles/proace-city-l2/v1.0: GLB, .blend, spec)
 docs/          Documentation; docs/images holds screenshots written by the e2e tests
 ```

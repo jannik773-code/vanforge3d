@@ -4,10 +4,12 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import browserUrl from "../assets/vehicle/proace-city-l2-browser.glb?url";
 import detailedUrl from "../assets/vehicle/proace-city-l2-detailed.glb?url";
+import { base64ToArrayBuffer, isAssetPackUrl, loadAssetPack } from "./assetPack";
 
 /**
  * Loads the vehicle reference model (assets/vehicles/proace-city-l2, compressed runtime copy in
- * src/assets/vehicle). Only one variant is kept in memory: loading the other one disposes the first.
+ * src/assets/vehicle; the browser build loads it from vehicles/*.js next to the HTML file). Only one variant is kept
+ * in memory: loading the other one disposes the first.
  * Rendering only: collision uses src/vehicle/geometry.ts and the contour extracted from the same model.
  */
 export type AssetVariant = "browser" | "detailed";
@@ -56,30 +58,26 @@ function buildBvhLater(scene: Group) {
   setTimeout(step, 0);
 }
 
-/**
- * Decodes a base64 data URL without fetch(). The single-file browser build inlines the GLBs as data URLs, and the
- * claude.ai artifact sandbox blocks fetch() even for data: URLs ("Failed to fetch").
- */
-export function dataUrlToArrayBuffer(url: string): ArrayBuffer {
-  const comma = url.indexOf(",");
-  const bin = atob(url.slice(comma + 1));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out.buffer;
+type Gltf = Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
+
+function parseGltf(loader: GLTFLoader, data: ArrayBuffer) {
+  return new Promise<Gltf>((resolve, reject) => {
+    try {
+      loader.parse(data, "", resolve, reject);
+    } catch (e) {
+      reject(e instanceof Error ? e : new Error(String(e)));
+    }
+  });
 }
 
-function loadGltf(loader: GLTFLoader, url: string) {
-  if (!url.startsWith("data:")) return loader.loadAsync(url);
-  return new Promise<Awaited<ReturnType<GLTFLoader["loadAsync"]>>>((resolve, reject) => {
-    // Let the UI show "loading" before the synchronous decode
-    setTimeout(() => {
-      try {
-        loader.parse(dataUrlToArrayBuffer(url), "", resolve, reject);
-      } catch (e) {
-        reject(e instanceof Error ? e : new Error(String(e)));
-      }
-    }, 0);
-  });
+/**
+ * Desktop build: binary GLB by URL. Browser build: the GLB comes from an asset pack next to the HTML file (see
+ * assetPack.ts), because file:// and the claude.ai artifact sandbox block fetch().
+ */
+async function loadGltf(loader: GLTFLoader, url: string): Promise<Gltf> {
+  if (isAssetPackUrl(url)) return parseGltf(loader, await loadAssetPack(url));
+  if (url.startsWith("data:")) return parseGltf(loader, base64ToArrayBuffer(url.slice(url.indexOf(",") + 1)));
+  return loader.loadAsync(url);
 }
 
 export function loadVehicleAsset(variant: AssetVariant): Promise<VehicleAsset> {

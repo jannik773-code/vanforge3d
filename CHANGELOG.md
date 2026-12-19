@@ -7,6 +7,11 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ## [Unreleased]
 
+### Changed
+- **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;
+  the models sit in a `vehicles` folder next to it and load only when shown. Releases ship both as
+  `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
+
 ### Added
 - **Website build for Cloudflare Pages.** `npm run build:pages` produces the site (`index.html` plus headers); a
   `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on

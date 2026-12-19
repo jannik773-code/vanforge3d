@@ -5,7 +5,7 @@
 | Trigger | What happens |
 |---|---|
 | Pull request | Typecheck, unit tests, browser build; Windows and Mac builds; small artifacts only (kept 2 days) |
-| Push to `main` | Same builds; all installers and `VanForge3D.html` replace the assets of the `nightly` pre-release |
+| Push to `main` | Same builds; all installers and `VanForge3D-Browser.zip` replace the assets of the `nightly` pre-release |
 | Tag `v*` (e.g. `v0.2.0`) | Same builds; a versioned GitHub release with all installers is created |
 | Manual (`workflow_dispatch`) | Like a push to `main` |
 
@@ -56,10 +56,18 @@ Local build: `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and
 
 ## Browser build
 
-`npm run build:web` writes `dist-web/VanForge3D.html`: one file with everything embedded, works offline by
-double-click. In Chromium browsers saving uses the File System Access API (Ctrl+S writes to the same file); elsewhere
+`npm run build:web` writes `dist-web/VanForge3D.html` (the app with code, styles, textures embedded) and
+`dist-web/vehicles/` (the vehicle models). Both together work offline by double-click; releases ship them as
+`VanForge3D-Browser.zip`.
+
+Vehicle models are not inlined: `scripts/vite-vehicle-packs.mjs` turns every `*.glb?url` import into an asset pack
+`vehicles/<name>.js`, a script that stores the base64 GLB in a global table. `src/viewport/assetPack.ts` loads a
+pack with a `<script>` tag only when the model is shown, because `fetch()` fails from `file://` and in the claude.ai
+artifact sandbox. Without the folder the app shows the simplified van and says which file is missing. The build
+fails if `VanForge3D.html` exceeds 16 MiB (per-file limit of the online copy) and warns above 12 MiB. The desktop
+build keeps binary GLBs. In Chromium browsers saving uses the File System Access API (Ctrl+S writes to the same file); elsewhere
 it downloads. Autosave and templates live in the browser's `localStorage`. Inside an iframe (claude.ai artifact) a
 custom confirm dialog replaces `window.confirm` and downloads go through the artifact's download capability.
 
-`npm run build:pages` wraps the same file as a website for Cloudflare Pages (`dist-pages/index.html`), see
+`npm run build:pages` wraps the same files as a website for Cloudflare Pages (`dist-pages/index.html`), see
 [website.md](website.md).

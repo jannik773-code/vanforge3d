@@ -2,16 +2,18 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { viteSingleFile } from "vite-plugin-singlefile";
 import { fileURLToPath } from "node:url";
+import { vehiclePacks } from "./scripts/vite-vehicle-packs.mjs";
 
 const stub = fileURLToPath(new URL("./src/io/jspdf-optional-stub.ts", import.meta.url));
 
-// Tauri erwartet einen festen Port und kein automatisches Öffnen eines Browsers.
-// `vite build --mode web` (npm run build:web) erzeugt die Browser-Version als EINE Datei
-// (dist-web/index.html -> VanForge3D.html): per Doppelklick offline nutzbar oder auf einem Webserver.
+// Tauri expects a fixed port and no automatically opened browser.
+// `vite build --mode web` (npm run build:web) builds the browser version: one HTML file
+// (dist-web/index.html -> VanForge3D.html) plus the vehicle models in dist-web/vehicles/ (loaded on demand, see
+// scripts/vite-vehicle-packs.mjs). Works offline by double-click or on a web server.
 export default defineConfig(({ mode }) => {
   const web = mode === "web";
   return {
-    plugins: web ? [react(), viteSingleFile()] : [react()],
+    plugins: web ? [vehiclePacks(), react(), viteSingleFile()] : [react()],
     clearScreen: false,
     resolve: {
       alias: {
