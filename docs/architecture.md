@@ -68,8 +68,13 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
   doors, component groups and node names must stay separate meshes (no merging).
 - `vehicle.bodyModel` (optional) selects `nominal` (old boxes, default for existing files and presets) or `contour`
   (new projects). Closed doors collide; a door counts as open only at 100 % (deliberate state).
-- `core/wallCladding.ts` (`wallFields`) and `viewport/CargoInterior.tsx` use the same wall-field formula: keep them in
-  sync.
+- Wall lining never assumes a flat wall: cladding builders ask `core/wallSurface.ts` (via `wallSurfaceFor`). With a
+  body contour it detects the stamped recesses (cells ≥ 45 mm deeper than the steel within 400 mm) and rests every
+  flat piece on the innermost steel of its area (contour samples and collision walls); without one it falls back to
+  the flat nominal wall with the estimated `wallFields`. A new vehicle gets fitted cladding by shipping a contour grid
+  and listing its variant in `hasReferenceContour`.
+- `core/wallCladding.ts` (`wallFields`) and `viewport/CargoInterior.tsx` use the same estimated wall-field formula for
+  flat walls: keep them in sync.
 - New project-file fields must be **optional** so older files stay valid without a schema bump. A breaking change needs
   a new schema version and a migration in `serialization.ts`.
 - UI text is written in German and wrapped in `tr()` from `src/core/i18n`; the English text goes into

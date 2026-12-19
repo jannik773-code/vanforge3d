@@ -11,6 +11,10 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 - **Website build for Cloudflare Pages.** `npm run build:pages` produces the site (`index.html` plus headers); a
   `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on
   `main` don't reach the website before a release. See `docs/website.md`.
+- **Wall cladding fits the wall.** The felt + wood inlay preset, "clad wall fields" and "clad whole side walls" now
+  follow the actual wall of the van model instead of a flat wall: the inlays sit in the detected recesses, felt and
+  Armaflex hug pillars, rims and the roof taper, nothing floats in front of the wall or reaches into the body.
+  Service covers grow over vents and connectors behind them. Vans without a model contour keep the estimated fields.
 - **Delete build-out presets and edit their texts.** Each preset in the library now has ✎ (edit title and
   description) and 🗑 (remove from the list). Changes are stored locally in the app, not in project files;
   "restore deleted presets" at the bottom of the list and "Originaltext" in the edit form undo them.

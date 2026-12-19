@@ -8,7 +8,7 @@ import { findProduct } from "../core/products";
 import { rectInfo, toUV, type Sketch } from "../core/sketch";
 import { setPanelCut } from "../core/project";
 import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
-import { buildWallCladding, claddingMaterial, gluedWallDepth, type CladdingMode } from "../core/wallCladding";
+import { buildWallCladding, claddingMaterial, gluedWallDepth, wallSurfaceFor, type CladdingMode } from "../core/wallCladding";
 import { applyFeltInlayCladding, type FeltInlayOptions } from "../core/claddingPresets";
 import { bodyModelOf, buildVehicleGeometry } from "../vehicle/geometry";
 import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
@@ -173,7 +173,7 @@ export const actions = {
     let count = 0;
     st().commit(mode === "fields" ? tr("Blechfelder verkleiden") : tr("Seitenwände verkleiden"), (d) => {
       const { materialId, thickness } = claddingMaterial(d);
-      const panels = buildWallCladding(geo.geometry, geo.measurements, mode, thickness, 5, gluedWallDepth(d, geo.geometry));
+      const panels = buildWallCladding(geo.geometry, geo.measurements, mode, thickness, 5, gluedWallDepth(d, geo.geometry), wallSurfaceFor(d, geo.geometry, geo.measurements));
       if (!panels.length) return;
       gid = newId("g");
       d.nodes.push({ id: gid, type: "group", name: mode === "fields" ? tr("Verkleidung Blechfelder") : tr("Wandverkleidung (Zuschnitt)"), parentId: null, transform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } }, visible: true, locked: false });
