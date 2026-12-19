@@ -3,7 +3,7 @@ name: Publish website
 # The public website (Cloudflare Pages) deploys the `release` branch, not `main`, so experimental merges don't go
 # live. This workflow moves `release` to a stable version:
 # - Tag v* (stable GitHub release): `release` follows the tag automatically.
-# - Manual run: publish any tag, branch or commit, e.g. `main` for a hotfix or an older tag to roll back.
+# - Manual run: publish any tag, branch or commit (default `main`), or an older tag to roll back.
 # Cloudflare Pages builds and deploys every push to `release` by itself (see docs/website.md).
 on:
   push:
@@ -13,7 +13,7 @@ on:
       ref:
         description: "Tag, branch or commit to publish (empty = newest v* tag)"
         required: false
-        default: ""
+        default: "main"
 
 permissions:
   contents: write
@@ -46,6 +46,11 @@ jobs:
             sha="$(git rev-parse "$ref^{commit}")"
           else
             echo "::error::Unknown tag, branch or commit: $ref"; exit 1
+          fi
+          # Versions from before the website setup can't be built for Cloudflare
+          if ! git show "$sha:package.json" | grep -q '"build:pages"'; then
+            echo "::error::$ref predates the website setup (no build:pages script); publish main or a newer tag"
+            exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Publishing $ref ($sha)"
