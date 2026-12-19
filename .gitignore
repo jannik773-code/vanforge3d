@@ -7,3 +7,4 @@ playwright-report
 *.log
 dist-web
 browser/
+dist-pages

@@ -39,6 +39,7 @@ npm run typecheck
 npm test             # unit tests (Vitest)
 npm run e2e          # end-to-end tests (Playwright, needs Chrome; set CHROME_PATH if needed)
 npm run build:web    # single-file browser build -> dist-web/VanForge3D.html
+npm run build:pages  # website for Cloudflare Pages -> dist-pages/ (docs/website.md)
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
