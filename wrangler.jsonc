@@ -1,0 +1,9 @@
+// Cloudflare Workers config: serves the website build (dist-pages/) as static assets, no Worker code.
+// Cloudflare runs `npm run build:pages` and then `npx wrangler deploy`; see docs/website.md.
+{
+  "name": "vanforge3d",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist-pages"
+  }
+}

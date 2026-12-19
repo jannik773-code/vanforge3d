@@ -13,7 +13,7 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
 
 ### Added
-- **Website build for Cloudflare Pages.** `npm run build:pages` produces the site (`index.html` plus headers); a
+- **Website build for Cloudflare (Pages or Workers static assets).** `npm run build:pages` produces the site (`index.html` plus headers); a
   `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on
   `main` don't reach the website before a release. See `docs/website.md`.
 - **Wall cladding fits the wall.** The felt + wood inlay preset, "clad wall fields" and "clad whole side walls" now
