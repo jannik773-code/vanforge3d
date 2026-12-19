@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to VanForge 3D are documented here.
+All notable changes to VanForge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). While the version is `0.x`, minor versions may change the UI freely,
 but project files (`.vanforge`, schema version 1) stay backward compatible.
@@ -8,9 +8,13 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Changed
-- **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;
+- **The app is now called VanForge** (without "3D") and has a logo: cube + VAN**FORGE** word mark in the toolbar,
+  slogan "Plan it. Build it. Live it." in the info dialog, new app, taskbar and home-screen icons. Browser files
+  are now `VanForge.html` and `VanForge-Browser.zip`; project files and saved settings keep working. On Windows
+  the new installer installs "VanForge" next to an existing "VanForge 3D", which can be uninstalled afterwards.
+- **Vehicle models load separately in the browser version.** `VanForge.html` shrinks from about 16 MiB to 8 MiB;
   the models sit in a `vehicles` folder next to it and load only when shown. Releases ship both as
-  `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
+  `VanForge-Browser.zip`. Without the folder the simplified van is shown with a hint.
 
 ### Added
 - **Website build for Cloudflare Pages.** `npm run build:pages` produces the site (`index.html` plus headers); a

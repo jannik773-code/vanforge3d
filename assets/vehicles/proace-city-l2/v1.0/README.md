@@ -1,10 +1,10 @@
-# Toyota Proace City L2 — VanForge3D Asset v1.0
+# Toyota Proace City L2 — VanForge Asset v1.0
 
 **Zweck:** planungsorientiertes Fahrzeug-Mesh für den konkreten weißen Proace City aus den bereitgestellten Fotos und dem Video. 29 Bildansichten und ein ca. 53 Sekunden langes Video (27 herausgelöste Kontrollbilder) dienten als visuelle Referenz. Es wurde ein separates, editierbares Blender-Modell erstellt; keine Fotogrammetrie oder vermessene Punktwolke.
 
 ## Öffnen
 - Blender 4.3+: `Proace_City_L2_Editable.blend` öffnen. Im Outliner sind die 16 Elementgruppen organisiert; bei Bedarf Dach, rechte Außen-/Innenwand und Türen ausblenden. Die Collections und Mesh-Namen sind bewusst beschreibend. Frame 1: geschlossen. Frame 25: offene Hecktüren und Schiebetür. Frame 49: geschlossen.
-- GLB: in einem glTF-2.0-Viewer, Blender oder VanForge3D mit GLTFLoader/entsprechender Bibliothek importieren. Y-up, Meter. Die Version Detailed enthält die gesamte Außenhaut einschließlich Dachträgern. Planning und Browser sind für Innenraum und interaktive Planung gedacht.
+- GLB: in einem glTF-2.0-Viewer, Blender oder VanForge mit GLTFLoader/entsprechender Bibliothek importieren. Y-up, Meter. Die Version Detailed enthält die gesamte Außenhaut einschließlich Dachträgern. Planning und Browser sind für Innenraum und interaktive Planung gedacht.
 - Claude: ZIP plus `CLAUDE_INTEGRATION.md` als Arbeitsauftrag verwenden. Die Dateien werden als neue Assets übergeben, der vorhandene VanForge-Quellcode wurde nicht geändert.
 - Rebuild: `blender -b --python build_model.py -- ./Rebuild`. Der Builder exportiert GLB und Blender-Datei und erzeugt drei Workbench-Vorschauen. `optimize_browser.py` reduziert die Planungsvariante für das interaktive Rendering; ggf. Dateipfade laut Kopfkommentar angeben.
 

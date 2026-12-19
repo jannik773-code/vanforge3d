@@ -131,7 +131,7 @@ class Writer {
       const w = this.doc.internal.pageSize.getWidth();
       const h = this.doc.internal.pageSize.getHeight();
       this.doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(130, 136, 145);
-      this.doc.text(pdfSafe(tr("{0} · VanForge 3D", title)), this.left, h - 8);
+      this.doc.text(pdfSafe(tr("{0} · VanForge", title)), this.left, h - 8);
       this.doc.text(tr("Seite {0} / {1}", i, n), w - this.left, h - 8, { align: "right" });
     }
   }
@@ -227,7 +227,7 @@ export function cutPlanSection(w: Writer, plan: CutPlan, title = tr("Zuschnittli
 export function cutPlanPdf(plan: CutPlan, projectName: string): Blob {
   const w = new Writer();
   w.h1(tr("Zuschnitt: {0}", projectName));
-  w.p(tr("Erstellt am {0} mit VanForge 3D.", new Date().toLocaleDateString(numberLocale())), { color: [100, 105, 115] });
+  w.p(tr("Erstellt am {0} mit VanForge.", new Date().toLocaleDateString(numberLocale())), { color: [100, 105, 115] });
   cutPlanSection(w, plan);
   w.footer(tr("Zuschnitt {0}", projectName));
   return w.doc.output("blob");
@@ -324,7 +324,7 @@ function furnitureSection(w: Writer, project: Project) {
 export function instructionsPdf(d: InstructionsInput): Blob {
   const w = new Writer();
   w.h1(d.project ? tr("Ausbauhandbuch: {0}", d.projectName) : tr("Bauanleitung: {0}", d.projectName));
-  w.p(tr("{0} · erstellt am {1} mit VanForge 3D", d.vehicle, new Date().toLocaleDateString(numberLocale())), { color: [100, 105, 115] });
+  w.p(tr("{0} · erstellt am {1} mit VanForge", d.vehicle, new Date().toLocaleDateString(numberLocale())), { color: [100, 105, 115] });
   w.p(tr("Alle Mengen von Kleinteilen sind Schätzungen. Fahrzeugmaße mit Status GESCHÄTZT vor dem Zuschnitt am Fahrzeug messen. Diese Anleitung ersetzt keine fachgerechte Elektroinstallation und keine technische Abnahme."), { size: 8.5, color: [140, 90, 10] });
 
   w.h2(tr("Überblick"));

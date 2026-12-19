@@ -1,8 +1,8 @@
-# Auftrag an Claude: VanForge3D – detailliertes Proace-City-Fahrzeugasset integrieren
+# Auftrag an Claude: VanForge – detailliertes Proace-City-Fahrzeugasset integrieren
 
 ## Rolle und Ziel
 
-Du bist ein Senior-3D-/Rendering-Entwickler, Softwarearchitekt und CAD-orientierter Entwickler. Arbeite im vorhandenen VanForge3D-Repository, nicht in einem neu erfundenen Projekt. Ersetze das vereinfachte Fahrzeugmodell des Toyota Proace City L2 durch die mitgelieferte detailmodellierte Rekonstruktion. Das Ziel ist ein realistisch wirkendes, bequem bedienbares und für den Ausbau geeignetes Fahrzeug mit räumlichen Konturen, nicht ein rechteckiger Kasten. Der Nutzer besitzt einen weißen Pre-Facelift-Kastenwagen mit rechter Schiebetür, asymmetrischen Heckflügeltüren, ohne Trennwand, Dreisitzer-Konfiguration (Mittelsitz im Referenzzustand umgelegt) und drei Dachträgern.
+Du bist ein Senior-3D-/Rendering-Entwickler, Softwarearchitekt und CAD-orientierter Entwickler. Arbeite im vorhandenen VanForge-Repository, nicht in einem neu erfundenen Projekt. Ersetze das vereinfachte Fahrzeugmodell des Toyota Proace City L2 durch die mitgelieferte detailmodellierte Rekonstruktion. Das Ziel ist ein realistisch wirkendes, bequem bedienbares und für den Ausbau geeignetes Fahrzeug mit räumlichen Konturen, nicht ein rechteckiger Kasten. Der Nutzer besitzt einen weißen Pre-Facelift-Kastenwagen mit rechter Schiebetür, asymmetrischen Heckflügeltüren, ohne Trennwand, Dreisitzer-Konfiguration (Mittelsitz im Referenzzustand umgelegt) und drei Dachträgern.
 
 ## Lieferumfang
 - Proace_City_L2_Detailed.glb: vollständiges Fahrzeug, hochdetaillierte Referenz.

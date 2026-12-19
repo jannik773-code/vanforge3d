@@ -242,7 +242,7 @@ export function GeminiChat() {
     setPartial("");
     const ac = new AbortController();
     abortRef.current = ac;
-    const base = withContext ? tr("{0}\n\nAKTUELLER AUSBAU (live aus VanForge 3D, Stand jetzt):\n{1}", AI_SYSTEM_PROMPT, context) : AI_SYSTEM_PROMPT;
+    const base = withContext ? tr("{0}\n\nAKTUELLER AUSBAU (live aus VanForge, Stand jetzt):\n{1}", AI_SYSTEM_PROMPT, context) : AI_SYSTEM_PROMPT;
     const system = withContext && advisor ? `${base}\n\n${advisorInstructions(project)}` : base;
     let got = "";
     try {
@@ -297,7 +297,7 @@ export function GeminiChat() {
 
       {isEmbedded() && (
         <div className="chat-embedded" data-testid="chat-embedded-note">
-          {tr("Hinweis: In der Online-Version auf claude.ai blockiert die Seite Verbindungen zu anderen Diensten – der Chat kann Gemini hier nicht erreichen. In der heruntergeladenen Datei VanForge3D.html (und in der Desktop-App) funktioniert er.")}
+          {tr("Hinweis: In der Online-Version auf claude.ai blockiert die Seite Verbindungen zu anderen Diensten – der Chat kann Gemini hier nicht erreichen. In der heruntergeladenen Datei VanForge.html (und in der Desktop-App) funktioniert er.")}
         </div>
       )}
       {settingsOpen && (

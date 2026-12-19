@@ -37,5 +37,5 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![save_project, load_project, write_text_file, write_binary_file, write_autosave])
         .run(tauri::generate_context!())
-        .expect("VanForge 3D konnte nicht gestartet werden");
+        .expect("VanForge konnte nicht gestartet werden");
 }

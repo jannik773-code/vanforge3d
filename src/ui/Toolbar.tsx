@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Logo } from "./Logo";
 import {
   Archive,
   Bot,
@@ -166,15 +167,8 @@ export function Toolbar() {
     <header className="toolbar" role="toolbar">
       {/* ------------------------------------------------ row 1: app bar */}
       <div className="tb-row app-row">
-        <div className="brand" title={tr("VanForge 3D – Camper-Ausbauplaner")}>
-          <span className="brand-mark" aria-hidden>
-            <svg viewBox="0 0 24 24" width="18" height="18">
-              <path d="M3 16V9.5C3 8.1 4.1 7 5.5 7H15l3.6 3.4c.3.3.7.4 1.1.5l1.3.2V16h-1.6a2.4 2.4 0 0 0-4.8 0H9.4a2.4 2.4 0 0 0-4.8 0H3Z" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="brand-name">
-            VanForge <b>3D</b>
-          </span>
+        <div className="brand">
+          <Logo title={tr("VanForge – Camper-Ausbauplaner")} />
         </div>
         <div className="tb-group">
           <Btn label={tr("Neu")} icon={<FilePlus {...I} />} iconOnly title={tr("Neues Projekt (Strg+N)")} onClick={actions.newProject} />
@@ -247,7 +241,7 @@ export function Toolbar() {
             ))}
           </select>
           <Btn label={ui.expert ? tr("Expertenmodus") : tr("Einfacher Modus")} icon={<SlidersHorizontal {...I} />} iconOnly title={tr("{0} – klicken zum Wechseln", ui.expert ? tr("Expertenmodus") : tr("Einfacher Modus"))} active={ui.expert} onClick={() => setUi({ expert: !ui.expert })} testId="tb-mode" />
-          <Btn label={tr("Info")} icon={<Info {...I} />} iconOnly title={tr("Über VanForge 3D, Koordinatensystem, Hinweise")} onClick={() => setUi({ dialog: "about" })} />
+          <Btn label={tr("Info")} icon={<Info {...I} />} iconOnly title={tr("Über VanForge, Koordinatensystem, Hinweise")} onClick={() => setUi({ dialog: "about" })} />
           <select className="tb-select narrow" value={getLang()} title={tr("Sprache der Oberfläche (lädt die App neu, der aktuelle Stand bleibt erhalten)")} onChange={(e) => void actions.switchLanguage(e.target.value as Lang)} data-testid="tb-lang">
             {LANGUAGES.map((l) => (
               <option key={l.id} value={l.id}>

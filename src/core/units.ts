@@ -1,6 +1,6 @@
 import { numberLocale } from "./i18n";
 /**
- * Einheiten und Koordinatensystem von VanForge 3D.
+ * Einheiten und Koordinatensystem von VanForge.
  *
  * Interne konstruktive Einheit: Millimeter (mm).
  * Fahrzeug-Koordinatensystem (rechtshändig):

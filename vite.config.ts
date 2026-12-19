@@ -8,7 +8,7 @@ const stub = fileURLToPath(new URL("./src/io/jspdf-optional-stub.ts", import.met
 
 // Tauri expects a fixed port and no automatically opened browser.
 // `vite build --mode web` (npm run build:web) builds the browser version: one HTML file
-// (dist-web/index.html -> VanForge3D.html) plus the vehicle models in dist-web/vehicles/ (loaded on demand, see
+// (dist-web/index.html -> VanForge.html) plus the vehicle models in dist-web/vehicles/ (loaded on demand, see
 // scripts/vite-vehicle-packs.mjs). Works offline by double-click or on a web server.
 export default defineConfig(({ mode }) => {
   const web = mode === "web";
