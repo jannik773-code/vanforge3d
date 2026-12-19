@@ -14,7 +14,7 @@ execSync("node scripts/build-web.mjs", { stdio: "inherit" });
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-copyFileSync("dist-web/VanForge3D.html", join(OUT, "index.html"));
+copyFileSync("dist-web/VanForge.html", join(OUT, "index.html"));
 cpSync("dist-web/vehicles", join(OUT, "vehicles"), { recursive: true });
 for (const name of readdirSync(STATIC)) {
   if (name === "README.md") continue;

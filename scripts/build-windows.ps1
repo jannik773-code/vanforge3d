@@ -1,4 +1,4 @@
-# VanForge 3D - reproducible Windows build
+# VanForge - reproducible Windows build
 # Prerequisites (once):
 #   1. Node.js 22 LTS          https://nodejs.org
 #   2. Rust (rustup, stable)   https://rustup.rs   (toolchain x86_64-pc-windows-msvc)

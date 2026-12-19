@@ -177,7 +177,7 @@ describe("Share via link", () => {
     const p = buildPresetProject("laengssofa");
     p.planning = { weight: { axleFrontMaxKg: 1250 }, registration: { fixed: true } };
     const code = await encodeShare(p);
-    const url = shareUrl("https://example.org/VanForge3D.html#alt", code);
+    const url = shareUrl("https://example.org/VanForge.html#alt", code);
     expect(url).toMatch(/#vf-[A-Za-z0-9-]+$/);
     const back = await decodeShare(extractShareCode(url)!);
     expect(back.nodes.length).toBe(p.nodes.length);

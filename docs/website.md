@@ -28,7 +28,7 @@ them.
 
 | File | Source |
 |---|---|
-| `index.html` | `dist-web/VanForge3D.html` (the app, everything except vehicle models embedded) |
+| `index.html` | `dist-web/VanForge.html` (the app, everything except vehicle models embedded) |
 | `vehicles/*.js` | `dist-web/vehicles/`: vehicle models, loaded when needed |
 | `_headers` | `deploy/cloudflare/_headers`: security headers, `index.html` revalidated on every visit |
 | `robots.txt` | `deploy/cloudflare/robots.txt` |

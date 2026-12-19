@@ -14,6 +14,7 @@ import { CABINET_PRESETS } from "./LeftPanel";
 import { NumberField, fmtNum } from "./NumberField";
 import { MaterialPicker } from "./MaterialPicker";
 import { tr } from "../core/i18n";
+import { LogoHero } from "./Logo";
 
 export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
@@ -368,9 +369,10 @@ export function BomDialog() {
 export function AboutDialog() {
   const setUi = useStore((s) => s.setUi);
   return (
-    <Modal title={tr("Über VanForge 3D")} onClose={() => setUi({ dialog: null })}>
+    <Modal title={tr("Über VanForge")} onClose={() => setUi({ dialog: null })}>
+      <LogoHero />
       <p>
-        <b>{tr("VanForge 3D {0}", APP_VERSION)}</b> {tr("– maßhaltige Camper-Ausbauplanung. Läuft vollständig offline; alle Fahrzeugdaten sind lokal gespeichert.")}
+        <b>{tr("VanForge {0}", APP_VERSION)}</b> {tr("– maßhaltige Camper-Ausbauplanung. Läuft vollständig offline; alle Fahrzeugdaten sind lokal gespeichert.")}
       </p>
       <h4>{tr("Koordinatensystem (mm)")}</h4>
       <ul>

@@ -1,4 +1,4 @@
-// Builds the browser version: dist-web/VanForge3D.html (app, everything but the vehicle models) and
+// Builds the browser version: dist-web/VanForge.html (app, everything but the vehicle models) and
 // dist-web/vehicles/*.js (vehicle models, loaded on demand; see scripts/vite-vehicle-packs.mjs).
 import { execSync } from "node:child_process";
 import { existsSync, renameSync, rmSync, statSync } from "node:fs";
@@ -9,7 +9,7 @@ const WARN = 12 * 1024 * 1024;
 
 execSync("npx tsc --noEmit -p tsconfig.json", { stdio: "inherit" });
 execSync("npx vite build --mode web", { stdio: "inherit" });
-const out = "dist-web/VanForge3D.html";
+const out = "dist-web/VanForge.html";
 if (existsSync(out)) rmSync(out);
 renameSync("dist-web/index.html", out);
 const size = statSync(out).size;

@@ -40,7 +40,7 @@ async function errorFrom(res: Response): Promise<GeminiError> {
 function networkError(e: unknown): GeminiError {
   if ((e as Error).name === "AbortError") return new GeminiError(tr("Abgebrochen."), "other");
   return new GeminiError(
-    tr("Keine Verbindung zu Gemini. Entweder fehlt das Internet oder diese Umgebung blockiert externe Verbindungen (z. B. die Online-Version auf claude.ai). Die heruntergeladene Browser-Datei VanForge3D.html funktioniert."),
+    tr("Keine Verbindung zu Gemini. Entweder fehlt das Internet oder diese Umgebung blockiert externe Verbindungen (z. B. die Online-Version auf claude.ai). Die heruntergeladene Browser-Datei VanForge.html funktioniert."),
     "network",
   );
 }

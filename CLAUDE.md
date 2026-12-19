@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-VanForge 3D: camper conversion planner for the Toyota Proace City. Tauri 2 (Rust) + React 19 + TypeScript (strict) +
+VanForge: camper conversion planner for the Toyota Proace City. Tauri 2 (Rust) + React 19 + TypeScript (strict) +
 React Three Fiber/drei + zustand + zod. Desktop app and single-file browser build.
 
 ## Start here
@@ -15,7 +15,7 @@ React Three Fiber/drei + zustand + zod. Desktop app and single-file browser buil
 npm ci
 npm run typecheck && npm test        # always before committing
 npm run e2e -- e2e/<spec>.ts         # Playwright; slow with software rendering, run only affected specs
-npm run build:web                    # dist-web/VanForge3D.html + vehicles/ (models loaded separately)
+npm run build:web                    # dist-web/VanForge.html + vehicles/ (models loaded separately)
 npm run version:check                # versions in package.json, tauri.conf.json, Cargo.toml, project.ts agree
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
@@ -36,9 +36,9 @@ parameter `?hq` forces full render quality for screenshots.
 
 ## Delivery
 
-- Push to `main` publishes the `nightly` pre-release (Windows `.exe`/`.msi`, Mac `.dmg`, `VanForge3D-Browser.zip`).
+- Push to `main` publishes the `nightly` pre-release (Windows `.exe`/`.msi`, Mac `.dmg`, `VanForge-Browser.zip`).
 - Tag `vX.Y.Z` (matching `package.json`) publishes a stable release with notes from `CHANGELOG.md`.
 - Website (Cloudflare Pages) deploys the `release` branch, moved by tags `v*` or the *Publish website* workflow
   (`docs/website.md`). Never commit to `release`.
 - The online copy of the browser build is a claude.ai artifact; republish it after user-visible changes on `main`,
-  from files (`index.html` = `VanForge3D.html`, plus every `vehicles/*.js`), never as a single document.
+  from files (`index.html` = `VanForge.html`, plus every `vehicles/*.js`), never as a single document.

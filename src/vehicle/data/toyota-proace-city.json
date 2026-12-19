@@ -44,7 +44,7 @@
     {
       "id": "vanforge-model-proace-l2-v1",
       "title": "Fahrzeugmodell Toyota Proace City L2 v1.0 (visuelle Rekonstruktion)",
-      "publisher": "VanForge 3D (assets/vehicles/proace-city-l2)",
+      "publisher": "VanForge (assets/vehicles/proace-city-l2)",
       "url": "assets/vehicles/proace-city-l2/v1.0/vehicle_spec.json",
       "version": "1.0",
       "documentDate": "18.12.2026",
