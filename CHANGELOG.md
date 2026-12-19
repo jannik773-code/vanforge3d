@@ -8,6 +8,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Delete build-out presets and edit their texts.** Each preset in the library now has ✎ (edit title and
+  description) and 🗑 (remove from the list). Changes are stored locally in the app, not in project files;
+  "restore deleted presets" at the bottom of the list and "Originaltext" in the edit form undo them.
 - **Detailed Toyota Proace City L2 model** (reconstruction from photos/video, not a scan or OEM CAD) replaces the
   simplified van: browser quality by default, "Detail" with outer skin as option, simple model as fallback.
   Component groups (walls, roof, rear, sliding door, rear doors, arches, cab, wiring, roof rack, outer skin) can be

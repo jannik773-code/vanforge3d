@@ -18,6 +18,7 @@ import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutos
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
 import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
+import { usePresetOverrides } from "../core/presetOverrides";
 import { getLang, persistLang, tr, type Lang } from "../core/i18n";
 
 const st = () => useStore.getState();
@@ -62,7 +63,7 @@ export const actions = {
   },
   /** Loads a preset: asks first if something is built already; the previous state stays reachable with undo (Ctrl+Z). */
   async loadPreset(id: PresetId) {
-    const label = PRESETS.find((x) => x.id === id)!.label;
+    const label = usePresetOverrides.getState().overrides.texts[id]?.label ?? PRESETS.find((x) => x.id === id)!.label;
     await actions.loadLayout(label, () => buildPresetProject(id, "day"));
   },
   /** Loads a generator concept (preset or composed layout), replacing the current build with undo. */

@@ -644,6 +644,11 @@ input.text.wide { flex: 1; min-width: 260px; }
 .wb-foot { padding: 10px 16px; border-top: 1px solid var(--line); margin-top: 0; align-items: center; }
 .wb-place { margin: 0; min-width: 300px; display: flex; gap: 8px; align-items: center; }
 .wb-env { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.preset-edit { margin: -2px 0 8px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); display: flex; flex-direction: column; gap: 6px; }
+.preset-edit label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.preset-edit input, .preset-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; resize: vertical; }
+.preset-edit-actions { display: flex; gap: 6px; align-items: center; }
+.lib-items > .link-btn { margin: 2px 0 6px; font-size: 12px; }
 
 /* Everyday test (Alltagstest) */
 .everyday-panel { position: absolute; z-index: 30; top: 10px; left: 10px; width: 330px; max-height: calc(100% - 70px); overflow-y: auto; background: var(--panel, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
