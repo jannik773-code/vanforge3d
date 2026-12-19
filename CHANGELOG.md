@@ -7,6 +7,12 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ## [Unreleased]
 
+### Added
+- **Legal notice, privacy policy, terms and licenses.** A new *Rechtliches* dialog (links in the status bar, the
+  info dialog and the phone menu; direct links `#impressum`, `#datenschutz`, `#nutzung`, `#lizenzen`) in German and
+  English. The licenses of all bundled libraries are generated from the installed packages on every build. The
+  AI chat now says what is sent to Google and links to the privacy policy. VanForge is freeware (`LICENSE`).
+
 ### Changed
 - **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;
   the models sit in a `vehicles` folder next to it and load only when shown. Releases ship both as
