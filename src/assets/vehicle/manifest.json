@@ -5,19 +5,61 @@
   "variants": {
     "browser": {
       "runtime": "proace-city-l2-browser.glb",
-      "bytes": 1621296,
-      "sha256": "6b453c69ab1439dc3582eb42bb0445a191ca6dc8be965895af5ba2a02d1039ae",
+      "bytes": 1633452,
+      "sha256": "b566520b390041aa8079a8bbbc9f747c5681d2bd1ed02dfbb0deaaab37f8df16",
       "source": "Proace_City_L2_Browser.glb",
       "sourceBytes": 6469452,
-      "sourceSha256": "c189d6cd5fa117427bd1c4ace30c6ec22a392cbdfe8b918af9c4833cd415b87e"
+      "sourceSha256": "c189d6cd5fa117427bd1c4ace30c6ec22a392cbdfe8b918af9c4833cd415b87e",
+      "fixes": {
+        "added": [
+          "Cab_overhead_shelf_moulded_tray",
+          "Cab_overhead_shelf_lining"
+        ],
+        "edited": [
+          "RearPortal_contoured_pressed_frame",
+          "LEFT_rear_door_inner_pressed_steel",
+          "RIGHT_rear_door_inner_pressed_steel"
+        ],
+        "removed": [
+          "Cab_overhead_package_shelf",
+          "Overhead_shelf_dark_recess"
+        ]
+      }
     },
     "detailed": {
       "runtime": "proace-city-l2-detailed.glb",
-      "bytes": 4790980,
-      "sha256": "a6c996203deb82c4964d9d6263f842bae5a02b642945048757bef0957f789426",
+      "bytes": 4829460,
+      "sha256": "5a29b1c949efe65d5c365cb499b6caf168f1c899a0b334c123c850fcea90e314",
       "source": "Proace_City_L2_Detailed.glb",
       "sourceBytes": 23901364,
-      "sourceSha256": "10b86972f645fb87400d3c9662bdb87edea29a6980d88e6fdb7930356cff71e9"
+      "sourceSha256": "10b86972f645fb87400d3c9662bdb87edea29a6980d88e6fdb7930356cff71e9",
+      "fixes": {
+        "added": [
+          "Rear_corner_outer_pillar_cap_left",
+          "Rear_corner_outer_pillar_cap_right",
+          "LEFT_rear_door_edge_closing",
+          "RIGHT_rear_door_edge_closing",
+          "B_pillar_outer_skin_left",
+          "B_pillar_outer_skin_right",
+          "Cab_overhead_shelf_moulded_tray",
+          "Cab_overhead_shelf_lining"
+        ],
+        "edited": [
+          "OuterRoof_curved_vehicle_shell",
+          "Roof_outer_gutter_-1",
+          "Roof_outer_gutter_1",
+          "RearPortal_contoured_pressed_frame",
+          "LEFT_rear_door_outer_white_skin",
+          "LEFT_rear_door_inner_pressed_steel",
+          "RIGHT_rear_door_outer_white_skin",
+          "RIGHT_rear_door_inner_pressed_steel",
+          "Slider_outer_pressed_panel"
+        ],
+        "removed": [
+          "Cab_overhead_package_shelf",
+          "Overhead_shelf_dark_recess"
+        ]
+      }
     }
   }
 }

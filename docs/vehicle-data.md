@@ -80,7 +80,10 @@ them side by side (vehicle panel → "Maße nach Herkunft"):
 
 The model is scaled so that the datums match the nominal values (floor 2,167 and arch gap 1,229 exactly). Everything
 else is estimated. Known disagreement: the modelled sliding-door opening is narrower than the nominal 675–759 mm.
-Mounting holes in the model are illustrative and are **not** drilling positions. Service zones (wiring looms, vents,
+The runtime copies carry a few shape corrections (`scripts/vehicle-model-fixes.mjs`, listed per variant in
+`src/assets/vehicle/manifest.json`): closed rear corners and door edges, door tops following the roof curve, 4–5 mm
+sliding-door gaps and a moulded overhead shelf. They are cosmetic; the contour is still extracted from the unchanged
+source file. Mounting holes in the model are illustrative and are **not** drilling positions. Service zones (wiring looms, vents,
 PDC control unit) are estimated positions and only produce warnings.
 
 Before cutting, drilling or any structural work, take real measurements and templates and have the work checked.

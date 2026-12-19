@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { AnimationMixer, type Group, type Mesh, type Object3D, Quaternion, Vector3, type AnimationClip } from "three";
+import { AnimationMixer, Box3, type Group, type Mesh, type Object3D, Quaternion, Vector3, type AnimationClip } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { addCabinet, addPanel, createProject, findNode } from "../src/core/project";
@@ -99,6 +99,25 @@ describe.each(["browser", "detailed"] as const)("Runtime vehicle model %s", (var
     const move = slide.position.clone().sub(closedP);
     expect(move.x * 1000).toBeCloseTo(105, 0);
     expect(move.z * 1000).toBeCloseTo(780, 0); // +Z in glTF = rearward
+  });
+
+  it("shape corrections: closed doors meet the body with panel gaps of a few millimetres", () => {
+    const box = (n: string) => new Box3().setFromObject(scene.getObjectByName(n)!);
+    // The moulded overhead shelf replaces the flat box in both variants and stays below the headliner
+    expect(scene.getObjectByName("Cab_overhead_package_shelf")).toBeUndefined();
+    const shelf = box("Cab_overhead_shelf_moulded_tray");
+    expect(shelf.max.y).toBeLessThan(box("Cab_headliner_contour").max.y);
+    expect(shelf.max.x - shelf.min.x).toBeGreaterThan(1.35);
+    if (variant !== "detailed") return;
+    // Sliding door: 5 mm to the rear quarter, 4 mm to the cab door (glTF -Z = forward)
+    const slider = box("Slider_outer_pressed_panel");
+    expect((box("Right_outer_rear_quarter").min.z - slider.max.z) * 1000).toBeCloseTo(5, 0);
+    expect((slider.min.z - box("Right_CabDoor_lower_exterior").max.z) * 1000).toBeCloseTo(4, 0);
+    // Rear corners reach back to the plane of the closed doors; the door edges move with the leaves
+    const door = box("LEFT_rear_door_outer_white_skin");
+    for (const side of ["left", "right"]) expect(box(`Rear_corner_outer_pillar_cap_${side}`).max.z).toBeGreaterThan(door.max.z - 0.02);
+    expect(door.max.y).toBeLessThan(box("OuterRoof_curved_vehicle_shell").max.y);
+    for (const name of ["LEFT_rear_door_edge_closing", "RIGHT_rear_door_edge_closing"]) expect(scene.getObjectByName(name)!.parent!.name).toMatch(/^DOOR_REAR_/);
   });
 
   it("outer skin is recognised (transparent with the body slider)", () => {
