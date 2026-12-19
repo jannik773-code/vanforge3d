@@ -25,7 +25,7 @@ test("V1: reference model loads with correct scale; rear view, cutaway and insta
   test.setTimeout(180_000);
   await mounted(page, 370);
   expect((await info(page))!.variant).toBe("browser");
-  await expect(page.getByTestId("vehicle-model-status")).toContainText("268.320 Dreiecke");
+  await expect(page.getByTestId("vehicle-model-status")).toContainText("270.344 Dreiecke");
 
   // Scale check via the model datums: 1,229 mm between the arches, 2,167 mm floor length
   await page.getByTestId("show-datums").check();
@@ -98,7 +98,7 @@ test("V3: detailed model as quality option replaces the planning model", async (
   test.setTimeout(180_000);
   await page.getByTestId("vehicle-model-select").selectOption("detailed");
   await expect(page.getByTestId("vehicle-model-status")).toContainText("Detail:", { timeout: 60_000 });
-  await mounted(page, 559);
+  await mounted(page, 565);
   await page.getByTestId("body-transparency").fill("0");
   await page.getByTestId("tb-view").selectOption("persp");
   await page.waitForTimeout(2500);

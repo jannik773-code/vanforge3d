@@ -136,6 +136,10 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   Mika's places and the seating group for the camper registration.
 
 ### Fixed
+- Detailed vehicle model: closed rear doors now sit flush in rounded rear corners (the side skins used to end 13 cm
+  short, so the doors looked ajar and the frame cut through the tail lamps), door edges are closed and their tops
+  follow the roof curve, the sliding door shows 4–5 mm panel gaps instead of 18–46 mm slits, and the overhead shelf
+  in the cab is a moulded tray along the headliner instead of a box poking through it.
 - Workbench rear kitchen: neighbouring drawer fronts no longer overlap by 11 mm (they blocked each other in the motion
   check); fronts between two columns now share the divider.
 - Motion check: loose cushions on a lid no longer block it (they are lifted off), and parts that only exist in one

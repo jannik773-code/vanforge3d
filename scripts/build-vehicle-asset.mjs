@@ -3,7 +3,9 @@
 // The source files in assets/vehicles/<id>/<version>/ stay untouched. This script only compresses the geometry
 // with meshopt (EXT_meshopt_compression + KHR_mesh_quantization, lossless topology, positions quantised to
 // < 0.3 mm), keeping node names, extras (component_group), hierarchy, materials and the door animation clips.
-// The runtime files go to src/assets/vehicle/ together with a manifest of the source hashes.
+// Before compressing, scripts/vehicle-model-fixes.mjs applies the documented shape corrections (rear corners,
+// door edges, sliding-door gaps, overhead shelf). The runtime files go to src/assets/vehicle/ together with a
+// manifest of the source hashes and the corrected nodes.
 //
 // Usage: node scripts/build-vehicle-asset.mjs
 import { createHash } from "node:crypto";
@@ -12,6 +14,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { meshopt } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
+import { applyVehicleModelFixes } from "./vehicle-model-fixes.mjs";
 
 const SRC = "assets/vehicles/proace-city-l2/v1.0";
 const OUT = "src/assets/vehicle";
@@ -29,11 +32,12 @@ const manifest = { asset: "toyota_proace_city_l2_prefacelift_reference", version
 for (const v of VARIANTS) {
   const src = readFileSync(`${SRC}/${v.file}`);
   const doc = await io.readBinary(new Uint8Array(src));
+  const fixes = process.env.NOFIX ? {} : applyVehicleModelFixes(doc);
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: "medium" }));
   const out = await io.writeBinary(doc);
   const name = `proace-city-l2-${v.id}.glb`;
   writeFileSync(`${OUT}/${name}`, out);
-  manifest.variants[v.id] = { runtime: name, bytes: out.byteLength, sha256: sha(out), source: v.file, sourceBytes: src.byteLength, sourceSha256: sha(src) };
+  manifest.variants[v.id] = { runtime: name, bytes: out.byteLength, sha256: sha(out), source: v.file, sourceBytes: src.byteLength, sourceSha256: sha(src), fixes };
   console.log(`${v.file} (${(src.byteLength / 1e6).toFixed(1)} MB) -> ${OUT}/${name} (${(out.byteLength / 1e6).toFixed(2)} MB)`);
 }
 writeFileSync(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
