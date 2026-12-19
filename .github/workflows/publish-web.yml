@@ -1,0 +1,64 @@
+name: Publish website
+
+# The public website (Cloudflare Pages) deploys the `release` branch, not `main`, so experimental merges don't go
+# live. This workflow moves `release` to a stable version:
+# - Tag v* (stable GitHub release): `release` follows the tag automatically.
+# - Manual run: publish any tag, branch or commit, e.g. `main` for a hotfix or an older tag to roll back.
+# Cloudflare Pages builds and deploys every push to `release` by itself (see docs/website.md).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag, branch or commit to publish (empty = newest v* tag)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-web
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Resolve version to publish
+        id: ref
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          ref="$INPUT_REF"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            ref="$GITHUB_REF_NAME"
+          elif [[ -z "$ref" ]]; then
+            ref="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+            [[ -n "$ref" ]] || { echo "::error::No v* tag found; give a ref to publish"; exit 1; }
+          fi
+          if git rev-parse --verify --quiet "origin/$ref^{commit}" > /dev/null; then
+            sha="$(git rev-parse "origin/$ref^{commit}")"
+          elif git rev-parse --verify --quiet "$ref^{commit}" > /dev/null; then
+            sha="$(git rev-parse "$ref^{commit}")"
+          else
+            echo "::error::Unknown tag, branch or commit: $ref"; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Publishing $ref ($sha)"
+          echo "Website: publishing \`$ref\` (\`${sha:0:7}\`)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      # Same build Cloudflare runs: never move `release` to a commit whose website can't be built
+      - name: Check the website build
+        run: |
+          git checkout --quiet "${{ steps.ref.outputs.sha }}"
+          npm ci
+          npm run build:pages
+      - name: Move the release branch
+        run: |
+          # Forced on purpose: `release` only mirrors the published version, so rolling back must be possible
+          git push --force origin "${{ steps.ref.outputs.sha }}:refs/heads/release"

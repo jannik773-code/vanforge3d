@@ -21,7 +21,8 @@ match). Nightly and PR builds use `<version>-<run number>` so each build install
 1. Move the entries under `## [Unreleased]` in `CHANGELOG.md` to a new version heading.
 2. Bump the version in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `APP_VERSION` in
    `src/core/project.ts` (`npm run version:check` verifies they match).
-3. Merge to `main`, then tag: `git tag -a v0.3.0 -m "v0.3.0" && git push origin v0.3.0`.
+3. Merge to `main`, then tag: `git tag -a v0.3.0 -m "v0.3.0" && git push origin v0.3.0` (or create the release
+   with a new tag in the GitHub UI). The tag also publishes the website, see [website.md](website.md).
 
 ## Windows (local)
 
@@ -59,3 +60,6 @@ Local build: `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and
 double-click. In Chromium browsers saving uses the File System Access API (Ctrl+S writes to the same file); elsewhere
 it downloads. Autosave and templates live in the browser's `localStorage`. Inside an iframe (claude.ai artifact) a
 custom confirm dialog replaces `window.confirm` and downloads go through the artifact's download capability.
+
+`npm run build:pages` wraps the same file as a website for Cloudflare Pages (`dist-pages/index.html`), see
+[website.md](website.md).

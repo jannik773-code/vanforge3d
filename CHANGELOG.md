@@ -8,6 +8,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Added
+- **Website build for Cloudflare Pages.** `npm run build:pages` produces the site (`index.html` plus headers); a
+  `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on
+  `main` don't reach the website before a release. See `docs/website.md`.
 - **Delete build-out presets and edit their texts.** Each preset in the library now has ✎ (edit title and
   description) and 🗑 (remove from the list). Changes are stored locally in the app, not in project files;
   "restore deleted presets" at the bottom of the list and "Originaltext" in the edit form undo them.

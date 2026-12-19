@@ -47,8 +47,9 @@ jobs:
           echo "Build version: $v"
       - run: npm run typecheck
       - run: npm test
-      - name: Browser build (single HTML file)
-        run: npm run build:web
+      # Also assembles dist-pages/ (Cloudflare Pages site) and fails if a file passes the 25 MiB limit
+      - name: Browser build (single HTML file) and website check
+        run: npm run build:pages
       - if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         continue-on-error: true # a full storage quota must not fail the build
