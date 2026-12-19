@@ -38,7 +38,7 @@ parameter `?hq` forces full render quality for screenshots.
 
 - Push to `main` publishes the `nightly` pre-release (Windows `.exe`/`.msi`, Mac `.dmg`, `VanForge3D-Browser.zip`).
 - Tag `vX.Y.Z` (matching `package.json`) publishes a stable release with notes from `CHANGELOG.md`.
-- Website (Cloudflare Pages) deploys the `release` branch, moved by tags `v*` or the *Publish website* workflow
+- Website (Cloudflare, `wrangler.jsonc`) deploys the `release` branch, moved by tags `v*` or the *Publish website* workflow
   (`docs/website.md`). Never commit to `release`.
 - The online copy of the browser build is a claude.ai artifact; republish it after user-visible changes on `main`,
   from files (`index.html` = `VanForge3D.html`, plus every `vehicles/*.js`), never as a single document.

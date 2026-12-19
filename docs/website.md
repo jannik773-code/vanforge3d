@@ -1,7 +1,7 @@
-# Website (Cloudflare Pages)
+# Website (Cloudflare)
 
-The browser build is published as a website on [Cloudflare Pages](https://pages.cloudflare.com/) (free plan:
-unlimited static requests, 500 builds per month, 25 MiB per file). The GitHub repository stays private; Cloudflare
+The browser build is published as a static website on Cloudflare (Workers static assets; a classic Pages project
+works too). Free plan: unlimited static requests, 25 MiB per file. The GitHub repository stays private; Cloudflare
 reads it through its GitHub app.
 
 ## Branches
@@ -40,17 +40,25 @@ Node version: `.node-version` (22), read by Cloudflare's build image and matchin
 
 ## Cloudflare project settings
 
-| Setting | Value |
-|---|---|
-| Framework preset | None |
-| Production branch | `release` |
-| Build command | `npm run build:pages` |
-| Build output directory | `dist-pages` |
-| Root directory | (empty) |
-| Preview deployments | None (saves builds; `main` is tested in CI and in the `nightly` release) |
+Cloudflare now creates new projects as a **Worker with static assets** (Workers & Pages → Create → import a GitHub
+repository). `wrangler.jsonc` in the repository tells `wrangler deploy` to upload `dist-pages/` as static files
+(no Worker code); `_headers` applies there too. Without it Wrangler tries to set the project up as a Vite app and
+fails.
 
-The site is reachable at `https://<project-name>.pages.dev`; a custom domain can be added later under
-*Custom domains* without changing the repository.
+| Setting (Settings → Build) | Value |
+|---|---|
+| Build command | `npm run build:pages` |
+| Deploy command | `npx wrangler deploy` |
+| Non-production branch deploy command | `npx wrangler versions upload` (default) |
+| Root directory / path | `/` (empty) |
+| Branch control → production branch | `release` |
+| Branch control → builds for non-production branches | Off (saves builds; `main` is tested in CI and in the `nightly` release) |
+
+The site is reachable at `https://vanforge3d.<account-subdomain>.workers.dev`; a custom domain can be added later
+under *Settings → Domains & Routes* without changing the repository. A classic Pages project (output directory
+`dist-pages`, no deploy command) works with the same build and ignores `wrangler.jsonc`.
+
+Free plan limits for static assets: 25 MiB per file, 20,000 files, static requests free and unlimited.
 
 ## Before the site is announced publicly
 
