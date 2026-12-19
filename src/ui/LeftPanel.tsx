@@ -1,3 +1,4 @@
+import { useDevice } from "../state/device";
 import { Fragment, useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
 import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
@@ -156,7 +157,11 @@ function LibButton({ it }: { it: LibItem }) {
       draggable
       data-testid={`lib-${it.key}`}
       onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
-      onClick={() => it.run()}
+      onClick={() => {
+        it.run();
+        // Phone: show the new part instead of the library sheet
+        useDevice.getState().setSheet(null);
+      }}
       title={tr(it.hint)}
     >
       <span>{tr(it.label)}</span>
