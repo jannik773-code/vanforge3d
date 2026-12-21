@@ -29,7 +29,7 @@ function VehiclePicker() {
     commit(tr("Fahrzeugtyp"), (d) => switchVehicle(d, id));
   };
   return (
-    <>
+    <div className="vehicle-pick">
       <label className="field">
         <span className="field-label">{tr("Fahrzeugtyp")}</span>
         <select value={vehicle.definitionId} onChange={(e) => void pickType(e.target.value)} data-testid="vehicle-type">
@@ -92,12 +92,13 @@ function VehiclePicker() {
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
 export function VehicleTab() {
   const { def, measurements } = useVehicle();
+  const title = useStore((s) => s.project.vehicle.name) || tr(def.name);
   const commit = useStore((s) => s.commit);
   const [filter, setFilter] = useState<"all" | "geo" | "open">("geo");
   const list = [...measurements.values()].filter((m) => (filter === "all" ? true : filter === "geo" ? m.usedInGeometry || m.unit === "kg" : m.status === "GESCHAETZT" || m.status === "UNBEKANNT"));
@@ -107,7 +108,7 @@ export function VehicleTab() {
     <div className="panel-body">
       <div className="veh-head">
         <strong>
-          {def.manufacturer} {def.model}
+          {title}
         </strong>
         {def.identification.hsn && (
         <div>

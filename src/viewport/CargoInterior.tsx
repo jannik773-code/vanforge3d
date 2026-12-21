@@ -1,3 +1,4 @@
+import { wallPillars } from "../core/wallCladding";
 import { roofCurve, sweepOn } from "../vehicle/roof";
 import { makeSweepGeometry } from "./materialLook";
 import { useEffect, useMemo } from "react";
@@ -418,7 +419,7 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
   const d1 = side ? d0 + side.size.y : L;
   const dH = side ? side.size.z : zTaper;
   // Säulen (Hutprofile) in den Seitenwänden – zwischen ihnen liegen die geprägten Wandfelder
-  const pillarsY = [Math.min(d0 - 50, L * 0.38), L * 0.66, L - 60].filter((y) => y > 200);
+  const pillarsY = wallPillars(L, d0);
   const bowsY = [L * 0.2, L * 0.5, L * 0.8, L - 30];
   const ventY = Math.max(rDepth + 90, ay0 - 70);
 

@@ -161,6 +161,8 @@ function ZoneSection({ zone, label }: { zone: Zone; label: string }) {
   const project = useStore((s) => s.project);
   const commit = useStore((s) => s.commit);
   const toast = useStore((s) => s.toast);
+  const setUi = useStore((s) => s.setUi);
+  const hidden = useStore((s) => s.ui.hidden);
   const [open, setOpen] = useState<string | null>(null);
   const layers = project.layers.filter((l) => l.zone === zone);
   const total = layerThickness(project.layers, zone);
@@ -180,7 +182,10 @@ function ZoneSection({ zone, label }: { zone: Zone; label: string }) {
         aria-label={tr("Aufbau wählen: {0}", label)}
         onChange={(e) => {
           const id = e.target.value;
-          if (id) commit(tr("Aufbau: {0}", label), (d) => applyBuildUp(d, id, buildUpSizes(d.vehicle)));
+          if (!id) return;
+          commit(tr("Aufbau: {0}", label), (d) => applyBuildUp(d, id, buildUpSizes(d.vehicle)));
+          // The roof is hidden by default so one can look in; show what was just chosen
+          if (zone === "ceiling") setUi({ hidden: { ...hidden, roof: false } });
         }}
         data-testid={`buildup-${zone}`}
       >
@@ -209,25 +214,27 @@ function ZoneSection({ zone, label }: { zone: Zone; label: string }) {
               />
               <span>{tr(l.label)}</span>
             </label>
-            <NumberField
-              label=""
-              value={l.thickness}
-              min={0}
-              max={200}
-              onCommit={(v) =>
-                setLayer(l.id, tr("Schichtstärke"), (x, d) => {
-                  x.thickness = v;
-                  relabelBattens(x, d.materials);
-                })
-              }
-              testId={`layer-thickness-${l.id}`}
-            />
-            <button className="small" title={l.visible ? tr("Ausblenden") : tr("Einblenden")} onClick={() => setLayer(l.id, tr("Schicht Sichtbarkeit"), (x) => void (x.visible = !x.visible))}>
-              {l.visible ? "👁" : "◌"}
-            </button>
-            <button className={`small ${open === l.id ? "active" : ""}`} aria-expanded={open === l.id} title={tr("Schicht bearbeiten")} onClick={() => setOpen(open === l.id ? null : l.id)} data-testid={`layer-edit-${l.id}`}>
-              ✎
-            </button>
+            <div className="layer-tools">
+              <NumberField
+                label=""
+                value={l.thickness}
+                min={0}
+                max={200}
+                onCommit={(v) =>
+                  setLayer(l.id, tr("Schichtstärke"), (x, d) => {
+                    x.thickness = v;
+                    relabelBattens(x, d.materials);
+                  })
+                }
+                testId={`layer-thickness-${l.id}`}
+              />
+              <button className="small" title={l.visible ? tr("Ausblenden") : tr("Einblenden")} onClick={() => setLayer(l.id, tr("Schicht Sichtbarkeit"), (x) => void (x.visible = !x.visible))}>
+                {l.visible ? "👁" : "◌"}
+              </button>
+              <button className={`small ${open === l.id ? "active" : ""}`} aria-expanded={open === l.id} title={tr("Schicht bearbeiten")} onClick={() => setOpen(open === l.id ? null : l.id)} data-testid={`layer-edit-${l.id}`}>
+                ✎
+              </button>
+            </div>
           </div>
           {open === l.id && <LayerDetails l={l} first={i === 0} last={i === layers.length - 1} materials={project.materials} />}
         </div>

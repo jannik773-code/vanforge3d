@@ -809,7 +809,14 @@ input.text.wide { flex: 1; min-width: 260px; }
 .zone-head { display: flex; justify-content: space-between; align-items: baseline; }
 .zone-head small { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
 .buildup-select { width: 100%; margin-bottom: 6px; }
-.layer-row .chk { flex: 1; min-width: 0; }
+/* A long layer name takes the full row and its controls move below */
+.layer-row { flex-wrap: wrap; justify-content: flex-end; padding: 2px 0; }
+.layer-row .chk { flex: 1 1 auto; max-width: 100%; }
+.layer-tools { display: flex; align-items: center; gap: 4px; flex: none; }
+.layer-tools .field-input input { width: 48px; }
+.layer-tools .field-input .unit { width: auto; }
+.vehicle-pick select, .vehicle-pick input.text { box-sizing: border-box; min-width: 0; width: 170px; flex: 0 1 170px; }
+.vehicle-pick .field-label { flex: none; }
 .layer-details { margin: 4px 0 10px 8px; padding: 8px 10px; border-left: 2px solid var(--line2); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .layer-details select, .layer-details input.text { max-width: 170px; }
 .layer-details .field-input input { width: 60px; }
