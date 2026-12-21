@@ -235,7 +235,7 @@ function dogFigure(id: string, label: string, place: R2 & { topZ: number }, dog:
 /** Dog place checks shared by the day, night and dog scenarios. */
 function dogPlaceCheck(id: string, title: string, boxes: WBox[], re: RegExp, ceiling: number, dog: NonNullable<EverydayProfile["dog"]>, minFree: number): { check: FunctionCheck; place: (R2 & { topZ: number }) | null; free: number } {
   const place = dogPlace(boxes, re);
-  if (!place) return { check: check(id, title, "fail", re === DOG_NIGHT ? tr("Kein Teil „Mika-Platz Nacht …“ im Ausbau.") : tr("Kein Teil „Mika-Platz Tag …“ oder „Hundematte“ im Ausbau.")), place, free: 0 };
+  if (!place) return { check: check(id, title, "fail", re === DOG_NIGHT ? tr("Kein Teil „Hundeplatz Nacht …“ im Ausbau.") : tr("Kein Teil „Hundeplatz Tag …“ oder „Hundematte“ im Ausbau.")), place, free: 0 };
   const free = Math.round(roofOver(boxes, place, place.topZ, ceiling, (b) => re.test(b.node.name)) - place.topZ);
   const w = Math.min(place.x1 - place.x0, place.y1 - place.y0);
   const l = Math.max(place.x1 - place.x0, place.y1 - place.y0);
@@ -459,7 +459,7 @@ function dayScenario(project: Project, c: Ctx): ScenarioResult {
         "sitHead",
         tr("Kopffreiheit im Sitzen"),
         w.free >= w.need ? "ok" : w.free >= w.need - 300 ? "warn" : "fail",
-        tr("{0}: {1} cm über dem Polster{2}, Sitzhöhe {3} cm.", w.name, cm(w.free), under(w.by), cm(w.need)) + (w.free < w.need && !w.by ? tr(" Sitzen mit leicht geneigtem Kopf (Fahrzeug 1,25 m hoch).") : ""),
+        tr("{0}: {1} cm über dem Polster{2}, Sitzhöhe {3} cm.", w.name, cm(w.free), under(w.by), cm(w.need)) + (w.free < w.need && !w.by ? " " + tr("Sitzen mit leicht geneigtem Kopf (Innenhöhe {0} m).", (c.ceiling / 1000).toLocaleString(numberLocale(), { maximumFractionDigits: 2 })) : ""),
       ),
     );
   }

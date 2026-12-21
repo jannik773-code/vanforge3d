@@ -1,4 +1,4 @@
-import { buildContour, hasReferenceContour } from "../vehicle/contour";
+import { referenceContour } from "../vehicle/contour";
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { Material, PanelCut, Project } from "./model";
@@ -111,7 +111,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 
 /** Wall surface of the project's vehicle: its body contour where one exists, otherwise the flat nominal wall. */
 export function wallSurfaceFor(project: Pick<Project, "vehicle"> | null, geometry: VehicleGeometry, measurements: Map<string, ResolvedMeasurement>): WallSurface {
-  const contour = geometry.contour ?? (project && hasReferenceContour(project.vehicle.variant) ? buildContour(measurements) : undefined);
+  const contour = geometry.contour ?? (project ? referenceContour(project.vehicle, measurements) : null) ?? undefined;
   return buildWallSurface({
     geometry,
     measurements,

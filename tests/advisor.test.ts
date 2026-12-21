@@ -8,7 +8,7 @@ import { conceptGeometry } from "../src/examples/concepts";
 import { buildPresetProject } from "../src/examples/presets";
 
 const geom = conceptGeometry();
-const profile = profileFrom(defaultRequirements(), defaultEverydaySettings());
+const profile = profileFrom({ ...defaultRequirements(), dog: { enabled: true, name: "Mika", lengthCm: 80 } }, defaultEverydaySettings());
 const block = (json: unknown) => "Hier mein Vorschlag.\n\n```vanforge\n" + JSON.stringify(json) + "\n```\n";
 
 describe("AI build advisor", () => {

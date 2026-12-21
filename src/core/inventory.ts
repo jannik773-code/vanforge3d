@@ -22,7 +22,7 @@ export const FREQUENCY_LABEL: Record<ItemFrequency, string> = {
   rare: tr("selten"),
 };
 
-/** The owner's profile: two adults, Mika (long-haired collie), summer trips, cooler, 1,200 W power station, 10 l water. */
+/** Starting list for two adults on summer trips. Dog items are included but switched off. */
 export function defaultInventory(): InventoryItem[] {
   const it = (id: string, name: string, w: number, d: number, h: number, kg: number, frequency: ItemFrequency, extra: Partial<InventoryItem> = {}): InventoryItem => ({ id, name, w, d, h, kg, frequency, ...extra });
   return [
@@ -38,8 +38,8 @@ export function defaultInventory(): InventoryItem[] {
     it("bettzeug", "Bettzeug und Kissen (tagsüber)", 600, 400, 300, 4, "daily", { soft: true }),
     it("hygiene", "Kulturbeutel und Handtücher", 350, 250, 150, 2, "daily", { soft: true }),
     it("nacht", "Stirnlampe, Ladekabel, Wasserflasche", 250, 150, 100, 1, "daily", { night: true }),
-    it("hundefutter", "Hundefutter (Tonne)", 300, 250, 400, 7, "daily", { upright: true }),
-    it("hundezeug", "Mikas Napf, Leine, Handtuch", 400, 300, 150, 2, "daily", { soft: true }),
+    it("hundefutter", "Hundefutter (Tonne)", 300, 250, 400, 7, "daily", { upright: true, enabled: false }),
+    it("hundezeug", "Napf, Leine, Handtuch (Hund)", 400, 300, 150, 2, "daily", { soft: true, enabled: false }),
     it("werkzeug", "Werkzeug und Ersatzteile", 400, 200, 150, 5, "rare"),
     it("kabel", "Kabeltrommel und Adapter", 300, 300, 200, 4, "rare"),
     it("regen", "Regenjacken und Schuhe", 400, 300, 200, 3, "often", { soft: true }),

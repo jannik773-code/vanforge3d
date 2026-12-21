@@ -15,6 +15,7 @@ import { exportFile, isTauri } from "../io/files";
 import { cutPlanPdf, instructionsPdf } from "../io/pdf";
 import { canMakeViewerFile, viewerHtml } from "../io/selfHtml";
 import { useVehicle } from "../state/derived";
+import { vehicleName } from "../vehicle/resolve";
 import { useStore, type PlanningTab } from "../state/store";
 import { isEmbedded } from "./confirm";
 import { Modal } from "./Dialogs";
@@ -791,7 +792,7 @@ function InstructionsTab() {
   const pdf = async () => {
     const blob = instructionsPdf({
       projectName: project.meta.name,
-      vehicle: tr("Toyota Proace City {0}", project.vehicle.variant),
+      vehicle: vehicleName(project.vehicle),
       steps,
       weight: computeWeight(project, measurements, geometry),
       power: computePower(project),

@@ -125,7 +125,7 @@ function powerStation(b: Builder, name: string, min: [number, number, number], r
   b.part(g.id, "Powerstation Berger BEPS 1200", min, rotated ? [209, 329, 262] : [329, 209, 262], "plastic", { productId: "berger-beps-1200" });
 }
 
-/** Mika's day mat: lying length along the longer free side, at most the free rectangle. */
+/** The dog's day mat: lying length along the longer free side, at most the free rectangle. */
 function dogMat(b: Builder, s: LayoutSpec, area: { x0: number; x1: number; y0: number; y1: number }, where: string) {
   if (!s.dog.enabled) return;
   const L = Math.max(600, s.dog.lengthMm + 50);
@@ -215,7 +215,7 @@ function composeKamm(b: Builder, s: LayoutSpec) {
   dogMat(b, s, { x0: -590, x1: -40, y0: yFront + 30, y1: Y0 + s.bedLength }, "vorne links");
 }
 
-/** Fixed rear bed, cross bench in front (back to the cab), infill boards in between; table and Mika in the middle by day. */
+/** Fixed rear bed, cross bench in front (back to the cab), infill boards in between; table and dog in the middle by day. */
 function composeQuerbank(b: Builder, s: LayoutSpec) {
   const p = b.p;
   rearKitchen(p, 380, true);
@@ -386,7 +386,7 @@ function describe(s: LayoutSpec, costs: { items: CostItem[]; total: number }): s
       "KONZEPT – neu zusammengesetzt aus Werkbank-Möbeln\nTag: Stauraum-Längsbank aus der Werkbank vorne links (Sitzhöhe 50 cm, Rückenpolster an der Wand, Powerstation im hinteren Fach), Stecktisch daneben, die rechte Seite bis zur Schiebetür bleibt frei. Hinten ein festes Bett über der Werkbank-Heckküche (Auszüge zur Hecktür).\nNacht: Einlegeplatten über die Mitte und neben die Bank legen, Polster drauf → Bett {0} cm lang, hinten 156 cm breit, vorne 129 cm (Schiebetür bleibt frei).",
       cm(L),
     );
-  const dog = s.dog.enabled ? `\n${tr("Mika tagsüber: Liegematte auf dem freien Boden (Größe nach Liegelänge {0} cm).", cm(s.dog.lengthMm))}\n${MIKA_BRIDGE_TEXT}` : "";
+  const dog = s.dog.enabled ? `\n${tr("Hund tagsüber: Liegematte auf dem freien Boden (Größe nach Liegelänge {0} cm).", cm(s.dog.lengthMm))}\n${MIKA_BRIDGE_TEXT}` : "";
   const lines = costs.items.map((i) => `· ${i.label}: ${fmt(i.eur)} €${i.note ? ` (${i.note})` : ""}`).join("\n");
   return tr("{0}\n{1}{2}\n\nKOSTEN (Richtpreise, Stand 12/2026, Möbel am Modell gezählt)\n{3}\nSUMME ca. {4} €\n\nHINWEIS: Alle Möbel sind Werkbank-Möbel – Maße, Latten und Auszüge lassen sich in der Werkbank exakt nachjustieren.", plan, equipmentText(s), dog, lines, fmt(costs.total));
 }

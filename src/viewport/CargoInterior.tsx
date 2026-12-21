@@ -1,3 +1,5 @@
+import { roofCurve, sweepOn } from "../vehicle/roof";
+import { makeSweepGeometry } from "./materialLook";
 import { useEffect, useMemo } from "react";
 import { BackSide, BufferGeometry, CanvasTexture, CatmullRomCurve3, TubeGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial, RepeatWrapping, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -250,7 +252,7 @@ function wallGeometry(x: number, inward: number, y0: number, y1: number, z0: num
 }
 
 /** Gewelltes Dachblech: Längssicken über die ganze Breite (von unten gesehen Rinnen). */
-function roofGeometry(hw: number, L: number, H: number): BufferGeometry {
+function roofGeometry(hw: number, L: number, roofZ: (x: number) => number): BufferGeometry {
   const P = 112;
   const nx = Math.ceil((2 * hw) / 6);
   const ys = [0, 30, L / 2, L - 30, L];
@@ -267,7 +269,7 @@ function roofGeometry(hw: number, L: number, H: number): BufferGeometry {
       const u = Math.abs(((((x + P / 2) % P) + P) % P) - P / 2);
       const ch = 1 - ss(16, 26, u); // Rinne in der Mitte jeder Teilung
       const edge = ss(0, 40, hw - Math.abs(x));
-      const z = H - 14 + 14 * ch * endFade * edge;
+      const z = roofZ(x) - 14 + 14 * ch * endFade * edge;
       pos.push(x, y, z);
       const k = ch > 0.05 && ch < 0.95 ? 0.72 : ch >= 0.95 ? 0.86 : 1;
       col.push(k, k, k * 1.01);
@@ -399,7 +401,7 @@ const noRaycast = () => {};
 
 export function CargoInterior({ geometry, measurements, hidden, wallLined = false }: { geometry: VehicleGeometry; measurements: Map<string, ResolvedMeasurement>; hidden: { roof: boolean; wallLeft: boolean; wallRight: boolean; arches: boolean; rear: boolean }; wallLined?: boolean }) {
   const m = cargoMats();
-  const { W, Wa, H, L } = geometry.dims;
+  const { W, Wa, H, L, roofEdgeZ } = geometry.dims;
   const hw = W / 2;
   const v = (id: string, fb: number) => measurements.get(id)?.value ?? fb;
   const zTaper = Math.min(v("body.wallTaperStartZ", 950), H - 1);
@@ -440,10 +442,14 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
     const wallV = mergeGeometries(wallParts)!;
     wallParts.forEach((g) => g.dispose());
     // Dacheinzug (schräg) bleibt glattes Blech
-    const slopes = [slopeQuad(-hw, zTaper, -roofHw, H, 0, L, false), slopeQuad(hw, zTaper, roofHw, H, 0, L, true)];
+    const slopes = [slopeQuad(-hw, zTaper, -roofHw, roofEdgeZ, 0, L, false), slopeQuad(hw, zTaper, roofHw, roofEdgeZ, 0, L, true)];
     const wall = mergeGeometries(slopes.map((g) => g.toNonIndexed()))!;
     slopes.forEach((g) => g.dispose());
-    const roof = roofGeometry(roofHw, L, H);
+    // Roof sheet and bows follow the crown of the roof (flat for the nominal boxes of a reference vehicle)
+    const roofZ = (x: number) => (roofEdgeZ < H ? geometry.roof(x) : H);
+    const roof = roofGeometry(roofHw, L, roofZ);
+    const bowSweep = sweepOn(roofCurve(roofZ, roofHw), 0, Infinity, 13, 34);
+    const bow = makeSweepGeometry(bowSweep, { x: 0, y: 70, z: 0 }, 1000, 0, "bow");
     const archLeft = archGeometry(-1, hw, Wa, ay0, ay1, aH);
     const archRight = archGeometry(1, hw, Wa, ay0, ay1, aH);
     // Löcher und Stopfen im Blech (schwarz): Reihe unter der Sicke, an den Säulen, verstreut wie im Original
@@ -491,8 +497,8 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
       ];
       return harnessGeometry(x, pts.filter((p, i) => i === 0 || p[0] > pts[i - 1]![0]), 5);
     });
-    return { floor, wall, wallV, roof, archLeft, archRight, holes, harnessL: harness[0]!, harnessR: harness[1]! };
-  }, [hw, L, zTaper, roofHw, H, d0, d1, dH, ay0, ay1, aH, Wa, rDepth, ventY, pillarsY.join(",")]);
+    return { floor, wall, wallV, roof, bow, archLeft, archRight, holes, harnessL: harness[0]!, harnessR: harness[1]! };
+  }, [hw, L, zTaper, roofHw, roofEdgeZ, geometry.roof, H, d0, d1, dH, ay0, ay1, aH, Wa, rDepth, ventY, pillarsY.join(",")]);
   useEffect(() => () => Object.values(geos).forEach((g) => g?.dispose()), [geos]);
 
   const lashing = [
@@ -647,11 +653,9 @@ export function CargoInterior({ geometry, measurements, hidden, wallLined = fals
           </mesh>
           {bowsY.map((y, bi) => (
             <group key={y}>
-              <mesh position={[0, y, H - 30]} material={m.paint} castShadow raycast={noRaycast}>
-                <boxGeometry args={[2 * roofHw, bi === bowsY.length - 1 ? 60 : 70, 34]} />
-              </mesh>
+              <mesh geometry={geos.bow} position={[0, y, 0]} scale={[1, bi === bowsY.length - 1 ? 60 / 70 : 1, 1]} material={m.paint} castShadow raycast={noRaycast} />
               {[-0.6, -0.2, 0.2, 0.6].map((k) => (
-                <mesh key={k} position={[k * roofHw, y, H - 47.5]} rotation={[Math.PI, 0, 0]} scale={[1.7, 1, 1]} material={m.hole} raycast={noRaycast}>
+                <mesh key={k} position={[k * roofHw, y, (roofEdgeZ < H ? geometry.roof(k * roofHw) : H) - 47.5]} rotation={[Math.PI, 0, 0]} scale={[1.7, 1, 1]} material={m.hole} raycast={noRaycast}>
                   <circleGeometry args={[11, 14]} />
                 </mesh>
               ))}

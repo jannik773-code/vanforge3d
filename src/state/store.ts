@@ -2,6 +2,9 @@ import { create } from "zustand";
 import { createProject } from "../core/project";
 import { withBuiltinMaterials } from "../core/materials";
 import { migrateFloorBattens } from "../core/floorBuild";
+import { migrateCeiling } from "../core/buildUps";
+import { hasReferenceContour } from "../vehicle/contour";
+import { newProjectVehicle } from "./myVehicle";
 import type { LivingMode, Project, SceneNode, Vec3 } from "../core/model";
 import type { MeasureLine } from "../core/measure";
 import type { SketchPlane, SketchTool } from "../core/sketch";
@@ -241,8 +244,8 @@ const viewPrefs = readViewPrefs();
 
 /** Fresh start (no autosave): an empty project planned against the body contour of the reference model */
 function startProject(): Project {
-  const p = createProject();
-  p.vehicle.bodyModel = "contour";
+  const p = createProject(undefined, newProjectVehicle());
+  if (hasReferenceContour(p.vehicle)) p.vehicle.bodyModel = "contour";
   return p;
 }
 
@@ -485,7 +488,7 @@ export const useStore = create<State>((set, get) => ({
   },
   replaceProject: (p, path) => {
     modePlayback.finish?.();
-    set({ project: migrateFloorBattens(withBuiltinMaterials(p)), preview: null, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
+    set({ project: migrateCeiling(migrateFloorBattens(withBuiltinMaterials(p))), preview: null, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
   },
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {
