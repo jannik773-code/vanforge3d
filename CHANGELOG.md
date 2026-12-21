@@ -18,7 +18,8 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ### Removed
 - **Build-out presets in the library.** The ready-made layouts are no longer offered as presets. The generator still
-  uses them as candidates, and saved projects open unchanged.
+  uses them as candidates, and saved projects open unchanged. Their names and descriptions no longer carry preset
+  numbers or details of one owner's dog.
 
 ### Added
 - **Website build for Cloudflare (Pages or Workers static assets).** `npm run build:pages` produces the site (`index.html` plus headers); a

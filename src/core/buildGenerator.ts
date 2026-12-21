@@ -232,7 +232,7 @@ export const VOXEL = 40;
 /** Covers up to this height above the floor count the whole space below them as storage. */
 export const LOW_COVER = 720;
 /** Groups whose underside is not storage: tables, ceiling, windows, the dog's places. */
-export const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hundeplatz|Dachhaube)/;
+export const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hund:|Hunde-Transportbox|Hundeplatz|Dachhaube)/;
 export const isCushion = (n: PartNode) => /cushion|upholstery/.test(n.materialId) || /matratze|polster/i.test(n.name);
 
 /**
@@ -369,8 +369,8 @@ export function coolerReach(p: Project, mode: LivingMode, ceilingZ: number): boo
   return !!r && r.free >= 350;
 }
 
-export const DOG_DAY = /^Mika-Platz Tag|^Hundematte/;
-export const DOG_NIGHT = /^Mika-Platz Nacht/;
+export const DOG_DAY = /^(Mika-Platz|Hundeplatz) Tag|^Hundematte/;
+export const DOG_NIGHT = /^(Mika-Platz|Hundeplatz) Nacht/;
 
 /** Measures a candidate layout. */
 export function measureConcept(c: ConceptCandidate, geom: VehicleGeometry): ConceptMetrics {
