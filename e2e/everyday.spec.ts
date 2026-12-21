@@ -38,6 +38,10 @@ test("EVD1: scenarios switch mode, doors and kitchen; checks are listed", async 
   await page.waitForTimeout(1500);
   await page.screenshot({ path: "docs/images/everyday-cooking.png" });
 
+  // the dog scenario appears once a dog travels along
+  await expect(page.getByTestId("everyday-tab-dog")).toHaveCount(0);
+  await page.locator(".ev-settings summary").click();
+  await page.getByTestId("everyday-dog").check();
   await page.getByTestId("everyday-tab-dog").click();
   await expect(page.getByTestId("everyday-check-dogAir")).toBeVisible();
 

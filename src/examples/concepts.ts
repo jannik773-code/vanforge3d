@@ -1,6 +1,5 @@
 import type { BedSystem, ConceptCandidate } from "../core/buildGenerator";
-import { buildVehicleGeometry, type VehicleGeometry } from "../vehicle/geometry";
-import { PROACE_CITY, resolveMeasurements } from "../vehicle/resolve";
+import { projectGeometry, type VehicleGeometry } from "../vehicle/geometry";
 import { NO_BODY_HOLES, PRESETS, buildPresetProject, presetCosts, type PresetId } from "./presets";
 
 /** Bed system of each preset: how the bed is made at night. */
@@ -42,5 +41,5 @@ export function presetCandidates(): ConceptCandidate[] {
 /** Vehicle geometry the presets are built for (their own floor, wall and ceiling layers). */
 export function conceptGeometry(): VehicleGeometry {
   const p = buildPresetProject("klappsofa", "day");
-  return buildVehicleGeometry(resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides), p.layers);
+  return projectGeometry(p, { bodyModel: "nominal" });
 }

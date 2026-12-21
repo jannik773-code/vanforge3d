@@ -1,0 +1,606 @@
+{
+  "id": "custom-van",
+  "version": "0.1.0",
+  "name": "Eigenes Fahrzeug",
+  "manufacturer": "Eigenes Fahrzeug",
+  "model": "Kastenwagen nach eigenen Maßen",
+  "identification": {
+    "hsn": "",
+    "tsn": "",
+    "status": "UNBEKANNT",
+    "sourceIds": [],
+    "note": "Vorlage für jeden Kastenwagen mit Schiebetür rechts. Alle Maße sind gerundete Startwerte einer Größenklasse, keine Herstellerangaben – bitte messen und eintragen."
+  },
+  "variants": [
+    {
+      "id": "compact",
+      "label": "Kompakt (Hochdachkombi)"
+    },
+    {
+      "id": "medium",
+      "label": "Mittel (Transporter)"
+    },
+    {
+      "id": "large",
+      "label": "Groß (Kastenwagen mit Hochdach)",
+      "buildUp": {
+        "floor": {
+          "board": 15
+        },
+        "wall": {
+          "insulation": 30
+        },
+        "ceiling": {
+          "insulation": 30
+        }
+      }
+    }
+  ],
+  "defaultVariant": "medium",
+  "layoutLibrary": false,
+  "buildUp": {
+    "floor": {
+      "insulation": 20,
+      "battenWidth": 40,
+      "battenSpacing": 400,
+      "board": 12,
+      "cover": 3
+    },
+    "wall": {
+      "insulation": 19,
+      "lining": 4
+    },
+    "ceiling": {
+      "insulation": 20,
+      "battenWidth": 40,
+      "battenSpacing": 400,
+      "lining": 4
+    },
+    "wheelarch": {
+      "lining": 10
+    }
+  },
+  "coordinateSystem": "X Breite (+ rechts, Schiebetürseite), Y Länge (+ nach vorne, 0 = hintere Ladekante), Z Höhe (+ oben, 0 = Laderaumboden-Blech). Einheit mm.",
+  "bodyFacts": {
+    "slidingDoorSide": "right",
+    "partitionRemoved": true,
+    "frontSeating": "driver+doubleBench"
+  },
+  "sources": [],
+  "measurements": [
+    {
+      "key": "ext.length",
+      "label": "Fahrzeuglänge",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "compact": 4400,
+        "medium": 4950,
+        "large": 5950
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "ext.width",
+      "label": "Fahrzeugbreite ohne Spiegel",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "compact": 1850,
+        "medium": 1910,
+        "large": 2050
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "ext.height",
+      "label": "Fahrzeughöhe",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "compact": 1850,
+        "medium": 1970,
+        "large": 2520
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "ext.wheelbase",
+      "label": "Radstand",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "compact": 2760,
+        "medium": 3000,
+        "large": 4000
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "ext.overhangFront",
+      "label": "Überhang vorne",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "compact": 890,
+        "medium": 950,
+        "large": 850
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "ext.overhangRear",
+      "label": "Überhang hinten",
+      "group": "Außen",
+      "unit": "mm",
+      "values": {
+        "compact": 750,
+        "medium": 1000,
+        "large": 1100
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cargo.floorLength",
+      "label": "Laderaumlänge am Boden",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "compact": 1800,
+        "medium": 2500,
+        "large": 3300
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cargo.floorLengthSmartCargo",
+      "label": "Länge Ladekante bis Armaturentafel (am Boden)",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "compact": 3070,
+        "medium": 3770,
+        "large": 4570
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cargo.widthBetweenArches",
+      "label": "Breite zwischen den Radkästen",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "compact": 1220,
+        "medium": 1250,
+        "large": 1420
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cargo.maxWidth",
+      "label": "Größte Laderaumbreite",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "compact": 1600,
+        "medium": 1690,
+        "large": 1870
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cargo.maxHeight",
+      "label": "Laderaumhöhe in der Dachmitte",
+      "group": "Laderaum",
+      "unit": "mm",
+      "values": {
+        "compact": 1200,
+        "medium": 1400,
+        "large": 1930
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.sideWidth",
+      "label": "Schiebetür lichte Breite",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 640,
+        "medium": 930,
+        "large": 1250
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.sideHeight",
+      "label": "Schiebetür lichte Höhe",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 1080,
+        "medium": 1260,
+        "large": 1790
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.sideFrontEdgeY",
+      "label": "Schiebetüröffnung: Lage Vorderkante (Y)",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 1760,
+        "medium": 2460,
+        "large": 3260
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.rearWidthBottom",
+      "label": "Hecköffnung Breite unten",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 1230,
+        "medium": 1400,
+        "large": 1560
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.rearWidthTop",
+      "label": "Hecköffnung Breite oben",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 1090,
+        "medium": 1300,
+        "large": 1500
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.rearHeight",
+      "label": "Hecköffnung Höhe",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 1180,
+        "medium": 1290,
+        "large": 1790
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.rearSillHeight",
+      "label": "Ladekantenhöhe hinten (über Fahrbahn)",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 560,
+        "medium": 560,
+        "large": 540
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "door.rearPillarDepth",
+      "label": "Tiefe Heckpfosten in den Laderaum (Y)",
+      "group": "Türen",
+      "unit": "mm",
+      "values": {
+        "compact": 60,
+        "medium": 60,
+        "large": 60
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "arch.length",
+      "label": "Radkasten: Länge (Y)",
+      "group": "Radkasten",
+      "unit": "mm",
+      "values": {
+        "compact": 800,
+        "medium": 850,
+        "large": 950
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "arch.height",
+      "label": "Radkasten: Höhe über Laderaumboden",
+      "group": "Radkasten",
+      "unit": "mm",
+      "values": {
+        "compact": 280,
+        "medium": 280,
+        "large": 300
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "arch.centerY",
+      "label": "Radkasten: Mitte (Y ab hinterer Ladekante)",
+      "group": "Radkasten",
+      "unit": "mm",
+      "values": {
+        "compact": 650,
+        "medium": 900,
+        "large": 1000
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "body.wallTaperStartZ",
+      "label": "Wand: Beginn Dacheinzug (Höhe)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "compact": 950,
+        "medium": 1050,
+        "large": 1500
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "body.roofWidth",
+      "label": "Innenbreite unter dem Dach",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "compact": 1380,
+        "medium": 1450,
+        "large": 1650
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "body.roofCrown",
+      "label": "Dachwölbung: Mitte höher als Dachrand",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "compact": 120,
+        "medium": 100,
+        "large": 80
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Höhenunterschied zwischen Dachmitte und Dachrand (Innenbreite unter dem Dach). Latte quer ans Dach halten und am Rand den Abstand messen."
+    },
+    {
+      "key": "body.bPillarDepth",
+      "label": "Verbleibende B-Säule links: Tiefe (Y)",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "compact": 100,
+        "medium": 100,
+        "large": 100
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cab.seatBackOffsetY",
+      "label": "Rückseite Vordersitze hinter Trennwandebene (Y)",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "compact": 120,
+        "medium": 120,
+        "large": 120
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cab.seatWidth",
+      "label": "Vordersitz Breite",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "compact": 520,
+        "medium": 520,
+        "large": 520
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cab.seatHeight",
+      "label": "Vordersitz Höhe Lehne über Laderaumboden",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "compact": 1150,
+        "medium": 1150,
+        "large": 1200
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "cab.benchWidth",
+      "label": "Doppel-Beifahrersitzbank Breite",
+      "group": "Kabine",
+      "unit": "mm",
+      "values": {
+        "compact": 800,
+        "medium": 850,
+        "large": 900
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Startwert – bitte am eigenen Fahrzeug messen."
+    },
+    {
+      "key": "weight.gvw",
+      "label": "Zulässige Gesamtmasse (F.2)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {},
+      "status": "UNBEKANNT",
+      "tolerance": 0,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Aus der Zulassungsbescheinigung (Feld F.2) eintragen."
+    },
+    {
+      "key": "weight.empty",
+      "label": "Leermasse (G)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {},
+      "status": "UNBEKANNT",
+      "tolerance": 0,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Aus der Zulassungsbescheinigung (Feld G) eintragen."
+    },
+    {
+      "key": "weight.axleFront",
+      "label": "Zulässige Achslast vorne (Feld 8.1)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {},
+      "status": "UNBEKANNT",
+      "tolerance": 0,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Aus der Zulassungsbescheinigung (Feld 8.1) eintragen."
+    },
+    {
+      "key": "weight.axleRear",
+      "label": "Zulässige Achslast hinten (Feld 8.2)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {},
+      "status": "UNBEKANNT",
+      "tolerance": 0,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Aus der Zulassungsbescheinigung (Feld 8.2) eintragen."
+    }
+  ],
+  "openQuestions": [
+    "Laderaum: Länge, Breite und Höhe in der Dachmitte.",
+    "Radkästen: Länge, Höhe, Abstand zueinander und Lage ab der Ladekante.",
+    "Schiebetür: Breite, Höhe und Vorderkante ab der Ladekante.",
+    "Dachwölbung und Beginn der Dachschräge an der Wand."
+  ]
+}

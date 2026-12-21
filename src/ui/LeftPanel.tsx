@@ -4,22 +4,20 @@ import { defaultCabinetParams } from "../core/generators";
 import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
 import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
 import type { InlayFixing, InlayPanelMaterial } from "../core/claddingPresets";
-import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
+import type { BuildLayer, CabinetParams, Project, SceneNode } from "../core/model";
 import { useStore } from "../state/store";
 import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
 import { FASTENERS, FASTENER_KIND_LABEL, fastenerHint } from "../core/fasteners";
 import { surfacePick } from "../viewport/FastenerPlacer";
 import { PRESETS, presetCosts, type PresetId } from "../examples/presets";
-import { useVehicle } from "../state/derived";
-import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
 import { actions } from "./actions";
 import { askConfirm } from "./confirm";
 import { polylineLength, rectInfo } from "../core/sketch";
 import { NumberField, fmtNum } from "./NumberField";
 import { ensureFloorSupport } from "../core/floorBuild";
-import { DEFAULT_BATTENS } from "../vehicle/geometry";
-import { VehicleModelPanel } from "./VehicleModelPanel";
+import { BuildUpTab } from "./BuildUpTab";
+import { VehicleTab } from "./VehicleTab";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 import { numberLocale, tr } from "../core/i18n";
 import { FURNITURE_TYPES, furnitureType } from "../core/furnitureKit";
@@ -533,246 +531,6 @@ function SketchList() {
   );
 }
 
-function StatusBadge({ s }: { s: VerificationStatus }) {
-  return <span className={`badge st-${s}`}>{STATUS_LABEL[s]}</span>;
-}
-
-function VehicleTab() {
-  const { def, measurements } = useVehicle();
-  const variant = useStore((s) => s.project.vehicle.variant);
-  const commit = useStore((s) => s.commit);
-  const [filter, setFilter] = useState<"all" | "geo" | "open">("geo");
-  const list = [...measurements.values()].filter((m) => (filter === "all" ? true : filter === "geo" ? m.usedInGeometry || m.unit === "kg" : m.status === "GESCHAETZT" || m.status === "UNBEKANNT"));
-  const groups = [...new Set(list.map((m) => m.group))];
-  const src = new Map(def.sources.map((s) => [s.id, s]));
-  return (
-    <div className="panel-body">
-      <div className="veh-head">
-        <strong>
-          {def.manufacturer} {def.model}
-        </strong>
-        <div>
-          {tr("HSN {0} / TSN {1}", def.identification.hsn, def.identification.tsn)} <StatusBadge s={def.identification.status} />
-        </div>
-        <p className="hint">{tr(def.identification.note)}</p>
-        <label className="field">
-          <span className="field-label">{tr("Karosserielänge")}</span>
-          <select value={variant} onChange={(e) => commit(tr("Variante"), (d) => void (d.vehicle.variant = e.target.value as "L1" | "L2"))} data-testid="variant">
-            <option value="L1">{tr("L1 (4.403 mm)")}</option>
-            <option value="L2">{tr("L2 (4.753 mm)")}</option>
-          </select>
-        </label>
-        <p className="hint">{tr("Schiebetür rechts · Trennwand entfernt · Koordinaten: {0}", tr(def.coordinateSystem))}</p>
-      </div>
-      <VehicleModelPanel />
-      <div className="seg">
-        <button className={filter === "geo" ? "active" : ""} onClick={() => setFilter("geo")}>{tr("Geometrie")}</button>
-        <button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>{tr("Zu messen")}</button>
-        <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>{tr("Alle")}</button>
-      </div>
-      <p className="hint">
-        <b>{tr("Messassistent:")}</b> {tr("Wert am Fahrzeug messen und eintragen. Der Status wird auf GEMESSEN gesetzt, Geometrie und Kollisionsprüfung werden sofort neu berechnet.")}
-      </p>
-      {groups.map((g) => (
-        <div key={g} className="meas-group">
-          <h4>{tr(g)}</h4>
-          {list
-            .filter((m) => m.group === g)
-            .map((m) => (
-              <div key={m.key} className={`meas ${m.overridden ? "overridden" : ""}`} data-testid={`meas-${m.key}`}>
-                <div className="meas-top">
-                  <span className="meas-label">{tr(m.label)}</span>
-                  <StatusBadge s={m.status} />
-                </div>
-                <div className="meas-row">
-                  <NumberField
-                    label=""
-                    unit={m.unit}
-                    value={m.value ?? 0}
-                    min={0}
-                    testId={`meas-input-${m.key}`}
-                    onCommit={(v) =>
-                      commit(tr("Kalibrierung {0}", m.key), (d) => {
-                        d.vehicle.overrides[m.key] = { value: v, status: "GEMESSEN", verifiedAt: new Date().toISOString(), tolerance: 2, note: tr("Am Fahrzeug gemessen") };
-                      })
-                    }
-                  />
-                  {m.value === null && <span className="hint">{tr("kein Wert")}</span>}
-                  {m.overridden && (
-                    <button
-                      className="small"
-                      title={tr("Kalibrierung verwerfen und Ausgangswert verwenden")}
-                      onClick={() =>
-                        commit(tr("Kalibrierung zurücksetzen {0}", m.key), (d) => {
-                          delete d.vehicle.overrides[m.key];
-                        })
-                      }
-                    >
-                      ↺
-                    </button>
-                  )}
-                </div>
-                <div className="meas-meta">
-                  {m.range && <span>{tr("Herstellerspanne {0}–{1} {2}.", fmtNum(m.range[0]), fmtNum(m.range[1]), m.unit)} </span>}
-                  {m.tolerance > 0 && <span>{tr("Unsicherheit ±{0} {1}.", fmtNum(m.tolerance), m.unit)} </span>}
-                  {m.verifiedAt && <span>{tr("Gemessen {0}.", new Date(m.verifiedAt).toLocaleString(numberLocale()))} </span>}
-                  {m.note && <span>{tr(m.note)} </span>}
-                  {m.sourceIds.map((id) => {
-                    const s = src.get(id);
-                    return s ? (
-                      <span key={id} className="src" title={tr("{0}, {1}, {2}; gilt für: {3}; geprüft {4}", tr(s.publisher), tr(s.version), tr(s.documentDate), tr(s.variantScope), s.checkedAt)}>
-                        {tr("Quelle: {0} ({1})", tr(s.title), tr(s.documentDate))}
-                      </span>
-                    ) : null;
-                  })}
-                </div>
-              </div>
-            ))}
-        </div>
-      ))}
-      <div className="meas-group">
-        <h4>{tr("Quellen")}</h4>
-        {def.sources.map((s) => (
-          <div key={s.id} className="source">
-            <b>{tr(s.title)}</b> {tr("– {0}, {1}, {2}. Gilt für: {3}. Geprüft: {4}.", tr(s.publisher), tr(s.version), tr(s.documentDate), tr(s.variantScope), s.checkedAt)}
-            {s.note && <> {tr(s.note)}</>}
-            <div className="url">{s.url}</div>
-          </div>
-        ))}
-        <h4>{tr("Offene Punkte")}</h4>
-        <ul className="open-q">
-          {def.openQuestions.map((q) => (
-            <li key={q}>{tr(q)}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-function LayersTab() {
-  const layers = useStore((s) => s.project.layers);
-  const materials = useStore((s) => s.project.materials);
-  const settings = useStore((s) => s.project.settings);
-  const commit = useStore((s) => s.commit);
-  const { geometry } = useVehicle();
-  const u = geometry?.usable;
-  const zoneLabel = { floor: "Boden", wall: "Wand", ceiling: "Decke", wheelarch: "Radkasten" } as const;
-  return (
-    <div className="panel-body">
-      <h4>{tr("Ausbauschichten")}</h4>
-      <p className="hint">{tr("Vereinfachte Aufbauannahme: konstante Schichtstärke an ebenen Ersatzflächen (keine echte Folgefläche gekrümmter Wände). Aktive Schichten nehmen an der Kollisionsprüfung teil.")}</p>
-      {layers.map((l, i) => (
-        <div key={l.id} className="layer-block">
-          <div className="layer-row" data-testid={`layer-${l.id}`}>
-            <label className="chk">
-              <input
-                type="checkbox"
-                checked={l.enabled}
-                onChange={() => {
-                  let note: string | null = null;
-                  commit(tr("Schicht"), (d) => {
-                    d.layers[i]!.enabled = !d.layers[i]!.enabled;
-                    if (d.layers[i]!.enabled && d.layers[i]!.zone === "floor") note = ensureFloorSupport(d);
-                  });
-                  if (note) useStore.getState().toast("info", note);
-                }}
-              />
-              <span>
-                {tr(l.label)} <small>({tr(zoneLabel[l.zone])})</small>
-              </span>
-            </label>
-            <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit(tr("Schichtstärke"), (d) => void (d.layers[i]!.thickness = v))} />
-            <button className="small" title={l.visible ? tr("Ausblenden") : tr("Einblenden")} onClick={() => commit(tr("Schicht Sichtbarkeit"), (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
-              {l.visible ? "👁" : "◌"}
-            </button>
-          </div>
-          {l.zone === "floor" && (l.battens || materials.find((m) => m.id === l.materialId)?.kind === "foam") && l.materialId !== "alubutyl" && (
-            <div className="layer-battens" data-testid={`battens-${l.id}`}>
-              <label className="chk">
-                <input
-                  type="checkbox"
-                  checked={!!l.battens}
-                  onChange={() =>
-                    commit(tr("Lattung"), (d) => {
-                      const L = d.layers[i]!;
-                      L.battens = L.battens ? null : { ...DEFAULT_BATTENS };
-                    })
-                  }
-                  data-testid={`battens-toggle-${l.id}`}
-                />
-                <span>{tr("einzelne Latten, Dämmung dazwischen")}</span>
-              </label>
-              {l.battens && (
-                <>
-                  <NumberField label={tr("Lattenbreite")} value={l.battens.width} min={10} max={200} onCommit={(v) => commit(tr("Lattenbreite"), (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, width: v }))} testId={`battens-width-${l.id}`} />
-                  <NumberField label={tr("Achsabstand max.")} value={l.battens.spacing} min={100} max={1200} onCommit={(v) => commit(tr("Lattenabstand"), (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, spacing: v }))} testId={`battens-spacing-${l.id}`} />
-                  <div className="mat-current-row mat-dir" role="group" aria-label={tr("Lattenrichtung")}>
-                    <span className="field-label">{tr("Latten")}</span>
-                    {(
-                      [
-                        ["cross", "↔ quer"],
-                        ["length", "↕ längs"],
-                      ] as const
-                    ).map(([k, t]) => (
-                      <button key={k} className={`small ${(l.direction ?? "cross") === k ? "active" : ""}`} onClick={() => commit(tr("Lattenrichtung"), (d) => void (d.layers[i]!.direction = k))}>
-                        {tr(t)}
-                      </button>
-                    ))}
-                  </div>
-                  <small className="hint">{tr("Höhe = Schichtstärke ({0} mm). Holz:", fmtNum(l.thickness))} {materials.find((m) => m.id === l.battens!.materialId)?.name ?? l.battens.materialId}</small>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      ))}
-      <button
-        className="small"
-        title={tr("Bodenplatte einschalten; darunter Lattung mit Armaflex dazwischen ergänzen")}
-        onClick={() => {
-          let note: string | null = null;
-          commit(tr("Bodenaufbau"), (d) => {
-            let plate = d.layers.find((x) => x.zone === "floor" && !x.battens && d.materials.find((m) => m.id === x.materialId)?.kind === "wood");
-            if (!plate) {
-              plate = { id: "floorboard", label: tr("Bodenplatte Pappel 12 mm"), zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true };
-              d.layers.push(plate);
-            }
-            plate.enabled = true;
-            plate.visible = true;
-            note = ensureFloorSupport(d);
-          });
-          useStore.getState().toast("info", note ?? tr("Bodenplatte liegt bereits auf der Lattung."));
-        }}
-        data-testid="floor-buildup"
-      >
-        {tr("Bodenaufbau: Platte auf Lattung + Armaflex")}
-      </button>
-      {u && (
-        <div className="usable" data-testid="usable">
-          <h4>{tr("Nutzbarer Innenraum")}</h4>
-          <table>
-            <tbody>
-              <tr><td>{tr("Fertiger Boden (Z)")}</td><td>{fmtNum(u.finishedFloorZ)} mm</td></tr>
-              <tr><td>{tr("Lichte Höhe")}</td><td>{fmtNum(u.clearHeight)} mm</td></tr>
-              <tr><td>{tr("Breite max.")}</td><td>{fmtNum(u.clearWidthMax)} mm</td></tr>
-              <tr><td>{tr("Breite zw. Radkästen")}</td><td>{fmtNum(u.clearWidthBetweenArches)} mm</td></tr>
-              <tr><td>{tr("Länge bis Trennwandebene")}</td><td>{fmtNum(u.cargoLength)} mm</td></tr>
-            </tbody>
-          </table>
-          <p className="hint">{tr("Breite/Höhe beziehen sich auf die bestätigten Maximalmaße. Lage der Radkästen und Dacheinzug sind GESCHÄTZT (bis ±{0} mm).", fmtNum(u.uncertainty))}</p>
-        </div>
-      )}
-      <h4>{tr("Abstände & Prüfung")}</h4>
-      <NumberField label={tr("Mindestabstand Karosserie")} value={settings.minClearanceBody} min={0} max={200} onCommit={(v) => commit(tr("Abstand"), (d) => void (d.settings.minClearanceBody = v))} />
-      <NumberField label={tr("Abstand bewegliche Teile")} value={settings.minClearanceMoving} min={0} max={100} onCommit={(v) => commit(tr("Abstand"), (d) => void (d.settings.minClearanceMoving = v))} />
-      <NumberField label={tr("Schrittweite Bewegungsprüfung")} value={settings.motionStep} min={0.5} max={50} onCommit={(v) => commit(tr("Schrittweite"), (d) => void (d.settings.motionStep = v))} />
-      <NumberField label={tr("Drehraster")} unit="°" value={settings.rotationSnapDeg} min={1} max={90} onCommit={(v) => commit(tr("Drehraster"), (d) => void (d.settings.rotationSnapDeg = v))} />
-      <NumberField label={tr("Fertigungstoleranz (Info)")} value={settings.manufacturingTolerance} min={0} max={10} step={0.1} onCommit={(v) => commit(tr("Toleranz"), (d) => void (d.settings.manufacturingTolerance = v))} />
-    </div>
-  );
-}
-
 type Zone = BuildLayer["zone"];
 const ZONES: { zone: Zone; label: string; newLabel: string; hint: string }[] = [
   { zone: "wall", label: tr("Wände"), newLabel: tr("Wandverkleidung"), hint: tr("Sichtbare Wandfläche (Filz, Profilholz, Akustik …)") },
@@ -1020,7 +778,7 @@ export function LeftPanel() {
       {tab === "material" && <MaterialTab />}
       {tab === "tree" && <Tree />}
       {tab === "vehicle" && <VehicleTab />}
-      {tab === "layers" && <LayersTab />}
+      {tab === "layers" && <BuildUpTab />}
     </aside>
   );
 }

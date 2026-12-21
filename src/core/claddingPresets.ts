@@ -1,4 +1,4 @@
-import { bodyModelOf, buildVehicleGeometry, type VehicleGeometry } from "../vehicle/geometry";
+import { buildVehicleGeometry, geometryOptionsOf, type VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import { addFastener, addPanel } from "./project";
 import { wallSurfaceFor } from "./wallCladding";
@@ -167,7 +167,7 @@ function archFeltM2(geometry: VehicleGeometry): number {
 export function applyFeltInlayCladding(project: Project, measurements: Map<string, ResolvedMeasurement>, opts: FeltInlayOptions = DEFAULT_FELT_INLAY): FeltInlayResult {
   const replacedGroups = removeOldCladding(project);
   const disabledLayers = applyLayers(project);
-  const geometry = buildVehicleGeometry(measurements, project.layers, { bodyModel: bodyModelOf(project) });
+  const geometry = buildVehicleGeometry(measurements, project.layers, geometryOptionsOf(project));
   const surface = wallSurfaceFor(project, geometry, measurements);
   const floorZ = geometry.usable.finishedFloorZ;
   const C = FELT_INLAY;

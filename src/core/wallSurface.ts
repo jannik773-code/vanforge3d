@@ -143,7 +143,7 @@ export function buildWallSurface({ geometry, measurements, contour, estimatedFie
     if (z - SZ >= H) return null;
     if (side === "right" && y + SY > d0 && y - SY < d1 && z - SZ < dH) return null;
     const zt = z + SZ;
-    const taper = zt <= zTaper ? 0 : (Math.max(0, hw - roofW / 2) * Math.min(1, (zt - zTaper) / Math.max(1, H - zTaper)));
+    const taper = zt <= zTaper ? 0 : (Math.max(0, hw - roofW / 2) * Math.min(1, (zt - zTaper) / Math.max(1, geometry.dims.roofEdgeZ - zTaper)));
     return hw - taper;
   };
 

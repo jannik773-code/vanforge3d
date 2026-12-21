@@ -1,12 +1,11 @@
-import type { PartNode, Project, SceneNode } from "./model";
+import type { BuildLayer, PartNode, Project, SceneNode } from "./model";
 import { computePower } from "./power";
 import { findProduct } from "./products";
 import { FINISH_LABEL, findFastener } from "./fasteners";
 import { descendantIds, indexNodes, worldMatrix } from "./transforms";
 import { Vector3 } from "three";
 import { battenCuts, type BattenCut } from "./floorBuild";
-import { bodyModelOf, buildVehicleGeometry } from "../vehicle/geometry";
-import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { battenDirection, projectGeometry } from "../vehicle/geometry";
 import { numberLocale, tr } from "./i18n";
 
 /**
@@ -209,19 +208,27 @@ export function buildInstructions(project: Project): BuildStep[] {
       hardware: [{ label: tr("Kontaktkleber (z. B. Armaflex 520)"), qty: tr("ca. 1 l je 4 m²") }],
       nodeIds: [],
     });
-  if (battenLayers.length) {
-    let cuts: BattenCut[] = [];
+  const roofBattens = layers.filter((l) => l.zone === "ceiling" && l.battens);
+  let allCuts: BattenCut[] = [];
+  if (battenLayers.length || roofBattens.length) {
     try {
-      const ms = resolveMeasurements(getDefinition(project.vehicle.definitionId), project.vehicle.variant, project.vehicle.overrides);
-      cuts = battenCuts(project, buildVehicleGeometry(ms, project.layers, { bodyModel: bodyModelOf(project) }).solids);
+      allCuts = battenCuts(project, projectGeometry(project).solids);
     } catch {
-      cuts = [];
+      allCuts = [];
     }
-    const lenText = (c: BattenCut) => {
-      const counts = new Map<number, number>();
-      for (const v of c.lengths) counts.set(v, (counts.get(v) ?? 0) + 1);
-      return [...counts.entries()].map(([v, n]) => `${n} × ${fmt(v)} mm`).join(", ");
-    };
+  }
+  const lenText = (c: BattenCut) => {
+    const counts = new Map<number, number>();
+    for (const v of c.lengths) counts.set(v, (counts.get(v) ?? 0) + 1);
+    return [...counts.entries()].map(([v, n]) => `${n} × ${fmt(v)} mm`).join(", ");
+  };
+  const battenLines = (ls: BuildLayer[], cuts: BattenCut[]) => [
+    ...ls.map((l) => tr("{0}: Latten {1} × {2} mm, Achsabstand höchstens {3} mm", tr(l.label), fmt(l.thickness), fmt(l.battens!.width), fmt(l.battens!.spacing))),
+    ...cuts.map((c) => tr("Zuschnitt {0} {1} × {2} mm: {3} (zusammen {4} m)", c.materialName, fmt(c.thickness), fmt(c.width), lenText(c), fmt(c.totalM))),
+  ];
+  const battenHardware = (cuts: BattenCut[]) => cuts.map((c) => ({ label: tr("Latten {0} {1} × {2} mm", c.materialName, fmt(c.thickness), fmt(c.width)), qty: tr("{0} m (inkl. 10 % Verschnitt)", fmt(Math.ceil(c.totalM * 1.1 * 10) / 10)) }));
+  if (battenLayers.length) {
+    const cuts = allCuts.filter((c) => c.zone === "floor");
     steps.push({
       title: tr("Bodenunterkonstruktion: Latten und Armaflex"),
       phase: "Dämmung",
@@ -229,15 +236,33 @@ export function buildInstructions(project: Project): BuildStep[] {
         tr("Latten quer zur Fahrtrichtung auf die Sickenkuppen legen (nicht in die Täler), Randlatten direkt an Ladekante, Radkästen und Trennwandebene. Mit Karosseriekleber (z. B. Sikaflex) kleben – nicht ins Blech schrauben."),
         tr("Armaflex passgenau zwischen die Latten kleben (Kleber 520), Stöße dicht. Leitungen vorher in Leerrohr zwischen den Latten führen."),
         tr("Danach liegt die Bodenplatte vollflächig auf Latten und Dämmung auf; über den Latten mit der Platte verschrauben."),
-        ...battenLayers.map((l) => tr("{0}: Latten {1} × {2} mm, Achsabstand höchstens {3} mm", tr(l.label), fmt(l.thickness), fmt(l.battens!.width), fmt(l.battens!.spacing))),
-        ...cuts.map((c) => tr("Zuschnitt {0} {1} × {2} mm: {3} (zusammen {4} m)", c.materialName, fmt(c.thickness), fmt(c.width), lenText(c), fmt(c.totalM))),
+        ...battenLines(battenLayers, cuts),
       ],
       parts: [],
       hardware: [
-        ...cuts.map((c) => ({ label: tr("Latten {0} {1} × {2} mm", c.materialName, fmt(c.thickness), fmt(c.width)), qty: tr("{0} m (inkl. 10 % Verschnitt)", fmt(Math.ceil(c.totalM * 1.1 * 10) / 10)) })),
+        ...battenHardware(cuts),
         { label: tr("Karosseriekleber (z. B. Sikaflex 221)"), qty: tr("1–2 Kartuschen") },
         { label: tr("Kontaktkleber (z. B. Armaflex 520)"), qty: tr("ca. 1 l je 4 m²") },
       ],
+      nodeIds: [],
+    });
+  }
+  if (roofBattens.length) {
+    const cuts = allCuts.filter((c) => c.zone === "ceiling");
+    const lengthwise = roofBattens.every((l) => battenDirection(l) === "length");
+    steps.push({
+      title: tr("Dachunterkonstruktion: Latten und Armaflex"),
+      phase: "Dämmung",
+      text: [
+        lengthwise
+          ? tr("Latten längs unter die Dachspriegel setzen: je eine am linken und rechten Dachrand, die übrigen gleichmäßig dazwischen. Nur an den Spriegeln befestigen (Karosseriekleber oder Einnietmuttern), nie durch die Dachhaut bohren.")
+          : tr("Querlatten müssen der Dachwölbung folgen: aus dünnen Leisten schichtverleimen oder auf der Rückseite einsägen. Nur an den Spriegeln befestigen, nie durch die Dachhaut bohren."),
+        tr("Kabel für Licht und Dachhaube vor dem Schließen verlegen."),
+        tr("Armaflex passgenau zwischen die Latten kleben, die Hohlräume zwischen den Spriegeln zusätzlich füllen, Stöße dicht."),
+        ...battenLines(roofBattens, cuts),
+      ],
+      parts: [],
+      hardware: [...battenHardware(cuts), { label: tr("Karosseriekleber (z. B. Sikaflex 221)"), qty: tr("1–2 Kartuschen") }, { label: tr("Kontaktkleber (z. B. Armaflex 520)"), qty: tr("ca. 1 l je 4 m²") }],
       nodeIds: [],
     });
   }
@@ -251,7 +276,8 @@ export function buildInstructions(project: Project): BuildStep[] {
       hardware: [{ label: tr("Einnietmuttern M6 + Linsenkopfschrauben M6 × 30 mit Unterlegscheiben"), qty: tr("8–10 Stück") }],
       nodeIds: [],
     });
-  const lining = layers.filter((l) => (l.zone === "wall" || l.zone === "ceiling" || l.zone === "wheelarch") && !butyl.includes(l) && !insul.includes(l));
+  const lining = layers.filter((l) => (l.zone === "wall" || l.zone === "ceiling" || l.zone === "wheelarch") && !butyl.includes(l) && !insul.includes(l) && !l.battens);
+  const bentCeiling = lining.some((l) => l.zone === "ceiling" && l.curved !== false && mats.get(l.materialId)?.kind === "wood");
   const ceilingGroups = topGroups.filter((g) => /decke/i.test(g.name));
   if (lining.length || ceilingGroups.length) {
     const ps = ceilingGroups.flatMap((g) => partsUnder(project, g.id));
@@ -261,6 +287,7 @@ export function buildInstructions(project: Project): BuildStep[] {
       text: [
         tr("Verkleidungen nach Schablone zuschneiden und mit Kunststoff-Clips oder in Holzleisten verschrauben (nicht direkt in Blech ohne Abdichtung)."),
         tr("Filz mit Sprühkleber faltenfrei aufziehen, an Kanten umschlagen."),
+        ...(bentCeiling ? [tr("Deckenplatte quer zur Fahrt in Dachform biegen: dünnes Sperrholz (3–4 mm) nehmen, in der Mitte anschrauben und nach außen arbeiten.")] : []),
         ...lining.map((l) => `${l.label} (${fmt(l.thickness)} mm)`),
       ],
       parts: groupParts(ps, project),

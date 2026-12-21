@@ -5,14 +5,12 @@ import { tr } from "../core/i18n";
 import { readRequirements, useEveryday } from "../state/everyday";
 import { useVehicle } from "../state/derived";
 import { useStore } from "../state/store";
-import { buildVehicleGeometry } from "../vehicle/geometry";
-import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { projectGeometry } from "../vehicle/geometry";
 
 /** Vehicle geometry of a project outside React (same derivation as useVehicle). */
 function geometryOf(p = useStore.getState().project) {
   try {
-    const ms = resolveMeasurements(getDefinition(p.vehicle.definitionId), p.vehicle.variant, p.vehicle.overrides);
-    return buildVehicleGeometry(ms, p.layers);
+    return projectGeometry(p, { bodyModel: "nominal" });
   } catch {
     return null;
   }
