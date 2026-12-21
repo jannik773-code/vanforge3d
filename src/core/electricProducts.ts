@@ -18,7 +18,7 @@ export type ElectricData =
   | { role: "booster"; volts: 12 | 24; amps: number }
   | { role: "charger"; volts: 12 | 24; amps: number };
 
-const BLUE = "#1f5fa8";
+const BLUE = "#2a4a6e";
 const VICTRON_BMS_NOTE = tr("Braucht ein externes BMS des Herstellers (nicht im Preis enthalten), das Verbraucher und Ladegeräte abschaltet.");
 
 const lfpSmart = (volts: 12 | 24, ah: number, size: ProductSpec["size"], weightKg: number, maxDischargeA: number, maxChargeA: number, priceEur?: number): ProductSpec => ({
