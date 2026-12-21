@@ -1,3 +1,4 @@
+import { vehicleName } from "./vehicle/resolve";
 import { useEffect } from "react";
 import { ModeAnimDialog } from "./ui/ModeAnimDialog";
 import { CutEditor } from "./ui/CutEditor";
@@ -31,7 +32,7 @@ function StatusBar() {
   const { measurements } = useVehicle();
   const filePath = useStore((s) => s.filePath);
   const dirty = useStore((s) => s.dirty);
-  const variant = useStore((s) => s.project.vehicle.variant);
+  const vehicle = useStore((s) => s.project.vehicle);
   const setHighlight = useCollisionHighlight((s) => s.set);
   const errs = issues.filter((i) => i.severity === "error");
   const warns = issues.filter((i) => i.severity === "warning");
@@ -43,7 +44,7 @@ function StatusBar() {
   return (
     <div className="statusbar" data-testid="statusbar">
       <span>
-        {tr("Toyota Proace City {0} · {1} {2}", variant, filePath ?? tr("nicht gespeichert"), dirty ? " •" : "")}
+        {tr("{0} · {1} {2}", vehicleName(vehicle), filePath ?? tr("nicht gespeichert"), dirty ? " •" : "")}
       </span>
       {collisionOn ? (
         <>

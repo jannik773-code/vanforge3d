@@ -646,6 +646,7 @@ test("B1: floor board rests on battens with Armaflex (build tab), BOM shows cut 
   // Bodenplatte allein einschalten: Unterkonstruktion wird automatisch ergänzt
   await page.getByTestId("layer-floorboard").locator("input[type=checkbox]").check();
   await expect(page.getByTestId("layer-subfloor").locator("input[type=checkbox]")).toBeChecked();
+  await page.getByTestId("layer-edit-subfloor").click();
   await expect(page.getByTestId("battens-toggle-subfloor")).toBeChecked();
   await expect(page.getByTestId("usable")).toContainText("32 mm");
   // Achsabstand ändern
@@ -653,6 +654,35 @@ test("B1: floor board rests on battens with Armaflex (build tab), BOM shows cut 
   await page.getByRole("button", { name: "Stückliste" }).click();
   await expect(page.getByTestId("bom-battens")).toContainText("20 × 40 mm");
   await expect(page.getByTestId("bom-battens")).toContainText("Armaflex");
+});
+
+test("B2: ceiling build-up brings battens, Armaflex and a curved board; layers can be added and deleted", async ({ page }) => {
+  await page.getByTestId("tab-layers").click();
+  await page.getByTestId("buildup-ceiling").selectOption("ceiling-battens");
+  const zone = page.getByTestId("zone-ceiling");
+  await expect(zone.locator(".layer-row")).toHaveCount(2);
+  await expect(zone).toContainText("24 mm Aufbau");
+  await expect(page.getByTestId("usable")).toContainText("Lichte Höhe (Dachrand)");
+  await page.getByTestId("layer-add-ceiling").click();
+  await expect(zone.locator(".layer-row")).toHaveCount(3);
+  await page.getByRole("button", { name: "Schicht löschen" }).click();
+  await expect(zone.locator(".layer-row")).toHaveCount(2);
+  await page.getByRole("button", { name: "Stückliste" }).click();
+  await expect(page.getByTestId("bom-battens")).toContainText("20 × 40 mm");
+});
+
+test("D2: other vehicle type – sizes, own name, remembered for new projects", async ({ page }) => {
+  await page.getByTestId("tab-vehicle").click();
+  await page.getByTestId("vehicle-type").selectOption("custom-van");
+  await page.getByTestId("variant").selectOption("large");
+  await page.getByTestId("vehicle-name").fill("Unser Bus");
+  await expect(page.locator(".veh-head")).toContainText("Unser Bus");
+  await page.getByTestId("my-vehicle-save").click();
+  await expect(page.getByTestId("my-vehicle-forget")).toBeVisible();
+  await expect(page.getByTestId("status-errors")).toHaveText("0 Konflikte");
+  await page.getByTestId("tab-layers").click();
+  await page.getByTestId("buildup-ceiling").selectOption("ceiling-battens");
+  await expect(page.getByTestId("status-errors")).toHaveText("0 Konflikte");
 });
 
 test("BF: screws/rivets – pick type, click on panel, row, BOM", async ({ page }) => {

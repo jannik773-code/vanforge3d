@@ -1,10 +1,11 @@
 import { Matrix4, Vector3 } from "three";
 import type { BuildLayer, Project, Vec3, VerificationStatus } from "../core/model";
-import { need } from "./resolve";
+import { measurementsOf, need, type VehicleRef } from "./resolve";
 import type { ResolvedMeasurement } from "./types";
 import { worstStatus } from "./types";
 import { tr } from "../core/i18n";
-import { buildContour, ceilingCells, hasReferenceContour, liningBands, minCeiling, wallCells, widthAtHeight, type BodyContour, type WidthRow } from "./contour";
+import { buildContour, ceilingCells, contourFileOf, hasReferenceContour, liningBands, minCeiling, wallCells, widthAtHeight, type BodyContour, type ContourFile, type WidthRow } from "./contour";
+import { contourProfile, crownProfile, liningHalfWidth, roofCavity, roofCurve, sweepOn, sweepSection, sweepWidth, type RoofProfile, type Sweep } from "./roof";
 
 export type VehicleSolidKind = "body" | "wheelarch" | "seat" | "opening" | "layer" | "service";
 export type VehicleZone = "floor" | "roof" | "wallLeft" | "wallRight" | "rear" | "cab" | "arches" | "layers";
@@ -28,9 +29,11 @@ export interface VehicleSolid {
   layerUpper?: boolean;
   /** Auflagefläche (Boden, Bodenschichten): Möbel dürfen darauf stehen, nur Überschneidungen zählen */
   support?: boolean;
-  /** Nur Hüllquader für Kollision/Auflage (nicht zeichnen, nicht wiegen): z. B. Lattung, die einzeln gezeichnet wird */
+  /** Collision/support envelope only (not drawn, not weighed), e.g. battens that are drawn one by one */
   proxy?: boolean;
-  /** Bodenlattung: Latte (Holz der Lattung) oder Füllung dazwischen (Material der Schicht) */
+  /** Bent part following the roof (local coordinates of `matrix`, extruded along Y); size is its bounding box */
+  sweep?: Sweep;
+  /** Substructure: batten (wood of the battens) or infill between them (material of the layer) */
   layerPart?: "batten" | "infill";
   /** Maserrichtung (0 = X, 1 = Y), sonst aus der Verlegerichtung der Schicht */
   grain?: 0 | 1;
@@ -40,7 +43,12 @@ export interface VehicleSolid {
 
 export interface UsableSpace {
   finishedFloorZ: number;
+  /** Finished floor to ceiling in the middle of the van */
   clearHeight: number;
+  /** Finished floor to ceiling at the edge of the ceiling (curved roofs are lower there) */
+  clearHeightEdge: number;
+  /** Room between the lowest roof bows and the roof skin (0 = unknown) */
+  roofCavity: number;
   clearWidthMax: number;
   clearWidthBetweenArches: number;
   cargoLength: number;
@@ -59,7 +67,9 @@ export interface VehicleGeometry {
   /** Trennwandebene (entfernt) */
   partitionY: number;
   /** roofW = lichte Breite am Dach (zwischen den Dacheinzügen) */
-  dims: { W: number; Wa: number; H: number; L: number; roofW?: number };
+  dims: { W: number; Wa: number; H: number; L: number; roofW?: number; /** height where the wall taper meets the roof */ roofEdgeZ: number };
+  /** Line across the van a ceiling lining rests on */
+  roof: RoofProfile;
   /** Which body model the collision solids come from */
   bodyModel: BodyModel;
   /** Calibrated body contour (contour model only) */
@@ -74,6 +84,13 @@ export type BodyModel = "nominal" | "contour";
 
 export interface GeometryOptions {
   bodyModel?: BodyModel;
+  /** Contour file for the "contour" model (default: the reference model of the Proace City L2) */
+  contourFile?: ContourFile;
+  /**
+   * Nominal model with a curved roof: the roof edge is lower than the middle by `body.roofCrown`. Off for vehicles
+   * with a reference contour, whose nominal boxes stay as existing projects were planned against them.
+   */
+  curvedRoof?: boolean;
   /**
    * Door states for the motion check. Without this option no door leaves are added (legacy behaviour).
    * A door counts as open only when it is fully and deliberately opened; anything else is checked as closed.
@@ -81,9 +98,20 @@ export interface GeometryOptions {
   doors?: { slideOpen: boolean; rearOpen: boolean };
 }
 
-/** Body model actually used for a project: the contour exists for the L2 reference van only. */
-export function bodyModelOf(p: { vehicle: { variant: "L1" | "L2"; bodyModel?: BodyModel | undefined } }): BodyModel {
-  return p.vehicle.bodyModel === "contour" && hasReferenceContour(p.vehicle.variant) ? "contour" : "nominal";
+/** Body model actually used for a project: "contour" needs a variant that ships one. */
+export function bodyModelOf(p: { vehicle: VehicleRef & { bodyModel?: BodyModel | undefined } }): BodyModel {
+  return p.vehicle.bodyModel === "contour" && hasReferenceContour(p.vehicle) ? "contour" : "nominal";
+}
+
+/** Geometry options that follow from the vehicle of a project */
+export function geometryOptionsOf(p: Pick<Project, "vehicle">): GeometryOptions {
+  const file = contourFileOf(p.vehicle);
+  return { bodyModel: bodyModelOf(p), curvedRoof: !file, ...(file ? { contourFile: file } : {}) };
+}
+
+/** Vehicle geometry of a project: its vehicle, variant, measured values and build-up */
+export function projectGeometry(p: Pick<Project, "vehicle" | "layers">, opts: GeometryOptions = {}): VehicleGeometry {
+  return buildVehicleGeometry(measurementsOf(p), p.layers, { ...geometryOptionsOf(p), ...opts });
 }
 
 /** Rear door leaves of the reference model (hinge axis, leaf width, opening angle). Estimated, not OEM kinematics. */
@@ -169,6 +197,49 @@ export function floorOutline(o: { hw: number; L: number; rDepth: number; rearHal
   return out;
 }
 
+/** Straight oriented boxes along the roof curve (conservative: chords lie below the arched roof). */
+function curveStrips(id: string, label: string, kind: VehicleSolidKind, zone: VehicleZone, roof: RoofProfile, half: number, depth: number, t: number, y0: number, y1: number, status: VerificationStatus, tol: number): VehicleSolid[] {
+  const n = Math.max(4, Math.ceil((2 * half) / 100));
+  const out: VehicleSolid[] = [];
+  for (let i = 0; i < n; i++) {
+    const xa = -half + (2 * half * i) / n;
+    const xb = -half + (2 * half * (i + 1)) / n;
+    const dir = new Vector3(xb - xa, 0, roof(xb) - roof(xa));
+    const len = dir.length();
+    dir.divideScalar(len);
+    const up = new Vector3(-dir.z, 0, dir.x);
+    const o = new Vector3(xa, y0, roof(xa)).addScaledVector(up, -(depth + t));
+    out.push({ ...basisBox(`${id}-${i}`, label, zone, { x: o.x, y: o.y, z: o.z }, dir, new Vector3(0, 1, 0), up, { x: len, y: y1 - y0, z: t }, status, tol), kind });
+  }
+  return out;
+}
+
+/** Drawn and weighed bent part; collision uses the strips. */
+function sweepSolid(id: string, label: string, sw: Sweep, y0: number, y1: number): VehicleSolid {
+  const all = [...sw.outer, ...sw.inner];
+  const min = { x: Math.min(...all.map((p) => p.x)), z: Math.min(...all.map((p) => p.z)) };
+  const max = { x: Math.max(...all.map((p) => p.x)), z: Math.max(...all.map((p) => p.z)) };
+  const local = (l: Sweep["outer"]) => l.map((p) => ({ x: p.x - min.x, z: p.z - min.z }));
+  return { ...box(id, label, "layer", "layers", { x: min.x, y: y0, z: min.z }, { x: max.x, y: y1, z: max.z }, "ABGELEITET", 0, false), sweep: { outer: local(sw.outer), inner: local(sw.inner) } };
+}
+
+/** Material volume of a solid in mm³ */
+export function solidVolume(s: Pick<VehicleSolid, "size" | "sweep">): number {
+  return s.sweep ? sweepSection(s.sweep) * s.size.y : s.size.x * s.size.y * s.size.z;
+}
+
+/** Sheet area of a layer solid in mm² (bent parts: developed area) */
+export function solidArea(s: Pick<VehicleSolid, "size" | "sweep">): number {
+  if (s.sweep) return sweepWidth(s.sweep) * s.size.y;
+  const d = [s.size.x, s.size.y, s.size.z].sort((a, b) => b - a);
+  return d[0]! * d[1]!;
+}
+
+/** Batten direction: across on the floor, lengthwise on the ceiling (straight battens on a roof curved across). */
+export function battenDirection(l: Pick<BuildLayer, "zone" | "direction">): "length" | "cross" {
+  return l.direction ?? (l.zone === "ceiling" ? "length" : "cross");
+}
+
 /**
  * Latten quer zur Verlegeachse zwischen a0 und a1: je eine Randlatte an beiden Enden,
  * dazwischen gleichmäßig verteilt mit höchstens `spacing` Achsabstand. Lücken = Dämmung.
@@ -195,7 +266,7 @@ export function layerThickness(layers: BuildLayer[], zone: BuildLayer["zone"]): 
 
 export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layers: BuildLayer[], opts: GeometryOptions = {}): VehicleGeometry {
   const bodyModel: BodyModel = opts.bodyModel ?? "nominal";
-  const contour = bodyModel === "contour" ? buildContour(ms) : undefined;
+  const contour = bodyModel === "contour" ? buildContour(ms, opts.contourFile) : undefined;
   const W = need(ms, "cargo.maxWidth");
   const Wa = need(ms, "cargo.widthBetweenArches");
   const H = need(ms, "cargo.maxHeight");
@@ -268,7 +339,15 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     }
   }
 
-  // Dach
+  // Roof. With a curved roof the box covers the highest point, strips below it follow the crown towards the edges.
+  const roofHalf = roofW.v / 2;
+  const crown = Math.max(0, ms.get("body.roofCrown")?.value ?? 0);
+  const roofEdgeZ = !contour && opts.curvedRoof ? Math.max(zTaper + 1, H.v - crown) : H.v;
+  const roof: RoofProfile = contour ? contourProfile(contour, rDepth.v, L.v, H.v) : crownProfile(H.v, crown, roofHalf);
+  if (roofEdgeZ < H.v) {
+    const st = ms.get("body.roofCrown")!;
+    s.push(...curveStrips("roof-curve", tr("Dach (Wölbung)"), "body", "roof", roof, roofHalf, -SHELL, SHELL, 0, cabEnd, worstStatus(H.s, st.status), Math.max(H.tol, st.tolerance)));
+  }
   if (!contour) s.push(box("roof", tr("Dach (Innenhöhe max.)"), "body", "roof", { x: -hw - SHELL, y: -SHELL, z: H.v }, { x: hw + SHELL, y: cabEnd, z: H.v + SHELL }, H.s, H.tol));
 
   // Linke Wand (geschlossen) bis Beginn Dacheinzug, durchgehend bis zur Kabine (keine Trennwand)
@@ -289,7 +368,7 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
 
   // Dacheinzug (schräge Wandabschnitte) beidseitig
   const inset = Math.max(0, (W.v - roofW.v) / 2);
-  const rise = H.v - zTaper;
+  const rise = roofEdgeZ - zTaper;
   const slope = Math.hypot(inset, rise);
   if (!contour && opts.doors && !opts.doors.slideOpen) {
     s.push({ ...box("door-slide", tr("Schiebetür (geschlossen)"), "body", "wallRight", { x: hw, y: d0, z: 0 }, { x: hw + SHELL, y: d1, z: dH.v }, doorStatus, doorTol), doorLeaf: "slide" });
@@ -320,7 +399,9 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   s.push(box("rear-pillar-right", tr("Heckpfosten rechts"), "body", "rear", { x: rWb.v / 2, y: 0, z: 0 }, { x: hw, y: rDepth.v, z: H.v }, rearStatus, rDepth.tol));
   if (rH.v < H.v) s.push(box("rear-header", tr("Heckquerträger oben"), "body", "rear", { x: -hw, y: 0, z: rH.v }, { x: hw, y: rDepth.v, z: H.v }, worstStatus(rH.s, rDepth.s), rDepth.tol));
   if (opts.doors) {
-    const D = REAR_DOORS;
+    // Without a reference model: two equal leaves around the measured rear opening
+    const half = rWb.v / 2 + 85;
+    const D = opts.curvedRoof ? { ...REAR_DOORS, hingeX: half, leftWidth: half, rightWidth: half, z1: rH.v + 49 } : REAR_DOORS;
     if (!opts.doors.rearOpen) {
       // Closed rear doors: a pull-out cannot leave the van at the back
       s.push({ ...box("door-rear-closed", tr("Hecktüren (geschlossen)"), "body", "rear", { x: -D.hingeX, y: D.hingeY - D.thickness / 2 - 20, z: D.z0 }, { x: D.hingeX, y: -20, z: D.z1 }, "GESCHAETZT", 20), doorLeaf: "rear" });
@@ -350,7 +431,7 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   const seatTol = Math.max(seatOff.tol, seatW.tol, seatH.tol);
   const seatX = Math.min(hw - 60, 420);
   s.push(box("seat-driver", tr("Fahrersitz (Lehne, hinterste Stellung)"), "seat", "cab", { x: -seatX - seatW.v / 2, y: seatY, z: 0 }, { x: -seatX + seatW.v / 2, y: seatY + 650, z: seatH.v }, seatStatus, seatTol));
-  // Doppel-Beifahrersitzbank (Fahrzeug des Nutzers): von der rechten Wand nach innen
+  // Double passenger bench: from the right wall inwards
   const benchX1 = hw - 40;
   const benchX0 = Math.max(-seatX + seatW.v / 2 + 40, benchX1 - benchW.v);
   s.push(box("seat-passenger", tr("Doppel-Beifahrersitzbank (Lehne)"), "seat", "cab", { x: benchX0, y: seatY, z: 0 }, { x: benchX1, y: seatY + 650, z: seatH.v }, worstStatus(seatStatus, benchW.s), Math.max(seatTol, benchW.tol)));
@@ -435,11 +516,56 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
     }
     w += t;
   }
+  // Free half-width at height z, wall lining included: here a ceiling lining ends
+  const wallCache = new Map<number, number>();
+  const wallAt = (zz: number): number => {
+    const z = Math.round(zz / 5) * 5;
+    let v = wallCache.get(z);
+    if (v === undefined) wallCache.set(z, (v = freeHalfAt(z)));
+    return v;
+  };
+  const freeHalfAt = (z: number): number => {
+    if (!contour) return (z <= zTaper ? hw : hw - (inset * (z - zTaper)) / rise) - wallT * (z <= zTaper ? 1 : slope / rise);
+    // Local posts (door frame edges) are notched out of the lining: they do not narrow the ceiling over its whole length
+    const h = Math.max(0, Math.min(contour.heights.length - 1, Math.round((z - contour.heights[0]!) / (contour.heights[1]! - contour.heights[0]!))));
+    const sides = [contour.left, contour.rightOpen].map((grid) => {
+      const xs = contour.stations.flatMap((y, i) => (y >= rDepth.v && y <= L.v - 20 && grid[i]?.[h] != null ? [grid[i]![h]!] : [])).sort((p, q) => p - q);
+      return xs.length ? xs[Math.floor(xs.length * 0.1)]! : hw;
+    });
+    return Math.min(...sides) - wallT;
+  };
+  const curvedLayers = layers.filter((x) => x.enabled && x.zone === "ceiling" && x.curved !== false && x.thickness > 0);
+  const curvedT = curvedLayers.reduce((sum, l) => sum + l.thickness, 0);
+  const curveHalf = liningHalfWidth(roof, curvedT, wallAt, contour ? Math.max(...contour.roofX) : hw);
+  if (curvedT > 0 && curveHalf > 0) {
+    const curve = roofCurve(roof, curveHalf);
+    const y0 = rDepth.v;
+    const y1 = L.v;
+    // Collision and headroom: short straight strips under the whole build-up; the bent layers themselves are drawn and weighed
+    s.push(...curveStrips("ceiling-envelope", tr("Deckenverkleidung"), "layer", "layers", roof, curveHalf, 0, curvedT, y0, y1, "ABGELEITET", 0).map((x) => ({ ...x, proxy: true })));
+    let depth = 0;
+    for (const l of curvedLayers) {
+      const label = tr("Schicht: {0}", tr(l.label));
+      const piece = (id: string, text: string, s0: number, s1: number, ya: number, yb: number, extra: Partial<VehicleSolid>) => s.push({ ...sweepSolid(id, text, sweepOn(curve, s0, s1, depth, l.thickness), ya, yb), layerId: l.id, ...extra });
+      const bt = l.battens;
+      if (!bt) piece(`layer-${l.id}`, label, 0, curve.length, y0, y1, {});
+      else {
+        const lengthwise = battenDirection(l) === "length";
+        const lay = lengthwise ? battenLayout(0, curve.length, bt.width, bt.spacing) : battenLayout(y0, y1, bt.width, bt.spacing);
+        const put = (id: string, text: string, [a, b]: [number, number], extra: Partial<VehicleSolid>) => (lengthwise ? piece(id, text, a, b, y0, y1, extra) : piece(id, text, 0, curve.length, a, b, extra));
+        lay.battens.forEach((r, k) => put(`layer-${l.id}-latte-${k}`, tr("Dachlatte {0} mm breit: {1}", fmtMm(bt.width), tr(l.label)), r, { layerPart: "batten", grain: lengthwise ? 1 : 0 }));
+        lay.gaps.forEach((r, k) => put(`layer-${l.id}-fuell-${k}`, tr("Dämmung zwischen Latten: {0}", tr(l.label)), r, { layerPart: "infill" }));
+      }
+      depth += l.thickness;
+    }
+  }
+  // Flat ceiling (layers with curved = false).
   // Contour model: the ceiling lining hangs below the crossbows, as wide as the wall lining allows up there
   const ceilZ = contour ? (minCeiling(contour, -600, 600, rDepth.v, L.v) ?? H.v) : H.v;
   const ceilHalf = contour ? Math.min(...[contour.left, contour.rightOpen].map((g) => liningBands(contour, g, rDepth.v, L.v - 20, ceilZ - 60, ceilZ).reduce((m, b) => Math.min(m, b.x), hw))) - wallT : roofW.v / 2;
   let c = 0;
-  for (const l of layers.filter((x) => x.enabled && x.zone === "ceiling")) {
+  const flatLayers = layers.filter((x) => x.enabled && x.zone === "ceiling" && x.curved === false);
+  for (const l of flatLayers) {
     s.push({ ...box(`layer-${l.id}`, tr("Schicht: {0}", tr(l.label)), "layer", "layers", { x: -ceilHalf, y: rDepth.v, z: ceilZ - c - l.thickness }, { x: ceilHalf, y: L.v, z: ceilZ - c }, "ABGELEITET", 0), layerId: l.id });
     c += l.thickness;
   }
@@ -452,34 +578,29 @@ export function buildVehicleGeometry(ms: Map<string, ResolvedMeasurement>, layer
   }
 
   const widthByHeight = contour ? [100, 250, 450, 600, 800, 1000].map((zz) => widthAtHeight(contour, zz, wallT, rDepth.v, L.v - 20)) : undefined;
+  // Free height under the lining in the middle and at the edge; without a lining under the roof itself
+  const flatRoof = !contour && roofEdgeZ === H.v;
+  const flatZ = flatLayers.length ? ceilZ - c : Infinity;
+  const under = (x: number) => Math.min(flatZ, curvedT > 0 ? roof(x) - curvedT : flatRoof ? H.v : roof(x));
+  const edgeX = curvedT > 0 ? curveHalf : flatLayers.length ? ceilHalf : Math.max(0, Math.min(roofHalf, contour ? Math.max(...contour.roofX) : roofHalf));
   const usable: UsableSpace = {
     finishedFloorZ: floorT,
     floorBuildUp: floorT,
     wallBuildUp: wallT,
     ceilingBuildUp: ceilT,
-    clearHeight: (contour ? ceilZ : H.v) - floorT - ceilT,
+    clearHeight: Math.round((under(0) - floorT) * 10) / 10,
+    clearHeightEdge: Math.round((under(edgeX) - floorT) * 10) / 10,
+    roofCavity: contour ? roofCavity(contour, rDepth.v, L.v, roof) : 0,
     clearWidthMax: contour ? Math.max(...widthByHeight!.map((r) => r.min ?? 0)) : W.v - 2 * wallT,
     clearWidthBetweenArches: Wa.v - 2 * archT,
     cargoLength: L.v,
     uncertainty: contour ? Math.max(contourTol, archTol) : Math.max(W.tol, H.tol, archTol),
     ...(widthByHeight ? { widthByHeight } : {}),
   };
-  return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v, roofW: Math.min(W.v, roofW.v) }, bodyModel, ...(contour ? { contour } : {}) };
+  return { solids: s, usable, partitionY: L.v, dims: { W: W.v, Wa: Wa.v, H: H.v, L: L.v, roofW: Math.min(W.v, roofW.v), roofEdgeZ }, roof, bodyModel, ...(contour ? { contour } : {}) };
 }
 
-/** Standard-Lattung der Bodenunterkonstruktion: Fichte 40 mm breit, Achsabstand höchstens 400 mm. */
+/** Default battens of a substructure: spruce, 40 mm wide, at most 400 mm apart (centre to centre). */
 export const DEFAULT_BATTENS = { width: 40, spacing: 400, materialId: "spruce" } as const;
-
-export function defaultLayers(): BuildLayer[] {
-  return [
-    { id: "ins-wall", label: tr("Dämmung Wand"), zone: "wall", thickness: 19, materialId: "felt", enabled: false, visible: true },
-    { id: "lining-wall", label: tr("Wandverkleidung"), zone: "wall", thickness: 4, materialId: "poplar", enabled: false, visible: true },
-    { id: "subfloor", label: tr("Unterkonstruktion: Latten 20 × 40 mm + Armaflex dazwischen"), zone: "floor", thickness: 20, materialId: "armaflex", battens: { ...DEFAULT_BATTENS }, enabled: false, visible: true },
-    { id: "floorboard", label: tr("Bodenplatte"), zone: "floor", thickness: 12, materialId: "poplar", enabled: false, visible: true },
-    { id: "vinyl", label: tr("Vinylboden"), zone: "floor", thickness: 3, materialId: "vinyl", enabled: false, visible: true },
-    { id: "ceiling", label: tr("Deckenverkleidung inkl. Dämmung"), zone: "ceiling", thickness: 25, materialId: "poplar", enabled: false, visible: true },
-    { id: "arch-lining", label: tr("Radkastenverkleidung"), zone: "wheelarch", thickness: 10, materialId: "felt", enabled: false, visible: true },
-  ];
-}
 
 export type { Project };

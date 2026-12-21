@@ -255,8 +255,8 @@ export function presetLayers(): BuildLayer[] {
     { id: "ins-wall", label: tr("Armaflex AF 19 mm Wand"), zone: "wall", thickness: 19, materialId: "armaflex", enabled: true, visible: true },
     { id: "lining-wall", label: tr("Wandverkleidung Pappel 4 mm"), zone: "wall", thickness: 4, materialId: "poplar", enabled: true, visible: true },
     { id: "felt-wall", label: tr("Wandfilz hell 3 mm"), zone: "wall", thickness: 3, materialId: "felt-light", enabled: true, visible: true },
-    { id: "butyl-roof", label: tr("Alubutyl Dach (Teilflächen)"), zone: "ceiling", thickness: 2, materialId: "alubutyl", enabled: true, visible: true },
-    { id: "ins-roof", label: tr("Armaflex AF 19 mm Dach"), zone: "ceiling", thickness: 19, materialId: "armaflex", enabled: true, visible: true },
+    { id: "butyl-roof", label: tr("Alubutyl Dach (Teilflächen)"), zone: "ceiling", thickness: 2, materialId: "alubutyl", enabled: true, visible: true, curved: false },
+    { id: "ins-roof", label: tr("Armaflex AF 19 mm Dach"), zone: "ceiling", thickness: 19, materialId: "armaflex", enabled: true, visible: true, curved: false },
     { id: "arch-lining", label: tr("Radkasten: Alubutyl + Armaflex 10 + Filz"), zone: "wheelarch", thickness: 15, materialId: "felt-light", enabled: true, visible: true },
   ];
 }

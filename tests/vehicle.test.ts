@@ -152,12 +152,14 @@ describe("Static check in the extended state", () => {
   });
 });
 
-describe("Registration document data of the user's vehicle", () => {
-  it("new project: L2, F.2 2400 kg, G conservatively 1692 kg -> 708 kg payload", () => {
+describe("Weights of a new project", () => {
+  it("come from the vehicle type as estimates, never as somebody's registration data", () => {
     const p = createProject();
     const ms = resolveMeasurements(PROACE_CITY, p.vehicle.variant, p.vehicle.overrides);
     expect(p.vehicle.variant).toBe("L2");
     expect(ms.get("ext.length")!.value).toBe(4753);
     expect(ms.get("weight.gvw")!.value! - ms.get("weight.empty")!.value!).toBe(708);
+    expect(p.vehicle.overrides).toEqual({});
+    expect(ms.get("weight.gvw")!.status).toBe("GESCHAETZT");
   });
 });

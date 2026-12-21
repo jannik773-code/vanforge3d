@@ -205,13 +205,15 @@ export interface BuildLayer {
   /** Wände: Trennhöhe in mm über fertigem Boden (nur mit upperMaterialId) */
   splitHeight?: number;
   /**
-   * Boden: Unterkonstruktion aus einzelnen Latten; materialId ist dann die Dämmung zwischen den Latten
-   * (z. B. Armaflex). Richtung der Latten = direction (Standard quer). null = bewusst ohne Latten.
+   * Floor and ceiling: substructure of single battens; materialId is then the insulation between them (e.g. Armaflex).
+   * Batten direction = direction (default: across on the floor, lengthwise on the ceiling). null = deliberately none.
    */
   battens?: BattenSpec | null;
+  /** Ceiling: false = flat lining under the lowest roof bow; default follows the curve of the roof */
+  curved?: boolean;
 }
 
-/** Lattung der Bodenunterkonstruktion (Höhe = Schichtstärke). */
+/** Battens of a floor or ceiling substructure (height = layer thickness). */
 export interface BattenSpec {
   /** Lattenbreite in mm */
   width: number;
@@ -275,10 +277,13 @@ export interface Project {
   vehicle: {
     definitionId: string;
     definitionVersion: string;
-    variant: "L1" | "L2";
+    /** Variant id of the vehicle definition (body length, size class …) */
+    variant: string;
+    /** The owner's own name for the vehicle (optional) */
+    name?: string;
     overrides: Record<string, MeasurementOverride>;
     /**
-     * Collision model of the body (optional, schema v1): "contour" follows the reference vehicle model (L2 only),
+     * Collision model of the body (optional, schema v1): "contour" follows the reference vehicle model (variants with a contour),
      * missing or "nominal" uses boxes from the published dimensions as before.
      */
     bodyModel?: "nominal" | "contour";
@@ -469,7 +474,7 @@ export interface PlanningData {
   registration?: Record<string, boolean>;
   /** Cost planner: budget, manual target items, expenses */
   costs?: CostSettings;
-  /** Things to take along (core/inventory.ts); missing = the default list for the owner's profile */
+  /** Things to take along (core/inventory.ts); missing = the default list */
   inventory?: InventoryItem[];
 }
 

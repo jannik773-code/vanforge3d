@@ -20,6 +20,7 @@ import { numberLocale, tr } from "../core/i18n";
 import { composedCandidates } from "../examples/composer";
 import { conceptGeometry, presetCandidates } from "../examples/concepts";
 import { useStore } from "../state/store";
+import { getDefinition, vehicleName } from "../vehicle/resolve";
 import { actions } from "./actions";
 import { Modal } from "./Dialogs";
 
@@ -315,6 +316,15 @@ export function GeneratorDialog() {
     }, 30);
   };
   const best = useMemo(() => (result ? Math.max(...result.concepts.map((c) => c.total)) : -1), [result]);
+
+  // Layouts are tied to a vehicle: never swap the user's van for the one a layout was drawn for.
+  const vehicle = useStore((s) => s.project.vehicle);
+  if (!getDefinition(vehicle.definitionId).layoutLibrary)
+    return (
+      <Modal title={tr("Ausbau-Generator")} onClose={() => setUi({ dialog: null })}>
+        <p data-testid="gen-no-layouts">{tr("Die fertigen Grundrisse sind für den Toyota Proace City gerechnet. Für dein Fahrzeug ({0}) gibt es noch keine – baue es mit Werkbank und Bibliothek frei auf.", vehicleName(vehicle))}</p>
+      </Modal>
+    );
 
   return (
     <Modal title={tr("Ausbau-Generator")} onClose={() => setUi({ dialog: null })} wide>

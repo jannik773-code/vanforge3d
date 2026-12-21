@@ -664,6 +664,8 @@ input.text.wide { flex: 1; min-width: 260px; }
 .ev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-items: end; margin-top: 6px; }
 .ev-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .ev-grid input { width: 100%; }
+.ev-grid label.gen-check { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 6px; }
+.ev-grid label.gen-check input { width: auto; }
 .figure-label { background: rgba(31, 39, 51, .78); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
 
 /* AI build advisor: proposal card in the chat, preview bar over the viewport */
@@ -868,3 +870,20 @@ button.link:hover { text-decoration: underline; }
   .el-sheet { max-height: 60vh; }
   .el-views button { white-space: nowrap; }
 }
+/* Build tab: zones with layers; vehicle picker */
+.zone-head { display: flex; justify-content: space-between; align-items: baseline; }
+.zone-head small { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.buildup-select { width: 100%; margin-bottom: 6px; }
+/* A long layer name takes the full row and its controls move below */
+.layer-row { flex-wrap: wrap; justify-content: flex-end; padding: 2px 0; }
+.layer-row .chk { flex: 1 1 auto; max-width: 100%; }
+.layer-tools { display: flex; align-items: center; gap: 4px; flex: none; }
+.layer-tools .field-input input { width: 48px; }
+.layer-tools .field-input .unit { width: auto; }
+.vehicle-pick select, .vehicle-pick input.text { box-sizing: border-box; min-width: 0; width: 170px; flex: 0 1 170px; }
+.vehicle-pick .field-label { flex: none; }
+.layer-details { margin: 4px 0 10px 8px; padding: 8px 10px; border-left: 2px solid var(--line2); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.layer-details select, .layer-details input.text { max-width: 170px; }
+.layer-details .field-input input { width: 60px; }
+.layer-actions { display: flex; gap: 6px; }
+.my-vehicle { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; }

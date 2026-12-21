@@ -4,8 +4,9 @@ import { useVehicle } from "../state/derived";
 import { useAssetStatus } from "../viewport/VehicleModel";
 import { MODEL_TOGGLES } from "../vehicle/modelParts";
 import { bodyModelOf, layerThickness } from "../vehicle/geometry";
-import { buildContour, CONTOUR_FILE, datumDistance, widthAtHeight } from "../vehicle/contour";
+import { contourFileOf, referenceContour, datumDistance, widthAtHeight } from "../vehicle/contour";
 import spec from "../../assets/vehicles/proace-city-l2/v1.0/vehicle_spec.json";
+import { variantOf } from "../vehicle/resolve";
 import { numberLocale, tr } from "../core/i18n";
 
 const fmt = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? "–" : Math.round(v).toLocaleString(numberLocale()));
@@ -42,29 +43,30 @@ export function VehicleModelPanel() {
   const ui = useStore((s) => s.ui);
   const setUi = useStore((s) => s.setUi);
   const commit = useStore((s) => s.commit);
-  const variant = useStore((s) => s.project.vehicle.variant);
   const project = useStore((s) => s.project);
   const status = useAssetStatus();
   const { measurements, geometry } = useVehicle();
   const bodyModel = bodyModelOf(project);
   const wallT = layerThickness(project.layers, "wall");
-  const contour = useMemo(() => (variant === "L2" ? (geometry?.contour ?? buildContour(measurements)) : null), [variant, geometry, measurements]);
+  const contour = useMemo(() => geometry?.contour ?? referenceContour(project.vehicle, measurements), [project.vehicle, geometry, measurements]);
   const rows = useMemo(() => (contour ? SLICE_HEIGHTS.map((z) => widthAtHeight(contour, z, wallT)) : []), [contour, wallT]);
   const hidden = ui.hidden;
   const toggle = (k: VehicleZoneToggle) => setUi({ hidden: { ...hidden, [k]: !hidden[k] } });
   const setDoor = (k: keyof DoorTargets, v: number) => setUi({ doors: { ...ui.doors, [k]: v } });
   const ceilMax = contour ? Math.max(...contour.ceiling.flat().filter((v): v is number => v !== null)) : null;
   const wideMax = rows.length ? Math.max(...rows.map((r) => r.max ?? 0)) : null;
-  const wh = CONTOUR_FILE.wheelhouse;
+  const wh = contourFileOf(project.vehicle)?.wheelhouse;
+  const hasModel = !!variantOf(project.vehicle).model;
   const N = spec.manufacturerNominal;
   const U = spec.userApproximate;
   return (
     <div className="veh-model" data-testid="vehicle-model-panel">
       <h4>{tr("Fahrzeugmodell")}</h4>
-      <p className="hint warn-box">
+      {!hasModel && <p className="hint">{tr("Für diesen Fahrzeugtyp gibt es kein Detailmodell. Der Laderaum wird aus den Maßen unten gebaut und passt sich jedem gemessenen Wert an.")}</p>}
+      {hasModel && <p className="hint warn-box">
         {tr("Rekonstruktion nach Fotos und Video – kein vermessener Scan, keine Hersteller-CAD-Daten. Konturen, Radkästen und Türbewegungen sind geschätzt. Vor Zuschnitt, Bohren oder Arbeiten an der Karosserie echte Maße und Schablonen nehmen und fachlich prüfen lassen. Montagelöcher im Modell sind nur angedeutet und keine Bohrpunkte.")}
-      </p>
-      {variant !== "L2" && <p className="hint">{tr("Das Fahrzeugmodell gibt es nur für L2 (Fahrzeug des Nutzers). Bei L1 wird das vereinfachte Fahrzeug gezeigt.")}</p>}
+      </p>}
+      {hasModel && (<>
       <label className="field">
         <span className="field-label">{tr("Darstellung")}</span>
         <select value={ui.vehicleModel} onChange={(e) => setUi({ vehicleModel: e.target.value as VehicleModelPref })} data-testid="vehicle-model-select">
@@ -86,7 +88,7 @@ export function VehicleModelPanel() {
         <span className="field-label">{tr("Kollisionsmodell")}</span>
         <select
           value={bodyModel}
-          disabled={variant !== "L2"}
+          disabled={!contour}
           onChange={(e) => commit(tr("Kollisionsmodell"), (d) => void (d.vehicle.bodyModel = e.target.value as "nominal" | "contour"))}
           data-testid="body-model-select"
         >
@@ -99,6 +101,7 @@ export function VehicleModelPanel() {
           ? tr("Wände, Säulen, Dach mit Spriegeln und Radkästen folgen dem Modell; Kabelbäume, Entlüftungen und Steuergerät sind Freihaltezonen. Gemessene Breiten (unten in „Karosserie“) verschieben die Kontur auf ihrer Höhe.")
           : tr("Wände als ebene Quader bei der maximalen Herstellerbreite (1.630 mm). Für vorhandene Ausbauten und Generator-Konzepte, die so geplant wurden.")}
       </p>
+      </>)}
 
       <h4>{tr("Bauteilgruppen")}</h4>
       <div className="seg chips-wrap">
@@ -135,7 +138,7 @@ export function VehicleModelPanel() {
           ))}
         </select>
       </label>
-      {contour && (
+      {contour && wh && (
         <>
           <table className="width-table" data-testid="width-table">
             <thead>
@@ -165,7 +168,7 @@ export function VehicleModelPanel() {
               <tr>
                 <th />
                 <th title={tr("Herstellerangabe Toyota (Modellreihe, nicht dieses Fahrzeug)")}>{tr("Nennmaß")}</th>
-                <th title={tr("Frühere grobe Angaben des Nutzers")}>{tr("Näherung")}</th>
+                <th title={tr("Grob mit dem Maßband gemessen")}>{tr("Näherung")}</th>
                 <th title={tr("Aus dem Fahrzeugmodell abgegriffen, visuell geschätzt")}>{tr("Modell")}</th>
               </tr>
             </thead>

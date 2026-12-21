@@ -1,5 +1,5 @@
-import { defaultLayers } from "../vehicle/geometry";
-import { PROACE_CITY } from "../vehicle/resolve";
+import { buildUpSizes, PROACE_CITY } from "../vehicle/resolve";
+import { defaultLayers } from "./buildUps";
 import { generateCabinet } from "./generators";
 import { generateFurniture, type FurnitureParams, type KitContext } from "./furnitureKit";
 import { newId } from "./ids";
@@ -14,22 +14,18 @@ import { tr } from "./i18n";
 export const APP_VERSION = "0.2.0";
 export const SCHEMA_VERSION = 1;
 
-export function createProject(name = tr("Neues Projekt")): Project {
+/** Vehicle of a new project unless the owner saved one (state/myVehicle.ts) */
+export function defaultVehicle(): Project["vehicle"] {
+  return { definitionId: PROACE_CITY.id, definitionVersion: PROACE_CITY.version, variant: PROACE_CITY.defaultVariant, overrides: {} };
+}
+
+export function createProject(name = tr("Neues Projekt"), vehicle = defaultVehicle()): Project {
   const now = new Date().toISOString();
   return {
     schemaVersion: SCHEMA_VERSION,
     meta: { name, createdAt: now, modifiedAt: now, appVersion: APP_VERSION, notes: "" },
-    vehicle: {
-      definitionId: PROACE_CITY.id,
-      definitionVersion: PROACE_CITY.version,
-      // L2 laut Zulassungsbescheinigung Feld 18 (4.753 mm) des Nutzerfahrzeugs
-      variant: "L2",
-      overrides: {
-        "weight.gvw": { value: 2400, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: tr("Zulassungsbescheinigung Feld F.2") },
-        "weight.empty": { value: 1692, status: "GEMESSEN", tolerance: 0, verifiedAt: "2026-12-08T14:40:54Z", note: tr("Zulassungsbescheinigung Feld G: 1.505–1.692 kg; konservativ der Höchstwert (kleinste Zuladung). Tatsächliches Fahrzeug wiegen!") },
-      },
-    },
-    layers: defaultLayers(),
+    vehicle,
+    layers: defaultLayers(buildUpSizes(vehicle)),
     materials: defaultMaterials(),
     settings: {
       minClearanceBody: 5,

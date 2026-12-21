@@ -5,7 +5,7 @@ import { conceptGeometry, presetCandidates } from "../src/examples/concepts";
 import type { GroupNode } from "../src/core/model";
 
 const geom = conceptGeometry();
-const req = (patch: Partial<BuildRequirements> = {}): BuildRequirements => ({ ...defaultRequirements(), ...patch });
+const req = (patch: Partial<BuildRequirements> = {}): BuildRequirements => ({ ...defaultRequirements(), dog: { enabled: true, name: "Mika", lengthCm: 80 }, ...patch });
 /** The owner's settings from the report: 3,500 € budget, pull-out bed wanted, no roof tent. */
 const owner = req({ budgetEur: 3500, bedSystem: "pullout", roofTent: false, weights: { storage: 4, sleep: 4, dog: 4, space: 2, weight: 1, simplicity: 3, cost: 3 } });
 const cache = new Map<string, ConceptMetrics>();

@@ -11,8 +11,10 @@ import { setPanelCut } from "../core/project";
 import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
 import { buildWallCladding, claddingMaterial, gluedWallDepth, wallSurfaceFor, type CladdingMode } from "../core/wallCladding";
 import { applyFeltInlayCladding, type FeltInlayOptions } from "../core/claddingPresets";
-import { bodyModelOf, buildVehicleGeometry } from "../vehicle/geometry";
-import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { projectGeometry } from "../vehicle/geometry";
+import { measurementsOf } from "../vehicle/resolve";
+import { hasReferenceContour } from "../vehicle/contour";
+import { newProjectVehicle } from "../state/myVehicle";
 import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutosave } from "../io/files";
@@ -26,8 +28,7 @@ const st = () => useStore.getState();
 function vehicleNow() {
   const p = st().project;
   try {
-    const measurements = resolveMeasurements(getDefinition(p.vehicle.definitionId), p.vehicle.variant, p.vehicle.overrides);
-    return { measurements, geometry: buildVehicleGeometry(measurements, p.layers, { bodyModel: bodyModelOf(p) }) };
+    return { measurements: measurementsOf(p), geometry: projectGeometry(p) };
   } catch (e) {
     st().toast("error", tr("Fahrzeuggeometrie nicht verfügbar: {0}", (e as Error).message));
     return null;
@@ -55,8 +56,8 @@ export const actions = {
   async newProject() {
     if (!(await confirmDiscard())) return;
     // New projects plan against the body contour of the reference model; generator concepts keep the nominal boxes
-    const p = createProject();
-    p.vehicle.bodyModel = "contour";
+    const p = createProject(undefined, newProjectVehicle());
+    if (hasReferenceContour(p.vehicle)) p.vehicle.bodyModel = "contour";
     st().replaceProject(p, null);
     clearAutosave();
   },

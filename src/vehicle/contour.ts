@@ -1,4 +1,5 @@
 import raw from "./data/proace-city-l2-contour.json";
+import { variantOf, type VehicleRef } from "./resolve";
 import type { ResolvedMeasurement } from "./types";
 
 /**
@@ -37,6 +38,9 @@ export const CONTOUR_CAL_HEIGHTS = [100, 250, 450, 600, 800, 1000] as const;
 export const contourKey = (z: number) => `body.widthAtZ${z}`;
 
 export const CONTOUR_FILE = raw as ContourFile;
+
+/** Extracted contours by id (`variants[].contour` of the vehicle definition) */
+const CONTOUR_FILES: Record<string, ContourFile> = { "proace-city-l2": CONTOUR_FILE };
 
 /** Gaps between panels shorter than this many samples are closed with the narrower neighbour (conservative). */
 const MAX_GAP = 4;
@@ -408,6 +412,17 @@ export function liningBands(c: BodyContour, grid: (number | null)[][], y0: numbe
 }
 
 /** Vehicle variants that ship a reference body contour (the detailed model); others use the nominal boxes. */
-export function hasReferenceContour(variant: string): boolean {
-  return variant === "L2";
+export function hasReferenceContour(v: VehicleRef): boolean {
+  return contourFileOf(v) !== null;
+}
+
+export function contourFileOf(v: VehicleRef): ContourFile | null {
+  const id = variantOf(v).contour;
+  return (id && CONTOUR_FILES[id]) || null;
+}
+
+/** Calibrated reference contour of a vehicle, null when its variant ships none */
+export function referenceContour(v: VehicleRef, ms?: Map<string, ResolvedMeasurement>): BodyContour | null {
+  const file = contourFileOf(v);
+  return file ? buildContour(ms, file) : null;
 }

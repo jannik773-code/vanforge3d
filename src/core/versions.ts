@@ -1,6 +1,5 @@
 import type { VehicleGeometry } from "../vehicle/geometry";
-import { buildVehicleGeometry } from "../vehicle/geometry";
-import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { projectGeometry as vehicleGeometryOf } from "../vehicle/geometry";
 import {
   CRITERIA,
   finalTotal,
@@ -79,8 +78,7 @@ export function versionProject(p: Project, v: ProjectVersion): Project {
 
 /** Vehicle geometry of a project with its own measurements and build layers. */
 export function projectGeometry(p: Project): VehicleGeometry {
-  const ms = resolveMeasurements(getDefinition(p.vehicle.definitionId), p.vehicle.variant, p.vehicle.overrides);
-  return buildVehicleGeometry(ms, p.layers);
+  return vehicleGeometryOf(p, { bodyModel: "nominal" });
 }
 
 /** A project as a generator candidate, so the generator's measuring and checks apply unchanged. */

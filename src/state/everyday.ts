@@ -35,6 +35,8 @@ interface EverydayState {
   setEntered: (s: Scenario | null) => void;
   setScenario: (s: Scenario | null) => void;
   setSettings: (patch: Partial<EverydaySettings>) => void;
+  /** Dog travels along: a build requirement shared with the generator. */
+  setDogTravels: (enabled: boolean) => void;
   setShowFigures: (v: boolean) => void;
   setResult: (r: ScenarioResult | null, busy?: boolean) => void;
   setMovedJoints: (m: Record<string, number>) => void;
@@ -58,6 +60,16 @@ export const useEveryday = create<EverydayState>((set, get) => ({
       /* storage not available */
     }
     set({ settings });
+  },
+  setDogTravels: (enabled) => {
+    const req = readRequirements();
+    try {
+      localStorage.setItem(LS_REQUIREMENTS, JSON.stringify({ ...req, dog: { ...req.dog, enabled } }));
+    } catch {
+      /* storage not available */
+    }
+    // A new settings object makes the panel read the requirements again and re-run the scenario
+    set({ settings: { ...get().settings } });
   },
   setShowFigures: (showFigures) => set({ showFigures }),
   setResult: (result, busy = false) => set({ result, busy }),

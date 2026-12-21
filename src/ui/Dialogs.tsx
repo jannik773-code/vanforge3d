@@ -14,6 +14,7 @@ import { CABINET_PRESETS } from "./LeftPanel";
 import { NumberField, fmtNum } from "./NumberField";
 import { MaterialPicker } from "./MaterialPicker";
 import { tr } from "../core/i18n";
+import { solidArea, solidVolume } from "../vehicle/geometry";
 
 export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
@@ -133,7 +134,7 @@ function addCabinetSync(d: Project, p: CabinetParams, name: string, pos: Vec3, r
   return addCabinet(d, p, { name, position: pos, rotationZ: rot }).id;
 }
 
-/** Bodenaufbau: Lattung (Zuschnitt) und Dämmung dazwischen, aus der Fahrzeuggeometrie. */
+/** Substructure of floor and ceiling: battens (cut list) and the insulation in between, from the vehicle geometry. */
 function FloorBuildTable({ project }: { project: Project }) {
   const { geometry } = useVehicle();
   if (!geometry) return null;
@@ -141,12 +142,12 @@ function FloorBuildTable({ project }: { project: Project }) {
   if (!cuts.length) return null;
   const mats = new Map(project.materials.map((m) => [m.id, m]));
   const rows = project.layers
-    .filter((l) => l.enabled && l.zone === "floor" && l.battens)
+    .filter((l) => l.enabled && (l.zone === "floor" || l.zone === "ceiling") && l.battens)
     .map((l) => {
       const mine = geometry.solids.filter((x) => x.layerId === l.id && !x.proxy);
-      const vol = (part: string) => mine.filter((x) => x.layerPart === part).reduce((a, x) => a + (x.size.x * x.size.y * x.size.z) / 1e9, 0);
-      const area = mine.filter((x) => x.layerPart === "infill").reduce((a, x) => a + (x.size.x * x.size.y) / 1e6, 0);
-      const cut = cuts.find((c) => c.layerLabel === l.label);
+      const vol = (part: string) => mine.filter((x) => x.layerPart === part).reduce((a, x) => a + solidVolume(x) / 1e9, 0);
+      const area = mine.filter((x) => x.layerPart === "infill").reduce((a, x) => a + solidArea(x) / 1e6, 0);
+      const cut = cuts.find((c) => c.zone === l.zone && c.layerLabel === l.label);
       return { l, cut, area, kgB: vol("batten") * (mats.get(l.battens!.materialId)?.density ?? 0), kgI: vol("infill") * (mats.get(l.materialId)?.density ?? 0) };
     });
   const lenText = (ls: number[]) => {
@@ -156,7 +157,7 @@ function FloorBuildTable({ project }: { project: Project }) {
   };
   return (
     <>
-      <h4>{tr("Bodenaufbau (Unterkonstruktion)")}</h4>
+      <h4>{tr("Unterkonstruktion (Boden und Decke)")}</h4>
       <table className="bom" data-testid="bom-battens">
         <thead>
           <tr>
@@ -171,7 +172,7 @@ function FloorBuildTable({ project }: { project: Project }) {
           {rows.map(({ l, cut, area, kgB, kgI }) => (
             <Fragment key={l.id}>
               <tr>
-                <td>{tr("Latten {0}", cut?.materialName)}</td>
+                <td>{l.zone === "ceiling" ? tr("Dachlatten {0}", cut?.materialName) : tr("Latten {0}", cut?.materialName)}</td>
                 <td>{tr("{0} × {1} mm", fmtNum(l.thickness), fmtNum(l.battens!.width))}</td>
                 <td>{cut ? lenText(cut.lengths) : "–"}</td>
                 <td>{cut ? tr("{0} m (+10 % Verschnitt: {1} m)", fmtNum(cut.totalM, 1), fmtNum(cut.totalM * 1.1, 1)) : "–"}</td>
@@ -188,7 +189,7 @@ function FloorBuildTable({ project }: { project: Project }) {
           ))}
         </tbody>
       </table>
-      <p className="hint">{tr("Die Bodenschichten zählen im Dialog „Planung → Gewicht“ als Ausbauschichten mit (nicht im Gesamtgewicht Einbauten unten).")}</p>
+      <p className="hint">{tr("Die Schichten zählen im Dialog „Planung → Gewicht“ als Ausbauschichten mit (nicht im Gesamtgewicht Einbauten unten).")}</p>
     </>
   );
 }
