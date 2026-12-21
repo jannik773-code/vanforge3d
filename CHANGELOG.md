@@ -18,7 +18,7 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ### Added
 - **Curved ceiling.** Ceiling layers follow the shape of the roof instead of hanging flat below it, in the 3D view, in
-  the collision check and in weight, cut list and build manual. Headroom is shown for the middle and the roof edge.
+  the collision check, in weight and in the build manual. Headroom is shown for the middle and the roof edge.
 - **Roof substructure like the floor's:** battens with Armaflex in between, lengthwise or across, with cut pieces in
   the bill of materials and a step in the build manual.
 - **Vehicle types.** Besides the Toyota Proace City there is a template for any panel van in three sizes (rounded
