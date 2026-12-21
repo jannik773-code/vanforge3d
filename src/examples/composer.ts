@@ -4,7 +4,7 @@ import { numberLocale, tr } from "../core/i18n";
 import type { LivingMode, PartNode, Project } from "../core/model";
 import { applyMode } from "../core/modes";
 import { generateModeAnimation } from "../core/modeAnimation";
-import { findProduct } from "../core/products";
+import { findProduct, productName } from "../core/products";
 import { addFurniture, createProject } from "../core/project";
 import {
   Builder,
@@ -345,7 +345,7 @@ export function composedCosts(p: Project, s: LayoutSpec): { items: CostItem[]; t
     { label: tr("Beschläge: Scharniere, Push-Locks, Klapp- und Steckbeine"), eur: lids * 8 + legs * 12 + 20 },
     ...products.map((n) => {
       const pr = findProduct(n.productId);
-      return { label: pr ? `${pr.manufacturer} ${pr.model}` : tr(n.name), eur: pr?.priceEur ?? 0 };
+      return { label: pr ? productName(pr) : tr(n.name), eur: pr?.priceEur ?? 0 };
     }),
     // the fixed package already lists the small parts
     ...(s.equipment === "mobil" ? [{ label: tr("Kleinteile: Schrauben, Winkel, Kanten, Griffe, Push-Locks"), eur: 120 }] : []),
