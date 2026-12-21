@@ -54,6 +54,8 @@ describe("electric devices", () => {
     expect(neededRoles(s)).not.toContain("charger");
     expect(s.shore?.chargerA).toBe(70);
     expect(computeElectrics(s, []).circuits.some((c) => c.id === "charger")).toBe(false);
+    applyDevice(s, dev("victron-inverter-smart-12-2000"));
+    expect(s.shore?.chargerA).toBe(20);
   });
 
   it("compares plan and van", () => {

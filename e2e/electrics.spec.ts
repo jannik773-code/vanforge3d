@@ -30,6 +30,7 @@ test("EL1: fixed installation with circuit diagram", async ({ page }) => {
   await page.getByTestId("el-pick-inverter").selectOption("victron-multiplus-12-1600");
   await expect(page.getByTestId("el-device-inverter")).toContainText("weicht ab");
   await page.getByTestId("el-adopt-inverter").click();
+  await expect(page.getByTestId("el-device-charger")).toContainText("im Van");
   await expect(page.getByTestId("el-pick-inverter")).toHaveValue("victron-inverter-smart-12-2000");
   await page.screenshot({ path: "docs/images/electrics-system.png" });
 

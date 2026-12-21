@@ -72,6 +72,8 @@ export function applyDevice(s: ElectricSystem, p: ElectricProduct): void {
       break;
     }
     case "inverter":
+      // The charger of the combined unit leaves with it
+      if (s.inverter?.combi && e.chargerA === undefined && s.shore) s.shore.chargerA = DEFAULT_SHORE.chargerA;
       s.inverter = { ...(s.inverter ?? DEFAULT_INVERTER), watts: e.watts, idleW: e.idleW, combi: e.chargerA !== undefined };
       if (e.chargerA !== undefined) s.shore = { ...(s.shore ?? DEFAULT_SHORE), chargerA: e.chargerA };
       break;

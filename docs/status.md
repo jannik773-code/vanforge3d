@@ -66,9 +66,9 @@ Planned next steps, in this order:
 8. **Cost planner and weight manager:** done (`core/costs.ts`, Planning → "€ Kosten"; `lateralBalance`/`savingIdeas`
    in `core/weight.ts`). Next: own prices per material in the UI (data model exists), receipts as attachments.
 9. **Electrics planner:** first version done (`core/wiring.ts`, `core/electrics.ts`, `core/schematic.ts`, Planning →
-   "⚡ Elektrik"). Next: batteries, chargers and inverters as placeable products (weight, costs, collision), cable
-   lengths from routes in the 3D model, free extra circuits (several fuse boxes, second solar array), 48 V, 230 V
-   circuit details.
+   "⚡ Elektrik"). Batteries, inverters and chargers are placeable products linked to the plan
+   (`core/electricDevices.ts`). Next: solar modules as products, cable lengths from routes in the 3D model, free extra
+   circuits (several fuse boxes, second solar array), 48 V, 230 V circuit details.
 10. Later: product library with real dimensions and prices, insulation planner.
    A community library is not planned (no server; the repository is private).
 
