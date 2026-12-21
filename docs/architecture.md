@@ -20,7 +20,11 @@ src/
     generators.ts      Parametric cabinet with drawers
     furnitureKit.ts    Furniture kit types (slatted bed, bench, wheel-arch cabinet, cooler pull-out, kitchen, box):
                        parameters → parts, metrics, dimension lines; slat deflection; cut list of one piece
-    bom.ts, cutlist.ts, weight.ts, power.ts, registration.ts, instructions.ts   Planning
+    bom.ts, cutlist.ts, weight.ts, registration.ts, instructions.ts   Planning
+    wiring.ts          One DC circuit: ampacity (heat, bundling), cross-section, fuse, voltage drop, manual choices
+    electrics.ts       Fixed installation: battery, inverter, solar, DC-DC, shore → circuits, checks, parts, safety rules
+    power.ts           Demand, charging sources, hourly battery simulation, recommendations (station or fixed system)
+    schematic.ts       Circuit diagram: layout from the circuits, movable symbols, SVG markup
     panelCut.ts, wallCladding.ts, claddingPresets.ts, glue.ts, floorBuild.ts,
     insulation.ts                                                              Build-up and panels
     fasteners.ts, products.ts, materials.ts                                     Catalogues
@@ -77,6 +81,9 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
   flat walls: keep them in sync.
 - New project-file fields must be **optional** so older files stay valid without a schema bump. A breaking change needs
   a new schema version and a migration in `serialization.ts`.
+- The circuit diagram is derived from `computeElectrics()`; it never holds data of its own except symbol positions.
+  Cable and fuse rules live only in `core/wiring.ts`: current × 1.25 ≤ fuse ≤ ampacity. Manual choices are checked and
+  reported, never corrected silently. Name the source when a guide value changes.
 - UI text is written in German and wrapped in `tr()` from `src/core/i18n`; the English text goes into
   `src/core/i18n/en.ts`, keyed by the German string (placeholders `{0}`, `{1}` …). Node names in project files stay
   German because planning checks match them (e.g. "Tisch", "Matratze"): create them in German and call `tr(name)`

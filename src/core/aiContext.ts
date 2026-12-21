@@ -129,7 +129,7 @@ export function buildAiContext({ project, measurements, geometry, issues, select
   try {
     const p = computePower(project);
     L.push(
-      `Strom (${p.settings.kind === "fixed" ? `fest eingebaute Anlage, ${p.settings.batterySource}` : "Powerstation"}): Speicher ${de(p.settings.batteryWh)} Wh (nutzbar ${de(p.usableWh)} Wh), Wechselrichter ${de(p.settings.inverterW)} W, Solar ${de(p.settings.solarW)} W; Verbrauch ${de(p.dailyWh)} Wh/Tag, Ertrag ${de(p.gainWhPerDay)} Wh/Tag; Autarkie ${Number.isFinite(p.autonomyDays) ? `${de(p.autonomyDays, 1)} Tage` : "unbegrenzt"}. Verbraucher: ${p.settings.consumers.filter((c) => c.enabled).map((c) => `${c.label} ${c.watts} W/${c.voltage} V`).join(", ") || "keine"}.`,
+      `Strom: Speicher ${de(p.settings.batteryWh)} Wh (${p.settings.kind === "fixed" ? `fest eingebaut, ${p.settings.batterySource}` : "Powerstation"}, nutzbar ${de(p.usableWh)} Wh), Wechselrichter ${de(p.settings.inverterW)} W, Solar ${de(p.settings.solarW)} W; Verbrauch ${de(p.dailyWh)} Wh/Tag, Ertrag ${de(p.gainWhPerDay)} Wh/Tag; Autarkie ${Number.isFinite(p.autonomyDays) ? `${de(p.autonomyDays, 1)} Tage` : "unbegrenzt"}. Verbraucher: ${p.settings.consumers.filter((c) => c.enabled).map((c) => `${c.label} ${c.watts} W/${c.voltage} V`).join(", ") || "keine"}.`,
     );
     const pi = p.issues.filter((i) => i.level !== "ok");
     if (pi.length) L.push(`Strom-Hinweise: ${pi.map((i) => i.text).join(" ")}`);

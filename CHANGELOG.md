@@ -8,11 +8,22 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Changed
+- **More cautious cable sizes.** Fixed wiring starts at 1.5 mm², cables from 10 mm² are rated lower (50 °C ambient), and
+  a circuit no common cable can carry is reported instead of getting a fuse that is too small. Autonomy now follows the
+  hourly battery level, so a battery that is too small for one night no longer counts as self-sufficient.
 - **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;
   the models sit in a `vehicles` folder next to it and load only when shown. Releases ship both as
   `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
 
 ### Added
+- **Electrics planner for fixed installations** (Planning → Electrics). Switch from "power station" to "fixed system" and
+  set battery bank (LiFePO₄/AGM/gel, 12 or 24 V), inverter or combi, solar array with MPPT controller, DC-DC charger
+  and shore power, or start from one of three templates. VanForge calculates current, cable cross-section, fuse and
+  voltage drop of every circuit, warns about unsafe manual choices and mismatched devices, and lists the parts to buy.
+- **Circuit diagram**, drawn from the calculated circuits: click a cable or device to change length, cross-section and
+  fuse, drag symbols to rearrange them, export as PDF (with cable list, parts and safety rules) or SVG.
+- **Refined power calculator:** battery level over a week hour by hour, comparison of the seasons, charging sources
+  with time to full, shade losses, time of use per device, appliance suggestions, and the battery and solar size needed.
 - **Website build for Cloudflare (Pages or Workers static assets).** `npm run build:pages` produces the site (`index.html` plus headers); a
   `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on
   `main` don't reach the website before a release. See `docs/website.md`.

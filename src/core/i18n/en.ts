@@ -1601,7 +1601,6 @@ export const EN: Record<string, string> = {
   "Watt": "Watts",
   "Takt %": "Duty %",
   "Spannung": "Voltage",
-  "Leitung m": "Cable m",
   "Steckdose": "Socket",
   "Neuer Verbraucher": "New consumer",
   "＋ Verbraucher": "＋ Consumer",

@@ -48,8 +48,10 @@ test("PL1: live weight, power, cut list, registration, build instructions", asyn
 
   await page.getByTestId("plan-tab-power").click();
   await expect(page.getByTestId("power-autonomy")).toContainText("Tage");
-  await expect(page.getByTestId("cable-table")).toContainText("mm²");
+  await expect(page.getByTestId("season-table")).toContainText("Wh");
   await page.screenshot({ path: "docs/images/planning-power.png" });
+  await page.getByTestId("el-view-cables").click();
+  await expect(page.getByTestId("cable-table")).toContainText("mm²");
 
   await page.getByTestId("plan-tab-cut").click();
   await expect(page.getByTestId("cut-sheets")).toContainText("Pappelsperrholz");

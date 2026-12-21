@@ -16,7 +16,7 @@ import { numberLocale, tr } from "../core/i18n";
  * Die PDF-Standardschrift kennt nur WinAnsi-Zeichen; andere Zeichen werden ersetzt.
  */
 
-const MAP: Record<string, string> = { "→": "->", "←": "<-", "≥": ">=", "≤": "<=", "≈": "ca.", "₄": "4", "₂": "2", "☀": "", "☾": "", "✓": "OK", "✗": "X", "•": "-", "−": "-", " ": " ", " ": " " };
+const MAP: Record<string, string> = { "κ": "k", "→": "->", "←": "<-", "≥": ">=", "≤": "<=", "≈": "ca.", "₄": "4", "₂": "2", "☀": "", "☾": "", "✓": "OK", "✗": "X", "•": "-", "−": "-", " ": " ", " ": " " };
 const WINANSI_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
 
 export function pdfSafe(s: string): string {
@@ -352,7 +352,7 @@ export function electricsPdf(d: ElectricsPdfInput): Blob {
   }
   w.newPage();
   w.h2(tr("Kabel und Sicherungen"));
-  w.table([tr("Leitung"), tr("Strom"), tr("Länge"), tr("nötig"), tr("gewählt"), tr("Sicherung"), tr("Spannungsfall")], cableRows(d.power), [4.5, 1, 1, 1.2, 1.2, 1.2, 1.3], { alignRight: [1, 2, 3, 4, 5, 6] });
+  w.table([tr("Leitung"), tr("Strom"), tr("Länge"), tr("nötig"), tr("gewählt"), tr("Sicherung"), tr("Spannungsfall")], cableRows(d.power), [4.2, 1, 1, 1.2, 1.2, 1.2, 1.6], { alignRight: [1, 2, 3, 4, 5, 6] });
   w.p(CABLE_NOTE, { size: 8, color: [100, 105, 115] });
   const problems = d.power.issues.filter((i) => i.level !== "ok");
   if (problems.length) {
@@ -415,7 +415,7 @@ export function instructionsPdf(d: InstructionsInput): Blob {
   w.table(
     [tr("Leitung"), tr("Strom"), tr("Länge"), tr("nötig"), tr("gewählt"), tr("Sicherung"), tr("Spannungsfall")],
     cableRows(pw),
-    [4.5, 1, 1, 1.2, 1.2, 1.2, 1.3],
+    [4.2, 1, 1, 1.2, 1.2, 1.2, 1.6],
     { alignRight: [1, 2, 3, 4, 5, 6] },
   );
   w.p(CABLE_NOTE, { size: 8, color: [100, 105, 115] });

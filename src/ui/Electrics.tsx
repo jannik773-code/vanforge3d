@@ -55,10 +55,14 @@ function useElectricsEdit() {
       fn(list);
       pl.power.consumers = list;
     });
+  const project = useStore((s) => s.project);
+  // Circuits of consumers are "c:<id>" in a fixed installation and "<id>" behind a power station
+  const consumerId = (circuit: string) => circuit.replace(/^c:/, "");
+  const isConsumer = (circuit: string) => (project.planning?.power?.consumers ?? defaultConsumers()).some((c) => c.id === consumerId(circuit));
   const setCircuit = (id: string, patch: CircuitOverride) => {
-    if (id.startsWith("c:") && patch.lengthM !== undefined) {
+    if (isConsumer(id) && patch.lengthM !== undefined) {
       setConsumers((l) => {
-        const c = l.find((x) => x.id === id.slice(2));
+        const c = l.find((x) => x.id === consumerId(id));
         if (c) c.cableM = patch.lengthM!;
       });
       return;
@@ -76,7 +80,7 @@ function useElectricsEdit() {
       pl.power ??= {};
       pl.power.layout = { ...pl.power.layout, [kind]: layout };
     });
-  return { setP, setSystem, setConsumers, setCircuit, setLayout };
+  return { setP, setSystem, setConsumers, setCircuit, setLayout, isConsumer };
 }
 type Edit = ReturnType<typeof useElectricsEdit>;
 
@@ -151,7 +155,7 @@ function BatteryChart({ r }: { r: PowerResult }) {
       </svg>
       <p className="hint" data-testid="soc-summary">
         {summary}
-        {sim.wastedWhPerDay > 50 && ` ${tr("Im Schnitt {0} Wh pro Tag bleiben ungenutzt, weil der Akku voll ist.", n0(sim.wastedWhPerDay))}`}
+        {r.netWhPerDay <= 0 && sim.wastedWhPerDay > 50 && ` ${tr("Im Schnitt {0} Wh pro Tag bleiben ungenutzt, weil der Akku voll ist.", n0(sim.wastedWhPerDay))}`}
       </p>
     </figure>
   );
@@ -181,7 +185,6 @@ function ConsumerTable({ r, edit }: { r: PowerResult; edit: Edit }) {
               <th className="num" title={tr("Anteil der Zeit, in der das Gerät wirklich läuft (Kompressor taktet)")}>{tr("Takt %")}</th>
               <th>{tr("Wann")}</th>
               <th>{tr("Spannung")}</th>
-              <th className="num">{tr("Leitung m")}</th>
               <th className="num">{tr("Wh/Tag")}</th>
               <th />
             </tr>
@@ -219,7 +222,6 @@ function ConsumerTable({ r, edit }: { r: PowerResult; edit: Edit }) {
                     <option value={230}>230 V</option>
                   </select>
                 </td>
-                <td>{c.voltage === 12 ? <NumberField label="" unit="" value={c.cableM} min={0} onCommit={(v) => setC((l) => void (l[i]!.cableM = v))} /> : <span className="hint">{tr("Steckdose")}</span>}</td>
                 <td className="num">{n0(consumerWhPerDay(c))}</td>
                 <td>
                   <button className="icon" title={tr("Entfernen")} onClick={() => setC((l) => void l.splice(i, 1))}>
@@ -618,7 +620,7 @@ function CablesView({ r, edit }: { r: PowerResult; edit: Edit }) {
                   {c.note && <small className="hint"> {c.note}</small>}
                 </td>
                 <td className="num">{fmtNum(c.currentA, 1)} A</td>
-                <td className="num">{fixed ? <NumberField label="" unit="m" value={c.lengthM} min={0} max={50} step={0.5} onCommit={(v) => edit.setCircuit(c.id, { lengthM: v })} /> : `${fmtNum(c.lengthM, 1)} m`}</td>
+                <td className="num">{fixed || edit.isConsumer(c.id) ? <NumberField label="" unit="m" value={c.lengthM} min={0} max={50} step={0.5} onCommit={(v) => edit.setCircuit(c.id, { lengthM: v })} /> : `${fmtNum(c.lengthM, 1)} m`}</td>
                 <td className="num">
                   {fixed && c.parallel > 1 && `${c.parallel} × `}
                   {fixed ? <AreaSelect c={c} edit={edit} /> : <b>{cableText(c)}</b>}
