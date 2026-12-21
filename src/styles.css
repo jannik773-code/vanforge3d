@@ -184,6 +184,8 @@ table.bom tr.muted { color: var(--muted); }
 .type-card small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; margin-top: 2px; }
 .newpart h4.np-head { margin: 4px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
 .newpart .type-grid { max-height: none; }
+.newpart .type-grid.products { grid-template-columns: repeat(2, 1fr); }
+.newpart .np-cats { margin: 0 0 12px; }
 .product-info .meas-meta span { display: block; }
 .product-info .kv { align-items: center; }
 
@@ -353,6 +355,7 @@ input.text.wide { flex: 1; min-width: 260px; }
 .lib-search { display: flex; gap: 8px; align-items: center; margin: 4px -12px 0; padding: 0 12px 10px; border-bottom: 1px solid var(--line); }
 .lib-search input { flex: 1; min-width: 0; padding: 6px 9px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
 .lib-search .link-btn { font-size: 12px; white-space: nowrap; }
+.lib-area { margin: 14px 0 2px; font-size: 13px; font-weight: 700; color: var(--text); }
 .lib-section { border-bottom: 1px solid var(--line); margin: 0 -12px; }
 .lib-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 12px; border: 0; border-radius: 0; background: transparent; text-align: left; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text); }
 .lib-head:hover:not(:disabled) { background: var(--panel2); }
@@ -644,11 +647,6 @@ input.text.wide { flex: 1; min-width: 260px; }
 .wb-foot { padding: 10px 16px; border-top: 1px solid var(--line); margin-top: 0; align-items: center; }
 .wb-place { margin: 0; min-width: 300px; display: flex; gap: 8px; align-items: center; }
 .wb-env { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.preset-edit { margin: -2px 0 8px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); display: flex; flex-direction: column; gap: 6px; }
-.preset-edit label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
-.preset-edit input, .preset-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; resize: vertical; }
-.preset-edit-actions { display: flex; gap: 6px; align-items: center; }
-.lib-items > .link-btn { margin: 2px 0 6px; font-size: 12px; }
 
 /* Everyday test (Alltagstest) */
 .everyday-panel { position: absolute; z-index: 30; top: 10px; left: 10px; width: 330px; max-height: calc(100% - 70px); overflow-y: auto; background: var(--panel, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }

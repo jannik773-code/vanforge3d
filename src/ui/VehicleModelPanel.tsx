@@ -97,7 +97,7 @@ export function VehicleModelPanel() {
       <p className="hint">
         {bodyModel === "contour"
           ? tr("Wände, Säulen, Dach mit Spriegeln und Radkästen folgen dem Modell; Kabelbäume, Entlüftungen und Steuergerät sind Freihaltezonen. Gemessene Breiten (unten in „Karosserie“) verschieben die Kontur auf ihrer Höhe.")
-          : tr("Wände als ebene Quader bei der maximalen Herstellerbreite (1.630 mm). Für vorhandene Ausbauten und Presets, die so geplant wurden.")}
+          : tr("Wände als ebene Quader bei der maximalen Herstellerbreite (1.630 mm). Für vorhandene Ausbauten und Generator-Konzepte, die so geplant wurden.")}
       </p>
 
       <h4>{tr("Bauteilgruppen")}</h4>

@@ -1,6 +1,6 @@
 import type { Axis, GroupNode, Joint, LivingMode, Material, PanelCut, PartCategory, PartNode, SceneNode, Vec3 } from "./model";
 import type { VehicleGeometry } from "../vehicle/geometry";
-import { findProduct } from "./products";
+import { findProduct, productName } from "./products";
 import { numberLocale, tr } from "./i18n";
 
 /*
@@ -561,7 +561,7 @@ const coolerPullout: TypeDef = {
     k.part(g.id, "stop-front", "Anschlagleiste vorne", [tx0, 0, t + 12 + tray], [tw, 18, 60], p.accentMaterialId ?? mat, { axis: "y", edges: true });
     k.part(g.id, "stop-back", "Anschlagleiste hinten", [tx0, D - 15 - 18, t + 12 + tray], [tw, 18, 40], p.accentMaterialId ?? mat, { axis: "y" });
     const product = p.productId ? findProduct(p.productId) : undefined;
-    k.part(g.id, "cooler", product ? `Kühlbox ${product.manufacturer} ${product.model}` : "Kühlbox", [tx0 + air, 22, t + 12 + tray], [cw, cd, ch], "plastic", { category: "solid", ...(p.productId ? { productId: p.productId } : {}) });
+    k.part(g.id, "cooler", product ? `Kühlbox ${productName(product)}` : "Kühlbox", [tx0 + air, 22, t + 12 + tray], [cw, cd, ch], "plastic", { category: "solid", ...(p.productId ? { productId: p.productId } : {}) });
     k.part(g.id, "handle", "Griffleiste", [W / 2 - 70, -14, t + 12 + tray + 20], [140, 14, 14], "alu", { category: "hardware", isHandle: true, axis: "z" });
     k.part(g.id, "strap", "Spanngurt (Zurrösen am Auszugsboden)", [tx0 + 10, cd / 2, t + 12 + tray], [tw - 20, 25, 2], "plastic", { category: "hardware", axis: "z" });
     const lidFree = ext - (cd + 40) + 22;

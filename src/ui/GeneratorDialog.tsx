@@ -333,7 +333,7 @@ export function GeneratorDialog() {
         <div className="gen-results" data-testid="gen-results">
           {!result && (
             <div className="gen-intro">
-              <p>{tr("Trage links ein, wer mitfährt und was dir wichtig ist. Der Generator setzt aus den Werkbank-Möbeln neue Grundrisse in deinen Maßen zusammen, rechnet sie zusammen mit den Presets gegen deine Anforderungen durch und schlägt drei unterschiedliche Konzepte vor.")}</p>
+              <p>{tr("Trage links ein, wer mitfährt und was dir wichtig ist. Der Generator setzt aus den Werkbank-Möbeln neue Grundrisse in deinen Maßen zusammen, rechnet sie zusammen mit fertigen Grundrissen gegen deine Anforderungen durch und schlägt drei unterschiedliche Konzepte vor.")}</p>
               <p className="hint">
                 {tr("Alle Werte werden am 3D-Modell gemessen (Stauraum per Raumraster, Bettmaße, Kopfhöhe, Gewicht, Umbau-Schritte). Kollisionen und Auszüge werden auf dem ganzen Bewegungsweg geprüft – keine geschätzten Punktzahlen.")}
               </p>

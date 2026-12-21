@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadLayout } from "./helpers";
 
 // Ausgabepfade mit ASCII-Namen (Testtitel enthalten Umlaute, die Datei-Uploads stören können)
 const asciiPath = (name: string) => join(mkdtempSync(join(tmpdir(), "vf-")), name);
@@ -21,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     // Bibliothek-Kategorien sind standardmäßig zugeklappt – in den Tests alle offen
     if (!localStorage.getItem("vanforge.libraryOpen"))
-      localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["mydrawers", "panels", "cabinets", "products", "objects", "presets"]));
+      localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["mydrawers", "panels", "cabinets", "products-cooling", "objects"]));
     const w = window as unknown as Record<string, unknown>;
     if (!w.__keepFsApi) {
       delete w.showSaveFilePicker;
@@ -196,6 +197,7 @@ test("C3: pull a drawer out with the mouse (limit is respected)", async ({ page 
 
 test('N1: "+ New part" – insert a cool box with custom size and material', async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-cat-cooling").click();
   await page.getByTestId("np-type-fridge").click();
   await setField(page, "np-x", "640");
   await setField(page, "np-y", "380");
@@ -254,6 +256,7 @@ test("N2: move furniture on the floor with the right mouse button (grid) and arr
 
 test("N3: insert a purchased cool box (Dometic CFX3 35) with manufacturer size and source", async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-cat-cooling").click();
   await page.getByTestId("np-product-dometic-cfx3-35").click();
   await page.getByTestId("np-create").click();
   await expect(page.getByTestId("prop-name")).toHaveValue("Dometic CFX3 35");
@@ -426,8 +429,7 @@ for (const [key, ids] of Object.entries(PRESET_GROUPS)) test(`${key}: load build
   test.setTimeout(480_000); // six presets with software rendering
   page.on("dialog", (d) => d.accept());
   for (const id of ids) {
-    await page.getByTestId("tab-library").click();
-    await page.getByTestId(`lib-preset-${id}`).click();
+    await loadLayout(page, id);
     await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
     await expect(page.getByTestId("tb-mode-day")).toHaveClass(/active/);
     await page.getByTestId("tb-mode-night").click();
@@ -443,8 +445,7 @@ for (const [key, ids] of Object.entries(PRESET_GROUPS)) test(`${key}: load build
 test("F1: open and close the pop-up window in a preset", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
   await expect(page.getByTestId("windows-toggle")).toHaveCount(0);
-  await page.getByTestId("tab-library").click();
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
   await page.getByTestId("windows-toggle").click();
   await expect(page.getByTestId("windows-toggle")).toHaveText("Fenster schließen");
@@ -575,7 +576,7 @@ test("AI chat: Gemini side panel with key, model list, build context and streami
     const chunk = (t: string) => `data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: t }] } }] })}\r\n\r\n`;
     await route.fulfill({ contentType: "text/event-stream", headers: { "access-control-allow-origin": "*" }, body: chunk("Dein Ausbau sieht **gut** aus.\n\n") + chunk("- Punkt eins\n- Punkt zwei") });
   });
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await page.getByTestId("tb-chat").click();
   await expect(page.getByTestId("chat-panel")).toBeVisible();
   await expect(page.getByTestId("chat-settings-box")).toBeVisible();
@@ -605,7 +606,7 @@ test("AI chat: Gemini side panel with key, model list, build context and streami
   await expect(page.getByTestId("chat-panel")).toHaveCount(0);
 });
 
-test("P2: expanding presets loads nothing; preset only after confirmation, undo; reload keeps state and view", async ({ page }) => {
+test("P2: expanding a category loads nothing; a layout replaces the build only after confirmation, undo; reload keeps state and view", async ({ page }) => {
   test.setTimeout(120_000);
   await page.getByTestId("lib-panel-v").click();
   await page.getByRole("button", { name: "Maße", exact: true }).click();
@@ -615,20 +616,18 @@ test("P2: expanding presets loads nothing; preset only after confirmation, undo;
   expect(before).toBeGreaterThan(0);
   // nur die Rubrik auf- und zuklappen: Projekt und Ansicht bleiben
   await page.getByTestId("tab-library").click();
-  for (let i = 0; i < 4; i++) await page.getByTestId("lib-head-presets").click();
+  for (let i = 0; i < 4; i++) await page.getByTestId("lib-head-cabinets").click();
   await page.getByTestId("tab-tree").click();
   await expect(rows).toHaveCount(before);
   await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
-  // Preset laden: Rückfrage ablehnen → nichts passiert
-  await page.getByTestId("tab-library").click();
+  // Load a layout: decline the question → nothing happens
   page.once("dialog", (d) => d.dismiss());
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await page.getByTestId("tab-tree").click();
   await expect(rows).toHaveCount(before);
-  // annehmen → Preset geladen, Maße bleiben aus, Strg+Z holt den alten Stand zurück
-  await page.getByTestId("tab-library").click();
+  // accept → layout loaded, dimensions stay off, Ctrl+Z restores the previous build
   page.once("dialog", (d) => d.accept());
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
   await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
   await page.keyboard.press("Control+z");

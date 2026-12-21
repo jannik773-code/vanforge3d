@@ -19,7 +19,7 @@ import {
 } from "../core/furnitureKit";
 import type { Material, PartNode, SceneNode, Vec3 } from "../core/model";
 import { addFurniture, findNode, regenerate } from "../core/project";
-import { PRODUCTS, findProduct } from "../core/products";
+import { findProduct, productLabel, productsIn } from "../core/products";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { MaterialPicker } from "./MaterialPicker";
@@ -313,9 +313,9 @@ export function Workbench() {
                   data-testid="wb-cooler"
                 >
                   <option value="">{tr("eigene Maße")}</option>
-                  {PRODUCTS.filter((x) => x.kind === "fridge").map((x) => (
+                  {productsIn("cooling").map((x) => (
                     <option key={x.id} value={x.id}>
-                      {`${x.manufacturer} ${x.model} (${x.size.x} × ${x.size.y} × ${x.size.z})`}
+                      {`${productLabel(x)} (${x.size.x} × ${x.size.y} × ${x.size.z})`}
                     </option>
                   ))}
                 </select>

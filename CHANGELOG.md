@@ -8,9 +8,17 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Changed
+- **Tidied parts library.** Categories sit under three areas (furniture & wood, appliances & equipment, cladding &
+  fastening). Bought parts are split into electrics, cooling, cooking & washing up, water, windows & roof vents, sorted
+  by capacity, and show capacity, size, weight and price in one line. "Other device" opens the "New part" dialog, which
+  uses the same categories instead of one long list.
 - **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;
   the models sit in a `vehicles` folder next to it and load only when shown. Releases ship both as
   `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
+
+### Removed
+- **Build-out presets in the library.** The ready-made layouts are no longer offered as presets. The generator still
+  uses them as candidates, and saved projects open unchanged.
 
 ### Added
 - **Website build for Cloudflare (Pages or Workers static assets).** `npm run build:pages` produces the site (`index.html` plus headers); a
@@ -20,9 +28,6 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   follow the actual wall of the van model instead of a flat wall: the inlays sit in the detected recesses, felt and
   Armaflex hug pillars, rims and the roof taper, nothing floats in front of the wall or reaches into the body.
   Service covers grow over vents and connectors behind them. Vans without a model contour keep the estimated fields.
-- **Delete build-out presets and edit their texts.** Each preset in the library now has ✎ (edit title and
-  description) and 🗑 (remove from the list). Changes are stored locally in the app, not in project files;
-  "restore deleted presets" at the bottom of the list and "Originaltext" in the edit form undo them.
 - **Detailed Toyota Proace City L2 model** (reconstruction from photos/video, not a scan or OEM CAD) replaces the
   simplified van: browser quality by default, "Detail" with outer skin as option, simple model as fallback.
   Component groups (walls, roof, rear, sliding door, rear doors, arches, cab, wiring, roof rack, outer skin) can be

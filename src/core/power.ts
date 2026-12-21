@@ -1,5 +1,5 @@
 import type { PowerConsumer, PowerSettings, Project } from "./model";
-import { findProduct } from "./products";
+import { findProduct, productLabel } from "./products";
 import { numberLocale, tr } from "./i18n";
 
 /**
@@ -65,7 +65,7 @@ export function resolvePower(project: Project): ResolvedPowerSettings {
     driveWhPerDay: ps.driveWhPerDay ?? 0,
     dc12MaxA: ps.dc12MaxA ?? 10,
     consumers: ps.consumers ?? defaultConsumers(),
-    batterySource: ps.batteryWh != null ? tr("eigene Angabe") : pr ? tr("{0} {1} (aus dem Ausbau)", tr(pr.manufacturer), tr(pr.model)) : tr("Standardwert 1.024 Wh / 1.200 W"),
+    batterySource: ps.batteryWh != null ? tr("eigene Angabe") : pr ? tr("{0} (aus dem Ausbau)", productLabel(pr)) : tr("Standardwert 1.024 Wh / 1.200 W"),
   };
 }
 

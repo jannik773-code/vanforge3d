@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import { computeBom } from "./bom";
 import type { Project, SceneNode } from "./model";
 import { computePower } from "./power";
-import { findProduct } from "./products";
+import { findProduct, productName } from "./products";
 import { computeRegistration } from "./registration";
 import { indexNodes, worldMatrix, descendantIds } from "./transforms";
 import { computeWeight } from "./weight";
@@ -51,7 +51,7 @@ function nodeLine(project: Project, n: SceneNode): string {
   const parts: string[] = [`„${n.name}“ [id ${n.id}]`];
   if (n.type === "part") {
     const p = findProduct(n.productId);
-    if (p) parts.push(`Kaufteil ${p.manufacturer} ${p.model} (${p.spec}, ${de(p.weightKg, 1)} kg${p.priceEur ? `, ca. ${de(p.priceEur)} €` : ""})`);
+    if (p) parts.push(`Kaufteil ${productName(p)} (${p.spec}, ${de(p.weightKg, 1)} kg${p.priceEur ? `, ca. ${de(p.priceEur)} €` : ""})`);
     else parts.push(`Teil ${n.partNo}, Material ${project.materials.find((m) => m.id === n.materialId)?.name ?? n.materialId}`);
   } else {
     const count = descendantIds(project.nodes, n.id).size;
