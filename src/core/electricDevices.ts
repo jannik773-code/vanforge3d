@@ -1,5 +1,5 @@
 import type { ElectricData } from "./electricProducts";
-import { DEFAULT_BOOSTER, DEFAULT_INVERTER, DEFAULT_SHORE, DEFAULT_SOLAR, solarWp, type DeviceRole } from "./electrics";
+import { DEFAULT_BOOSTER, DEFAULT_INVERTER, DEFAULT_SHORE, DEFAULT_SOLAR, mpptNeedV, solarWp, type DeviceRole } from "./electrics";
 import { tr } from "./i18n";
 import type { ElectricSystem, Project } from "./model";
 import { PRODUCTS, findProduct, productLabel, type ProductSpec } from "./products";
@@ -15,6 +15,7 @@ export type ElectricProduct = ProductSpec & { electric: ElectricData };
 export const ROLE_LABEL: Record<DeviceRole, string> = {
   battery: tr("Batterie"),
   inverter: tr("Wechselrichter"),
+  solar: tr("Solarmodule"),
   mppt: tr("Solar-Laderegler"),
   booster: tr("Ladebooster"),
   charger: tr("Landstrom-Ladegerät"),
@@ -31,6 +32,7 @@ export function neededRoles(s: ElectricSystem): DeviceRole[] {
         return true;
       case "inverter":
         return !!s.inverter;
+      case "solar":
       case "mppt":
         return solarWp(s) > 0;
       case "booster":
@@ -44,7 +46,7 @@ export function neededRoles(s: ElectricSystem): DeviceRole[] {
 /** Whether the product can work at the system voltage (12 V batteries in pairs also make 24 V). */
 function fitsVoltage(p: ElectricProduct, s: ElectricSystem): boolean {
   const e = p.electric;
-  if (e.role === "mppt") return true;
+  if (e.role === "mppt" || e.role === "solar") return true;
   if (e.role === "battery") return e.volts <= s.systemVoltage;
   return e.volts === s.systemVoltage;
 }
@@ -58,7 +60,23 @@ export function productsForRole(role: DeviceRole, s: ElectricSystem): ElectricPr
 /** Batteries wired in series to reach the system voltage */
 const inSeries = (p: ElectricProduct, s: ElectricSystem) => (p.electric.role === "battery" ? s.systemVoltage / p.electric.volts : 1);
 /** How many pieces of the product the plan needs */
-export const piecesNeeded = (p: ElectricProduct, s: ElectricSystem) => (p.electric.role === "battery" ? s.battery.count * inSeries(p, s) : 1);
+export function piecesNeeded(p: ElectricProduct, s: ElectricSystem): number {
+  if (p.electric.role === "battery") return s.battery.count * inSeries(p, s);
+  if (p.electric.role === "solar") return s.solar ? s.solar.series * s.solar.parallel : 0;
+  return 1;
+}
+
+type SolarData = Extract<ElectricData, { role: "solar" }>;
+/** Modules in series until an MPPT controller can charge the battery with them on a hot day */
+const solarSeries = (e: SolarData, s: ElectricSystem) => Math.max(1, Math.ceil(mpptNeedV(s) / (0.9 * e.vocV)));
+
+/** How many of these modules come closest to the solar power of the plan */
+export function solarPieces(p: ElectricProduct, s: ElectricSystem): number {
+  const e = p.electric;
+  if (e.role !== "solar") return 0;
+  const series = solarSeries(e, s);
+  return series * Math.min(10, Math.max(1, Math.round(solarWp(s) / (e.wp * series))));
+}
 
 /** Writes the values of the product into the plan; use times and module data stay as they are. */
 export function applyDevice(s: ElectricSystem, p: ElectricProduct): void {
@@ -77,6 +95,13 @@ export function applyDevice(s: ElectricSystem, p: ElectricProduct): void {
       s.inverter = { ...(s.inverter ?? DEFAULT_INVERTER), watts: e.watts, idleW: e.idleW, combi: e.chargerA !== undefined };
       if (e.chargerA !== undefined) s.shore = { ...(s.shore ?? DEFAULT_SHORE), chargerA: e.chargerA };
       break;
+    case "solar": {
+      // Other modules: about the same power as before
+      const pieces = solarPieces(p, s);
+      const series = solarSeries(e, s);
+      s.solar = { ...(s.solar ?? DEFAULT_SOLAR), moduleWp: e.wp, vocV: e.vocV, iscA: e.iscA, series, parallel: pieces / series };
+      break;
+    }
     case "mppt":
       s.solar = { ...(s.solar ?? DEFAULT_SOLAR), mpptMaxV: e.maxV, mpptMaxA: e.maxA };
       break;
@@ -98,6 +123,8 @@ export function matchesPlan(p: ElectricProduct, s: ElectricSystem): boolean {
       return s.battery.chemistry === e.chemistry && s.battery.ah === e.ah && s.battery.maxDischargeA === e.maxDischargeA && s.battery.maxChargeA === e.maxChargeA;
     case "inverter":
       return !!s.inverter && s.inverter.watts === e.watts && s.inverter.idleW === e.idleW && s.inverter.combi === (e.chargerA !== undefined) && (e.chargerA === undefined || s.shore?.chargerA === e.chargerA);
+    case "solar":
+      return s.solar?.moduleWp === e.wp && s.solar.vocV === e.vocV && s.solar.iscA === e.iscA;
     case "mppt":
       return s.solar?.mpptMaxV === e.maxV && s.solar.mpptMaxA === e.maxA;
     case "booster":
@@ -121,6 +148,8 @@ export function suggestDevice(role: DeviceRole, s: ElectricSystem): ElectricProd
         return e.chemistry === s.battery.chemistry && e.ah >= s.battery.ah;
       case "inverter":
         return !!s.inverter && (e.chargerA !== undefined) === s.inverter.combi && e.watts >= s.inverter.watts;
+      case "solar":
+        return !!s.solar && solarPieces(p, s) * e.wp >= solarWp(s) * 0.8;
       case "mppt":
         return !!s.solar && e.maxV >= s.solar.mpptMaxV && e.maxA >= s.solar.mpptMaxA;
       case "booster":
@@ -138,7 +167,7 @@ export interface PlacedDevice {
 
 /** Electric devices in the van by role; parts that only exist by day are skipped, like in the cost planner. */
 export function placedDevices(project: Project): Record<DeviceRole, PlacedDevice[]> {
-  const out: Record<DeviceRole, PlacedDevice[]> = { battery: [], inverter: [], mppt: [], booster: [], charger: [] };
+  const out: Record<DeviceRole, PlacedDevice[]> = { battery: [], inverter: [], solar: [], mppt: [], booster: [], charger: [] };
   for (const n of project.nodes) {
     if (n.type !== "part" || n.modeOnly === "day") continue;
     const product = findProduct(n.productId);
@@ -170,7 +199,7 @@ export function deviceRows(project: Project, s: ElectricSystem): DeviceRow[] {
     const list = placed[role];
     if (!needed.includes(role)) return { role, placed: list, needed: 0, status: "extra" };
     const chosen = chosenDevice(role, s);
-    const pieces = chosen ? piecesNeeded(chosen, s) : role === "battery" ? s.battery.count : 1;
+    const pieces = chosen ? piecesNeeded(chosen, s) : 1;
     const same = !!chosen && list.length === 1 && list[0]!.product.id === chosen.id && list[0]!.nodeIds.length === pieces;
     return { role, ...(chosen ? { chosen } : {}), placed: list, needed: pieces, status: list.length === 0 ? "unplaced" : same ? "ok" : "differs" };
   });
@@ -182,6 +211,11 @@ export function adoptPlaced(s: ElectricSystem, list: PlacedDevice[]): void {
   if (!main) return;
   applyDevice(s, main.product);
   if (main.product.electric.role === "battery") s.battery.count = Math.min(16, Math.max(1, Math.floor(main.nodeIds.length / inSeries(main.product, s))));
+  if (main.product.electric.role === "solar" && s.solar) {
+    const n = main.nodeIds.length;
+    if (n % s.solar.series !== 0) s.solar.series = 1;
+    s.solar.parallel = Math.min(10, n / s.solar.series);
+  }
   // A separate charger in the van only makes sense without a combined unit
   if (main.product.electric.role === "charger" && s.inverter) s.inverter.combi = false;
 }

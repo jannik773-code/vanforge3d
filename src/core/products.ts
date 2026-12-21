@@ -13,7 +13,7 @@ import { numberLocale, tr } from "./i18n";
  * Adding a product: add an entry to PRODUCTS (order does not matter, the library sorts by category, kind and key figure).
  * Adding a kind: extend ProductKind and PRODUCT_KIND_LABEL and list it in one PRODUCT_CATEGORIES entry.
  */
-export type ProductKind = "fridge" | "power" | "battery" | "inverter" | "charger" | "vent" | "window" | "cooking" | "sink" | "water";
+export type ProductKind = "fridge" | "power" | "battery" | "inverter" | "charger" | "solar" | "vent" | "window" | "cooking" | "sink" | "water";
 
 export interface ProductSpec {
   id: string;
@@ -264,6 +264,7 @@ export const PRODUCT_KIND_LABEL: Record<ProductKind, string> = {
   battery: tr("Batterie"),
   inverter: tr("Wechselrichter"),
   charger: tr("Laderegler & Ladegeräte"),
+  solar: tr("Solarmodul"),
   vent: tr("Dachhaube"),
   window: tr("Fenster"),
   cooking: tr("Kochfeld"),
@@ -275,7 +276,7 @@ export type ProductCategoryId = "electrics" | "cooling" | "kitchen" | "water" | 
 
 /** Library categories in display order; every kind belongs to exactly one category. */
 export const PRODUCT_CATEGORIES: { id: ProductCategoryId; label: string; kinds: ProductKind[] }[] = [
-  { id: "electrics", label: tr("Elektrik"), kinds: ["power", "battery", "inverter", "charger"] },
+  { id: "electrics", label: tr("Elektrik"), kinds: ["power", "battery", "inverter", "charger", "solar"] },
   { id: "cooling", label: tr("Kühlen"), kinds: ["fridge"] },
   { id: "kitchen", label: tr("Kochen & Spülen"), kinds: ["cooking", "sink"] },
   { id: "water", label: tr("Wasser"), kinds: ["water"] },

@@ -5,7 +5,8 @@ import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
 import { freeFloorSpot } from "../core/freeSpot";
-import { findProduct, productName } from "../core/products";
+import { roofSpots } from "../core/roofMount";
+import { findProduct, productName, type ProductSpec } from "../core/products";
 import { rectInfo, toUV, type Sketch } from "../core/sketch";
 import { setPanelCut } from "../core/project";
 import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
@@ -208,6 +209,8 @@ export const actions = {
   addProduct(productId: string, at?: Vec3) {
     const pr = findProduct(productId);
     if (!pr) return;
+    // Solar modules always go onto the roof, wherever they are dropped
+    if (pr.kind === "solar") return actions.addProducts([{ productId, count: 1 }]);
     let id = "";
     st().commit(tr("Bauteil einfügen"), (d) => {
       id = addSolid(d, { name: productName(pr), size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
@@ -219,16 +222,29 @@ export const actions = {
     const vehicle = vehicleNow();
     if (!vehicle) return;
     const ids: string[] = [];
+    let onRoof = 0;
+    let noRoom = 0;
+    const place = (d: Project, pr: ProductSpec, size: Vec3, position: Vec3) => ids.push(addSolid(d, { name: productName(pr), size: { ...size }, position, materialId: "plastic", productId: pr.id }).id);
     st().commit(tr("Geräte einbauen"), (d) => {
       for (const { productId, count } of items) {
         const pr = findProduct(productId);
         if (!pr) continue;
-        for (let i = 0; i < count; i++) ids.push(addSolid(d, { name: productName(pr), size: { ...pr.size }, position: freeFloorSpot(d, vehicle.geometry, pr.size), materialId: "plastic", productId: pr.id }).id);
+        if (pr.kind === "solar") {
+          const spots = roofSpots(d, vehicle.geometry, pr.size, count);
+          for (const s of spots) place(d, pr, s.size, s.position);
+          onRoof += spots.length;
+          noRoom += count - spots.length;
+        } else for (let i = 0; i < count; i++) place(d, pr, pr.size, freeFloorSpot(d, vehicle.geometry, pr.size));
       }
     });
-    if (!ids.length) return;
-    st().select(ids);
-    st().toast("success", ids.length === 1 ? tr("Gerät in den Laderaum gestellt. Zieh es in der 3D-Ansicht an seinen Platz.") : tr("{0} Geräte in den Laderaum gestellt. Zieh sie in der 3D-Ansicht an ihren Platz.", ids.length));
+    if (ids.length) st().select(ids);
+    const inside = ids.length - onRoof;
+    const text = [
+      inside === 1 ? tr("Gerät in den Laderaum gestellt. Zieh es in der 3D-Ansicht an seinen Platz.") : inside > 1 ? tr("{0} Geräte in den Laderaum gestellt. Zieh sie in der 3D-Ansicht an ihren Platz.", inside) : "",
+      onRoof === 1 ? tr("Solarmodul aufs Dach gesetzt.") : onRoof > 1 ? tr("{0} Solarmodule aufs Dach gesetzt.", onRoof) : "",
+      noRoom === 1 ? tr("Für ein Solarmodul ist auf dem Dach kein Platz mehr.") : noRoom > 1 ? tr("Für {0} Solarmodule ist auf dem Dach kein Platz mehr.", noRoom) : "",
+    ].filter(Boolean);
+    if (text.length) st().toast(noRoom ? "info" : "success", text.join(" "));
   },
   /** Measuring tool ("Zollstock") on/off; switches the drawing and fastener tools off. Finished lines stay. */
   setMeasureMode(on: boolean) {

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { CHEMISTRY, DEFAULT_BOOSTER, DEFAULT_INVERTER, DEFAULT_SHORE, DEFAULT_SOLAR, SYSTEM_TEMPLATES, defaultSystem, electricsParts, safetyNotes, solarWp } from "../core/electrics";
-import { ROLE_LABEL, adoptPlaced, applyDevice, chosenDevices, deviceRows, piecesNeeded, placedTotals, productsForRole, suggestDevice, type DeviceRow, type ElectricProduct } from "../core/electricDevices";
+import { ROLE_LABEL, adoptPlaced, applyDevice, chosenDevices, deviceRows, piecesNeeded, placedTotals, matchesPlan, productsForRole, solarPieces, suggestDevice, type DeviceRow, type ElectricProduct } from "../core/electricDevices";
+import { roofLoad } from "../core/roofMount";
 import { newId } from "../core/ids";
 import type { BatteryChemistry, CircuitOverride, ConsumerTime, ElectricSystem, PlanningData, PowerConsumer, SchematicLayout } from "../core/model";
 import { computePower, consumerTime, consumerWhPerDay, CONSUMER_TEMPLATES, defaultConsumers, SEASONS, SIM_START_HOUR, simulateBattery, TIME_LABEL, type PowerResult } from "../core/power";
@@ -548,8 +549,9 @@ function DevicesPanel({ r, edit }: { r: PowerResult; edit: Edit }) {
   const open = rows.filter((x) => x.status === "unplaced" && !x.chosen);
   const suggestions = open.map((x) => suggestDevice(x.role, s)).filter((p): p is ElectricProduct => !!p);
   const totals = placedTotals(rows);
+  const roof = useMemo(() => roofLoad(project), [project]);
   const option = (p: ElectricProduct) => {
-    const n = piecesNeeded(p, s);
+    const n = p.kind === "solar" && !matchesPlan(p, s) ? solarPieces(p, s) : piecesNeeded(p, s);
     return `${n > 1 ? `${n} × ` : ""}${productLabel(p)}`;
   };
   return (
@@ -587,7 +589,7 @@ function DevicesPanel({ r, edit }: { r: PowerResult; edit: Edit }) {
             )}
             {x.status === "unplaced" && x.chosen && (
               <button className="small" data-testid={`el-place-${x.role}`} onClick={() => actions.addProducts([{ productId: x.chosen!.id, count: x.needed }])}>
-                {x.needed > 1 ? tr("{0} Stück in den Van stellen", x.needed) : tr("In den Van stellen")}
+                {x.role === "solar" ? tr("Aufs Dach setzen") : x.needed > 1 ? tr("{0} Stück in den Van stellen", x.needed) : tr("In den Van stellen")}
               </button>
             )}
             {(x.status === "differs" || x.status === "extra") && (
@@ -598,6 +600,11 @@ function DevicesPanel({ r, edit }: { r: PowerResult; edit: Edit }) {
           </div>
         ))}
       </div>
+      {roof && (
+        <p className="hint" data-testid="el-roof">
+          {tr("Auf dem Dach: {0} kg Module, Fahrzeughöhe damit etwa {1} m. Zulässige Dachlast im Fahrzeughandbuch prüfen, Halter und Kleber zählen mit.", fmtNum(roof.kg, 1), fmtNum(roof.heightMm / 1000, 2))}
+        </p>
+      )}
       <div className="el-device-foot">
         {suggestions.length > 0 && (
           <button data-testid="el-suggest" onClick={() => setSystem((q) => suggestions.forEach((p) => applyDevice(q, p)))}>
@@ -616,7 +623,7 @@ function DevicesPanel({ r, edit }: { r: PowerResult; edit: Edit }) {
           </span>
         )}
       </div>
-      <p className="hint">{tr("Solarmodule, Kabel und Kleinteile sind hier noch nicht enthalten.")}</p>
+      <p className="hint">{tr("Kabel, Halter und Kleinteile sind hier noch nicht enthalten.")}</p>
     </section>
   );
 }

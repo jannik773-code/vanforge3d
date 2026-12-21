@@ -36,6 +36,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 - **Batteries, inverters and chargers as parts.** 25 devices with manufacturer data in the library, recognisable in 3D.
   Planning → Electrics → System links them to the plan: choose or let VanForge suggest a device, put it in the van, or
   adapt the plan to what is already there. Devices in the van count towards weight, axle loads and cost.
+- **Solar modules on the roof.** Five modules in the library; VanForge arranges them on the roof of the chosen vehicle
+  around roof vents and other modules, says when they do not fit, and shows roof weight and new vehicle height. They
+  count towards weight, axle loads and cost and get a step in the build manual.
 - **Circuit diagram**, drawn from the calculated circuits: click a cable or device to change length, cross-section and
   fuse, drag symbols to rearrange them, export as PDF (with cable list, parts and safety rules) or SVG.
 - **Refined power calculator:** battery level over a week hour by hour, comparison of the seasons, charging sources

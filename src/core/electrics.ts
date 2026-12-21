@@ -105,6 +105,9 @@ export const chargeVoltage = (s: ElectricSystem) => 13.5 * factor(s);
 /** Devices of the plan that can be chosen from the parts library */
 export type DeviceRole = ElectricData["role"];
 
+/** Voltage a module string needs at least so that an MPPT controller charges the battery */
+export const mpptNeedV = (s: ElectricSystem) => 14.4 * factor(s) + 5;
+
 export type ElectricLevel = "err" | "warn";
 export interface ElectricIssue {
   level: ElectricLevel;
@@ -232,7 +235,7 @@ export function computeElectrics(s: ElectricSystem, consumers: PowerConsumer[]):
     const vCold = s.solar.vocV * s.solar.series * VOC_COLD;
     if (vCold > s.solar.mpptMaxV)
       issues.push({ level: "err", circuit: "pv", text: tr("Bei Frost liefern die Module bis {0} V, der Laderegler verträgt nur {1} V. Weniger Module in Reihe oder anderer Regler.", n1(vCold), n1(s.solar.mpptMaxV)) });
-    const need = 14.4 * f + 5;
+    const need = mpptNeedV(s);
     if (s.solar.vocV * s.solar.series * 0.9 < need)
       issues.push({ level: "warn", circuit: "pv", text: tr("Die Modulspannung reicht kaum zum Laden (MPPT-Regler brauchen etwa {0} V). Module in Reihe schalten.", n1(need)) });
     if (s.solar.parallel > 2) issues.push({ level: "warn", circuit: "pv", text: tr("Ab drei parallelen Modulsträngen braucht jeder Strang eine eigene Sicherung (Wert auf dem Modul-Typenschild).") });
@@ -285,7 +288,7 @@ export function electricsParts(r: ElectricsResult, chosen: Partial<Record<Device
   device("battery", tr("Batterie {0}, {1} V, {2} Ah", chem.label, s.systemVoltage, n1(s.battery.ah)), s.battery.count);
   if (s.inverter) device("inverter", s.inverter.combi ? tr("Wechselrichter/Ladegerät {0} V, {1} W, reiner Sinus", s.systemVoltage, n1(s.inverter.watts)) : tr("Wechselrichter {0} V, {1} W, reiner Sinus", s.systemVoltage, n1(s.inverter.watts)));
   if (s.solar && solarWp(s) > 0) {
-    push("devices", tr("Solarmodul {0} Wp", n1(s.solar.moduleWp)), s.solar.series * s.solar.parallel);
+    device("solar", tr("Solarmodul {0} Wp", n1(s.solar.moduleWp)), s.solar.series * s.solar.parallel);
     device("mppt", tr("MPPT-Laderegler {0} V / {1} A", n1(s.solar.mpptMaxV), n1(s.solar.mpptMaxA)));
   }
   if (s.booster && s.booster.amps > 0) device("booster", tr("Ladebooster 12 → {0} V, {1} A", s.systemVoltage, n1(s.booster.amps)));

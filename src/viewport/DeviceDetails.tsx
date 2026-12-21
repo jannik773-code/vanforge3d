@@ -1,3 +1,4 @@
+import { ROOF_GAP } from "../core/roofMount";
 import type { ProductSpec } from "../core/products";
 import type { Vec3 } from "../core/model";
 
@@ -41,6 +42,21 @@ export function DeviceDetails({ product, size }: { product: ProductSpec; size: V
         {/* label on both long sides */}
         <Slab at={[x / 2, -0.6, z * 0.48]} size={[x * 0.72, 1.2, z * 0.4]} color="#eef1f4" />
         <Slab at={[x / 2, y + 0.6, z * 0.48]} size={[x * 0.72, 1.2, z * 0.4]} color="#eef1f4" />
+      </>
+    );
+  }
+  if (product.kind === "solar") {
+    // Cells of about 105 mm with fine gaps, a light frame, and brackets down to the roof skin
+    const cols = Math.max(2, Math.round((x - 40) / 105));
+    const rows = Math.max(2, Math.round((y - 40) / 105));
+    const line = (n: number, len: number) => Array.from({ length: n - 1 }, (_, i) => 20 + ((i + 1) * (len - 40)) / n);
+    return (
+      <>
+        {line(cols, x).map((p) => <Slab key={`x${p}`} at={[p, y / 2, z + 0.3]} size={[2, y - 40, 0.6]} color="#5f6b7c" />)}
+        {line(rows, y).map((p) => <Slab key={`y${p}`} at={[x / 2, p, z + 0.3]} size={[x - 40, 2, 0.6]} color="#5f6b7c" />)}
+        {[8, y - 8].map((p) => <Slab key={`fx${p}`} at={[x / 2, p, z / 2 + 0.5]} size={[x + 1, 17, z + 2]} color="#c3c8ce" metal={0.6} />)}
+        {[8, x - 8].map((p) => <Slab key={`fy${p}`} at={[p, y / 2, z / 2 + 0.5]} size={[17, y + 1, z + 2]} color="#c3c8ce" metal={0.6} />)}
+        {[60, x - 60].flatMap((px) => [60, y - 60].map((py) => <Slab key={`b${px}-${py}`} at={[px, py, -ROOF_GAP / 2]} size={[70, 90, ROOF_GAP]} color={BLACK} />))}
       </>
     );
   }

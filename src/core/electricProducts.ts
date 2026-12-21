@@ -1,6 +1,6 @@
 import type { BatteryChemistry } from "./model";
 import type { ProductSpec } from "./products";
-import { tr } from "./i18n";
+import { numberLocale, tr } from "./i18n";
 
 /**
  * Batteries, inverters and chargers for fixed installations. `electric` holds the values the electrics planner works
@@ -16,6 +16,8 @@ export type ElectricData =
   | { role: "mppt"; maxV: number; maxA: number }
   /** `volts` = voltage of the leisure battery it charges */
   | { role: "booster"; volts: 12 | 24; amps: number }
+  /** One module, values from its label */
+  | { role: "solar"; wp: number; vocV: number; iscA: number }
   | { role: "charger"; volts: 12 | 24; amps: number };
 
 const BLUE = "#2a4a6e";
@@ -145,6 +147,25 @@ const blueSmart = (volts: 12 | 24, amps: number, priceEur?: number): ProductSpec
   ...(priceEur ? { priceEur } : {}),
 });
 
+const solar = (wp: number, sku: string, vocV: number, iscA: number, size: ProductSpec["size"], weightKg: number, priceEur?: number): ProductSpec => ({
+  id: `victron-solar-${wp}`,
+  kind: "solar",
+  manufacturer: "Victron",
+  model: `BlueSolar Mono ${wp} W`,
+  sku,
+  size,
+  weightKg,
+  spec: tr("Solarmodul mit Rahmen, {0} Wp, Voc {1} V, Isc {2} A", wp, vocV.toLocaleString(numberLocale()), iscA.toLocaleString(numberLocale())),
+  key: { value: wp, unit: "W" },
+  electric: { role: "solar", wp, vocV, iscA },
+  source: `Victron Datenblatt BlueSolar Monocrystalline (${Math.max(size.x, size.y)} × ${Math.min(size.x, size.y)} × ${size.z} mm, ${weightKg} kg)`,
+  sourceUrl: "https://www.victronenergy.de/upload/documents/Datasheet-BlueSolar-Monocrystalline-Panels-DE.pdf",
+  status: "BESTAETIGT",
+  note: tr("Gewicht ohne Halter und Kleber. Zulässige Dachlast steht im Fahrzeughandbuch."),
+  color: "#141a26",
+  ...(priceEur ? { priceEur } : {}),
+});
+
 export const ELECTRIC_PRODUCTS: ProductSpec[] = [
   lfpSmart(12, 100, { x: 321, y: 152, z: 197 }, 14, 200, 50, 550),
   lfpSmart(12, 160, { x: 321, y: 152, z: 237 }, 18, 320, 80),
@@ -187,4 +208,9 @@ export const ELECTRIC_PRODUCTS: ProductSpec[] = [
   blueSmart(12, 20, 148),
   blueSmart(12, 30, 178),
   blueSmart(24, 16),
+  solar(115, "SPM041151202", 23.32, 6.61, { x: 1030, y: 668, z: 30 }, 8, 106),
+  solar(140, "SPM041401200", 23.6, 8.05, { x: 1250, y: 668, z: 30 }, 9, 147),
+  solar(175, "SPM041751200", 23.7, 9.89, { x: 1485, y: 668, z: 30 }, 11, 154),
+  solar(215, "SPM042152402", 46.01, 5.65, { x: 1580, y: 705, z: 35 }, 11.7, 208),
+  solar(305, "SPM043052002", 39.7, 10.27, { x: 1658, y: 1002, z: 35 }, 19),
 ];

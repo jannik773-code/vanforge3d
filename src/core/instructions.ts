@@ -193,6 +193,26 @@ export function buildInstructions(project: Project): BuildStep[] {
     });
   }
 
+  const modules = productsOf("solar");
+  if (modules.length)
+    steps.push({
+      title: tr("Solarmodule montieren"),
+      phase: "Karosserie",
+      text: [
+        tr("Zulässige Dachlast im Fahrzeughandbuch prüfen: Module, Halter und Kleber zählen zusammen."),
+        tr("Halter an die Modulrahmen schrauben, Module auflegen und die Lage aus VanForge übertragen. Unter den Modulen bleibt Luft zum Kühlen."),
+        tr("Klebeflächen nach Anleitung des Klebers anschleifen, reinigen und grundieren, dann kleben. Erst nach der vollen Aushärtezeit fahren."),
+        tr("Kabel durch eine geklebte Dachdurchführung führen, Bohrkante gegen Rost schützen. Module bis zum Anschluss abdecken, sie liefern bei Licht sofort Spannung."),
+      ],
+      parts: groupParts(modules, project),
+      hardware: [
+        { label: tr("Modulhalter (Ecken oder Spoiler)"), qty: tr("{0} Satz", modules.length) },
+        { label: tr("Karosseriekleber für Solarhalter, Reiniger, Primer"), qty: tr("1 Set") },
+        { label: tr("Dachdurchführung für Solarkabel"), qty: "1" },
+      ],
+      nodeIds: modules.map((n) => n.id),
+    });
+
   const byKind = (pred: (matId: string) => boolean) => layers.filter((l) => pred(l.materialId));
   const butyl = byKind((m) => m === "alubutyl");
   if (butyl.length)
