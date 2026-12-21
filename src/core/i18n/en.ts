@@ -3147,7 +3147,7 @@ export const EN: Record<string, string> = {
   "300 × 300 × 300 mm, Maße und Material danach frei wählbar": "300 × 300 × 300 mm, dimensions and material can be changed afterwards",
   "Kühlen": "Cooling",
   "Kochen & Spülen": "Cooking & washing up",
-  "Fenster & Dachhauben": "Windows & roof vents",
+  "Fenster & Dachhauben": "Windows & roof hatches",
   "ca. {0} €": "approx. €{0}",
   "typische Maße": "typical dimensions",
   "Allgemein": "General",

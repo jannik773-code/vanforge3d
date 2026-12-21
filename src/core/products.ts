@@ -313,5 +313,7 @@ export function productFacts(p: ProductSpec): string {
     `${n(p.weightKg)} kg`,
     ...(isGenericProduct(p) ? [tr("typische Maße")] : []),
     ...(p.priceEur ? [tr("ca. {0} €", n(p.priceEur))] : []),
-  ].join(" · ");
+  ]
+    .map((x) => x.replace(/ /g, "\u00a0")) // wrap only between the facts, not inside "469 €"
+    .join(" · ");
 }

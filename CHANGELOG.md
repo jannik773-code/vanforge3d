@@ -9,7 +9,7 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ### Changed
 - **Tidied parts library.** Categories sit under three areas (furniture & wood, appliances & equipment, cladding &
-  fastening). Bought parts are split into electrics, cooling, cooking & washing up, water, windows & roof vents, sorted
+  fastening). Bought parts are split into electrics, cooling, cooking & washing up, water, windows & roof hatches, sorted
   by capacity, and show capacity, size, weight and price in one line. "Other device" opens the "New part" dialog, which
   uses the same categories instead of one long list.
 - **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;

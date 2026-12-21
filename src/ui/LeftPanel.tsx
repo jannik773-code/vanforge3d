@@ -167,7 +167,7 @@ function useLibOpen(known: string[]) {
   };
 }
 
-const norm = (t: string) => t.toLocaleLowerCase("de-DE");
+const norm = (t: string) => t.toLocaleLowerCase("de-DE").replace(/\u00a0/g, " ");
 const matches = (q: string, ...texts: string[]) => {
   const words = norm(q).split(/\s+/).filter(Boolean);
   const hay = norm(texts.join(" "));

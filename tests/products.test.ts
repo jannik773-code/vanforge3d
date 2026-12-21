@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PRODUCTS, PRODUCT_CATEGORIES, PRODUCT_KIND_LABEL, isGenericProduct, productFacts, productName, productsIn, type ProductSpec } from "../src/core/products";
 
+const facts = (p: ProductSpec) => productFacts(p).replace(/\u00a0/g, " ");
+
 describe("product catalogue", () => {
   it("puts every kind into exactly one category, so no product is missing from the library", () => {
     const kinds = PRODUCT_CATEGORIES.flatMap((c) => c.kinds);
@@ -28,9 +30,9 @@ describe("product catalogue", () => {
     const generic = PRODUCTS.find((p) => p.id === "canister-10l")!;
     expect(isGenericProduct(generic)).toBe(true);
     expect(productName(generic)).toBe("Frischwasserkanister 10 l (gefüllt)");
-    expect(productFacts(generic)).toContain("typische Maße");
+    expect(facts(generic)).toContain("typische Maße");
     const brand = PRODUCTS.find((p) => p.id === "berger-beps-1200")!;
     expect(productName(brand)).toBe("Berger Energy BEPS 1200");
-    expect(productFacts(brand)).toBe("1.024 Wh · 329 × 209 × 262 mm · 12 kg · ca. 469 €");
+    expect(facts(brand)).toBe("1.024 Wh · 329 × 209 × 262 mm · 12 kg · ca. 469 €");
   });
 });
