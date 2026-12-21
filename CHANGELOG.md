@@ -8,11 +8,21 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Changed
+- **The "Ausbau" tab is now freely editable.** Floor, walls, ceiling and wheel arches each offer ready-made build-ups
+  sized for the vehicle; layers can be added, renamed, moved, deleted and given any material.
+- **Nothing is preset for one owner any more.** New projects contain no personal measurements or weights, the
+  generator starts without a dog, and the weights of the Proace City are marked as examples to replace.
 - **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;
   the models sit in a `vehicles` folder next to it and load only when shown. Releases ship both as
   `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
 
 ### Added
+- **Curved ceiling.** Ceiling layers follow the shape of the roof instead of hanging flat below it, in the 3D view, in
+  the collision check and in weight, cut list and build manual. Headroom is shown for the middle and the roof edge.
+- **Roof substructure like the floor's:** battens with Armaflex in between, lengthwise or across, with cut pieces in
+  the bill of materials and a step in the build manual.
+- **Vehicle types.** Besides the Toyota Proace City there is a template for any panel van in three sizes (rounded
+  starting values, to be measured). A vehicle can be named and remembered as the start of new projects.
 - **Website build for Cloudflare (Pages or Workers static assets).** `npm run build:pages` produces the site (`index.html` plus headers); a
   `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on
   `main` don't reach the website before a release. See `docs/website.md`.

@@ -5,7 +5,8 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
 ## Done
 
 - **Phase 1 – Foundation:** complete.
-- **Phase 2 – Vehicle:** mostly. Data schema with evidence status, Proace City L1/L2, measurement assistant, build layers,
+- **Phase 2 – Vehicle:** mostly. Data schema with evidence status, Proace City L1/L2 and a template for any panel van,
+  measurement assistant, build-ups per zone with a curved ceiling,
   realistic interior from the owner's photos. Contours are still estimated until measured.
 - **Phase 3 – Furniture:** mostly. Parametric cabinets, groups, materials, free panel cuts, fasteners, collision check.
 - **Phase 4 – Mechanics:** core. Linear and rotary joints, drawers, motion check, day/night positions.
@@ -21,6 +22,9 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
 3. Assembly mode (phase 5): the order per piece of furniture, exploded views and a 2D step player exist
    (`core/assembly.ts`, `ui/AssemblyViewer.tsx`, PDF manual). Next: the same stages as an animation in the 3D
    viewport, and custom order/notes per stage stored in the project.
+
+4. More vehicle types ([adding-a-vehicle.md](adding-a-vehicle.md)): sliding door on the left or on both sides, sourced
+   data for common vans, layouts that adapt to the vehicle (today only the Proace City has any).
 
 ## Smart build assistant (roadmap)
 
