@@ -12,7 +12,7 @@ The user interface is in German.
 |---|---|
 | Windows | [Releases](https://github.com/jannik773-code/vanforge3d/releases): `*_Update.exe` (small) or `*_Vollversion.exe` (offline, bundles WebView2) or `.msi` |
 | macOS | [Releases](https://github.com/jannik773-code/vanforge3d/releases): universal `.dmg` (Apple Silicon + Intel, unsigned, see [docs/building.md](docs/building.md#macos)) |
-| Browser | `VanForge3D-Browser.zip` from the same release: unpack it and open `VanForge3D.html` by double-click in Chrome, Edge or Opera GX (keep the `vehicles` folder next to it). Online copy: [claude.ai artifact](https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh) |
+| Browser | `VanForge3D.html` from the same release: one file, open it by double-click in Chrome, Edge or Opera GX. `VanForge3D-Browser.zip` holds the same app with the models in a separate `vehicles` folder. Online copy: [claude.ai artifact](https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh) |
 
 Tagged releases (`v0.2.0`, …) are stable. The `nightly` pre-release is rebuilt on every push to `main`.
 

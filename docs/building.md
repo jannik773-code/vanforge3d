@@ -5,7 +5,7 @@
 | Trigger | What happens |
 |---|---|
 | Pull request | Typecheck, unit tests, browser build; Windows and Mac builds; small artifacts only (kept 2 days) |
-| Push to `main` | Same builds; all installers and `VanForge3D-Browser.zip` replace the assets of the `nightly` pre-release |
+| Push to `main` | Same builds; all installers, `VanForge3D.html` and `VanForge3D-Browser.zip` replace the assets of the `nightly` pre-release |
 | Tag `v*` (e.g. `v0.2.0`) | Same builds; a versioned GitHub release with all installers is created |
 | Manual (`workflow_dispatch`) | Like a push to `main` |
 
@@ -60,7 +60,11 @@ Local build: `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and
 `dist-web/vehicles/` (the vehicle models). Both together work offline by double-click; releases ship them as
 `VanForge3D-Browser.zip`.
 
-Vehicle models are not inlined: `scripts/vite-vehicle-packs.mjs` turns every `*.glb?url` import into an asset pack
+It also writes `dist-web/standalone/VanForge3D.html`, the same app with the models embedded as inert data blocks. That
+one file needs no folder next to it; releases offer it as `VanForge3D.html`. It is right at the per-file limit of the
+online copy, so the artifact and the website keep using the split files.
+
+In the split build vehicle models are not inlined: `scripts/vite-vehicle-packs.mjs` turns every `*.glb?url` import into an asset pack
 `vehicles/<name>.js`, a script that stores the base64 GLB in a global table. `src/viewport/assetPack.ts` loads a
 pack with a `<script>` tag only when the model is shown, because `fetch()` fails from `file://` and in the claude.ai
 artifact sandbox. Without the folder the app shows the simplified van and says which file is missing. The build

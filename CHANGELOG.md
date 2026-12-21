@@ -13,6 +13,8 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
 
 ### Added
+- **Single HTML file is back in the releases.** `VanForge3D.html` now contains the vehicle models and opens by
+  double-click without unpacking a zip or keeping a `vehicles` folder next to it.
 - **Website build for Cloudflare (Pages or Workers static assets).** `npm run build:pages` produces the site (`index.html` plus headers); a
   `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on
   `main` don't reach the website before a release. See `docs/website.md`.

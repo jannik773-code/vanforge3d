@@ -36,7 +36,8 @@ parameter `?hq` forces full render quality for screenshots.
 
 ## Delivery
 
-- Push to `main` publishes the `nightly` pre-release (Windows `.exe`/`.msi`, Mac `.dmg`, `VanForge3D-Browser.zip`).
+- Push to `main` publishes the `nightly` pre-release (Windows `.exe`/`.msi`, Mac `.dmg`, standalone `VanForge3D.html`,
+  `VanForge3D-Browser.zip`).
 - Tag `vX.Y.Z` (matching `package.json`) publishes a stable release with notes from `CHANGELOG.md`.
 - Website (Cloudflare, `wrangler.jsonc`) deploys the `release` branch, moved by tags `v*` or the *Publish website* workflow
   (`docs/website.md`). Never commit to `release`.
