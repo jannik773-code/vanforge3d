@@ -555,6 +555,21 @@ test("library: collapse/expand categories, state persisted, search", async ({ pa
   await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
 });
 
+test("library: no build presets; device categories lead to the new-part dialog in the same category", async ({ page }) => {
+  await expect(page.getByTestId("lib-area-devices")).toBeVisible();
+  await expect(page.getByTestId("lib-head-presets")).toHaveCount(0);
+  await page.getByTestId("lib-head-products-electrics").click();
+  await expect(page.getByTestId("lib-product-berger-beps-1200")).toContainText("Wh");
+  await page.getByTestId("lib-custom-electrics").click();
+  await expect(page.getByTestId("np-cat-electrics")).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId("np-type-battery").click();
+  await page.getByTestId("np-create").click();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Bordbatterie");
+  // the category only applies to that one opening
+  await page.getByTestId("tb-new-part").click();
+  await expect(page.getByTestId("np-cat-general")).toHaveAttribute("aria-selected", "true");
+});
+
 test("AI chat: Gemini side panel with key, model list, build context and streaming (API mocked)", async ({ page }) => {
   let sentBody = "";
   let sentKey = "";
