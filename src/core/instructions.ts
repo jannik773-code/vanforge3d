@@ -1,7 +1,7 @@
 import type { PartNode, Project, SceneNode } from "./model";
 import { electricsParts, safetyNotes } from "./electrics";
 import { computePower } from "./power";
-import { findProduct } from "./products";
+import { findProduct, productLabel } from "./products";
 import { FINISH_LABEL, findFastener } from "./fasteners";
 import { descendantIds, indexNodes, worldMatrix } from "./transforms";
 import { Vector3 } from "three";
@@ -52,7 +52,7 @@ function groupParts(parts: PartNode[], project: Project): StepPart[] {
     if (cur) {
       cur.count += 1;
       cur.partNos.push(p.partNo);
-    } else map.set(key, { partNos: [p.partNo], name, count: 1, dims: dimsOf(p), material: pr ? `${tr(pr.manufacturer)} ${tr(pr.model)}` : mats.get(p.materialId) ?? p.materialId });
+    } else map.set(key, { partNos: [p.partNo], name, count: 1, dims: dimsOf(p), material: pr ? productLabel(pr) : mats.get(p.materialId) ?? p.materialId });
   }
   return [...map.values()];
 }

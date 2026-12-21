@@ -4,7 +4,7 @@ import { computeCutPlan } from "./cutlist";
 import type { MaterialCategory } from "./materials";
 import type { CostCategory, CostEntry, Material, PartNode, Project } from "./model";
 import { areaFactor } from "./panelCut";
-import { findProduct } from "./products";
+import { findProduct, productLabel } from "./products";
 import { tr } from "./i18n";
 
 /**
@@ -170,7 +170,7 @@ export function estimateCosts(project: Project, geom: VehicleGeometry | null = n
     if (n.type !== "part" || n.modeOnly === "day" || n.fastenerId) continue;
     const product = findProduct(n.productId);
     if (product) {
-      const cur = products.get(product.id) ?? { label: `${tr(product.manufacturer)} ${tr(product.model)}`, n: 0, each: product.priceEur, electrics: product.kind === "power" };
+      const cur = products.get(product.id) ?? { label: productLabel(product), n: 0, each: product.priceEur, electrics: product.kind === "power" };
       cur.n += 1;
       products.set(product.id, cur);
       continue;

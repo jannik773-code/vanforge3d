@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import type { Material, PartNode, Project, SceneNode, Vec3 } from "./model";
-import { findProduct } from "./products";
+import { findProduct, productLabel } from "./products";
 import { descendantIds, indexNodes, worldMatrix, type NodeIndex } from "./transforms";
 import { numberLocale, tr } from "./i18n";
 
@@ -154,7 +154,7 @@ export function furnitureAssembly(project: Project, groupId: string): FurnitureA
       partNo: p.partNo,
       name: tr(p.name),
       dims,
-      material: product ? `${tr(product.manufacturer)} ${tr(product.model)}` : tr(mats.get(p.materialId)?.name ?? p.materialId),
+      material: product ? productLabel(product) : tr(mats.get(p.materialId)?.name ?? p.materialId),
       role,
       min: { x: b.min.x, y: b.min.y, z: b.min.z },
       max: { x: b.max.x, y: b.max.y, z: b.max.z },

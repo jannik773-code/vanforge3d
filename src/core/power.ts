@@ -1,6 +1,6 @@
 import type { ConsumerTime, ElectricSystem, PowerConsumer, PowerSettings, Project, SchematicLayout } from "./model";
 import { batteryWh, chargeVoltage, CHEMISTRY, computeElectrics, defaultSystem, INVERTER_EFF, nominalVoltage, solarWp, type ElectricsResult } from "./electrics";
-import { findProduct } from "./products";
+import { findProduct, productLabel } from "./products";
 import { sizeCable, type CableResult } from "./wiring";
 import { numberLocale, tr } from "./i18n";
 
@@ -150,7 +150,7 @@ export function resolvePower(project: Project): ResolvedPowerSettings {
     inverterIdleWh: 0,
     chargeEff: 1,
     dc12MaxA: ps.dc12MaxA ?? 10,
-    batterySource: ps.batteryWh != null ? tr("eigene Angabe") : pr ? tr("{0} (aus dem Ausbau)", `${tr(pr.manufacturer)} ${tr(pr.model)}`.trim()) : tr("Standardwert 1.024 Wh / 1.200 W"),
+    batterySource: ps.batteryWh != null ? tr("eigene Angabe") : pr ? tr("{0} (aus dem Ausbau)", productLabel(pr)) : tr("Standardwert 1.024 Wh / 1.200 W"),
   };
 }
 

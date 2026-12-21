@@ -6,10 +6,9 @@ import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
 import type { InlayFixing, InlayPanelMaterial } from "../core/claddingPresets";
 import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
 import { useStore } from "../state/store";
-import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
+import { PRODUCT_CATEGORIES, PRODUCT_KIND_LABEL, productFacts, productLabel, productsIn, type ProductCategoryId } from "../core/products";
 import { FASTENERS, FASTENER_KIND_LABEL, fastenerHint } from "../core/fasteners";
 import { surfacePick } from "../viewport/FastenerPlacer";
-import { PRESETS, presetCosts, type PresetId } from "../examples/presets";
 import { useVehicle } from "../state/derived";
 import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
@@ -23,7 +22,6 @@ import { VehicleModelPanel } from "./VehicleModelPanel";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
 import { numberLocale, tr } from "../core/i18n";
 import { FURNITURE_TYPES, furnitureType } from "../core/furnitureKit";
-import { hidePreset, resetPresetText, restoreHidden, setPresetText, usePresetOverrides } from "../core/presetOverrides";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
   drawer1: { label: tr("Schrank mit Schublade"), name: "Schubladenschrank", params: defaultCabinetParams() },
@@ -33,12 +31,74 @@ export const CABINET_PRESETS: Record<string, { label: string; name: string; para
   box: { label: tr("Staubox / Korpus"), name: "Staubox", params: { ...defaultCabinetParams(), width: 500, depth: 400, height: 400, drawerCount: 0 } },
 };
 
-type LibItem = { key: string; label: string; hint: string; /** Zwischenüberschrift innerhalb der Kategorie */ sub?: string; run: (at?: { x: number; y: number; z: number }) => void };
+type LibItem = {
+  key: string;
+  label: string;
+  hint: string;
+  /** Longer text for the tooltip (default: hint) */
+  detail?: string;
+  /** Sub-heading inside the category */
+  sub?: string;
+  /** Extra words the search finds */
+  search?: string;
+  /** "Other device" entry at the end of a product category (not counted) */
+  custom?: boolean;
+  /** Opens a dialog instead of inserting a part: cannot be dropped into the 3D view */
+  dialog?: boolean;
+  run: (at?: { x: number; y: number; z: number }) => void;
+};
 
-function libraryItems(openWizard: (preset: string) => void): { id: string; title: string; items: LibItem[] }[] {
+/** The library is grouped into areas (headings), each with collapsible categories. */
+type LibArea = "furniture" | "devices" | "body";
+const AREA_LABEL: Record<LibArea, string> = { furniture: tr("Möbel & Holz"), devices: tr("Geräte & Technik"), body: tr("Verkleidung & Befestigung") };
+type LibGroup = { id: string; area: LibArea; title: string; items: LibItem[] };
+
+function productItems(category: ProductCategoryId, several: boolean): LibItem[] {
+  return [
+    ...productsIn(category).map((pr) => ({
+      key: `product-${pr.id}`,
+      label: productLabel(pr),
+      ...(several ? { sub: PRODUCT_KIND_LABEL[pr.kind] } : {}),
+      hint: productFacts(pr),
+      detail: [pr.spec, pr.note].filter(Boolean).join(" · "),
+      search: `${PRODUCT_KIND_LABEL[pr.kind]} ${pr.spec}`,
+      run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
+    })),
+    {
+      key: `custom-${category}`,
+      label: tr("＋ Anderes Gerät"),
+      hint: tr("mit eigenen Maßen eingeben"),
+      ...(several ? { sub: tr("Nicht dabei?") } : {}),
+      custom: true,
+      dialog: true,
+      run: () => useStore.getState().setUi({ dialog: "newPart", newPartCategory: category }),
+    },
+  ];
+}
+
+function libraryGroups(openWizard: (preset: string) => void): LibGroup[] {
   return [
     {
+      id: "kit",
+      area: "furniture",
+      title: tr("Möbelbaukasten (Werkbank)"),
+      items: FURNITURE_TYPES.map((t) => ({
+        key: `kit-${t}`,
+        label: furnitureType(t).label,
+        hint: tr("in der Werkbank auf den Millimeter einstellen"),
+        dialog: true,
+        run: () => useStore.getState().setUi({ dialog: "workbench", workbenchTarget: null, workbenchType: t }),
+      })),
+    },
+    {
+      id: "cabinets",
+      area: "furniture",
+      title: tr("Möbel & Schubladen"),
+      items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: tr("{0} × {1} × {2} mm – Assistent", v.params.width, v.params.depth, v.params.height), run: () => openWizard(k) })),
+    },
+    {
       id: "panels",
+      area: "furniture",
       title: tr("Holzplatten"),
       items: [
         ...PANEL_THICKNESS_PRESETS.map((t) => ({ key: `panel-${t}`, label: tr("Platte {0} mm (liegend)", t), hint: tr("600 × 400 mm, Birke Multiplex"), run: (at?: { x: number; y: number; z: number }) => actions.addPanel(t, "horizontal", at) })),
@@ -46,7 +106,15 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
       ],
     },
     {
+      id: "objects",
+      area: "furniture",
+      title: tr("Freie Körper"),
+      items: [{ key: "solid", label: tr("Quader"), hint: tr("300 × 300 × 300 mm, Maße und Material danach frei wählbar"), run: (at) => actions.addSolid(at) }],
+    },
+    ...PRODUCT_CATEGORIES.map((c) => ({ id: `products-${c.id}`, area: "devices" as const, title: c.label, items: productItems(c.id, c.kinds.length > 1) })),
+    {
       id: "cladding",
+      area: "body",
       title: tr("Verkleidung & Dämmung (Zuschnitt)"),
       items: [
         { key: "clad-fields", sub: tr("Wandverkleidung"), label: tr("Blechfelder verkleiden (beide Seiten)"), hint: tr("je Prägefeld eine Platte mit runden Ecken – passt genau ins Feld"), run: () => actions.addWallCladding("fields") },
@@ -57,33 +125,8 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
       ],
     },
     {
-      id: "kit",
-      title: tr("Möbelbaukasten (Werkbank)"),
-      items: FURNITURE_TYPES.map((t) => ({
-        key: `kit-${t}`,
-        label: furnitureType(t).label,
-        hint: tr("in der Werkbank auf den Millimeter einstellen"),
-        run: () => useStore.getState().setUi({ dialog: "workbench", workbenchTarget: null, workbenchType: t }),
-      })),
-    },
-    {
-      id: "cabinets",
-      title: tr("Möbel & Schubladen"),
-      items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: tr("{0} × {1} × {2} mm – Assistent", v.params.width, v.params.depth, v.params.height), run: () => openWizard(k) })),
-    },
-    {
-      id: "products",
-      title: tr("Kaufteile (Kühlbox, Strom, Küche, Fenster)"),
-      items: PRODUCTS.map((pr) => ({
-        key: `product-${pr.id}`,
-        label: `${tr(pr.manufacturer)} ${tr(pr.model)}`,
-        sub: PRODUCT_KIND_LABEL[pr.kind],
-        hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg${pr.priceEur ? ` · ca. ${pr.priceEur} €` : ""} · ${pr.spec}`,
-        run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
-      })),
-    },
-    {
       id: "fasteners",
+      area: "body",
       title: tr("Schrauben, Nieten & Befestiger"),
       items: FASTENERS.map((f) => ({
         key: `fastener-${f.id}`,
@@ -93,15 +136,10 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
         run: () => actions.startFastenerTool(f.id),
       })),
     },
-    {
-      id: "objects",
-      title: tr("Individuelle Objekte"),
-      items: [{ key: "solid", label: tr("Quader (Kühlbox, Wassertank …)"), hint: tr("300 × 300 × 300 mm"), run: (at) => actions.addSolid(at) }],
-    },
   ];
 }
 
-/** Bibliothek-Kategorien: aufklappbar, standardmäßig zu; offene Kategorien werden lokal gemerkt */
+/** Categories are collapsed by default; the open ones are remembered locally */
 const LIB_OPEN_KEY = "vanforge.libraryOpen";
 function readLibOpen(): string[] {
   try {
@@ -111,25 +149,25 @@ function readLibOpen(): string[] {
     return [];
   }
 }
-function useLibOpen() {
+function useLibOpen(known: string[]) {
   const [open, setOpen] = useState<string[]>(readLibOpen);
   const save = (next: string[]) => {
     setOpen(next);
     try {
       globalThis.localStorage?.setItem(LIB_OPEN_KEY, JSON.stringify(next));
     } catch {
-      /* Speicher nicht verfügbar – gilt nur für diese Sitzung */
+      /* storage unavailable: only for this session */
     }
   };
   return {
     isOpen: (id: string) => open.includes(id),
     toggle: (id: string) => save(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]),
     closeAll: () => save([]),
-    anyOpen: open.length > 0,
+    anyOpen: open.some((id) => known.includes(id)),
   };
 }
 
-const norm = (t: string) => t.toLocaleLowerCase("de-DE");
+const norm = (t: string) => t.toLocaleLowerCase("de-DE").replace(/\u00a0/g, " ");
 const matches = (q: string, ...texts: string[]) => {
   const words = norm(q).split(/\s+/).filter(Boolean);
   const hay = norm(texts.join(" "));
@@ -154,8 +192,8 @@ function LibSection({ id, title, count, open, onToggle, children }: { id: string
 function LibButton({ it }: { it: LibItem }) {
   return (
     <button
-      className="lib-item"
-      draggable
+      className={`lib-item${it.custom ? " lib-create" : ""}`}
+      draggable={!it.dialog}
       data-testid={`lib-${it.key}`}
       onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
       onClick={() => {
@@ -163,41 +201,47 @@ function LibButton({ it }: { it: LibItem }) {
         // Phone: show the new part instead of the library sheet
         useDevice.getState().setSheet(null);
       }}
-      title={tr(it.hint)}
+      title={it.detail ?? it.hint}
     >
-      <span>{tr(it.label)}</span>
-      <small>{tr(it.hint)}</small>
+      <span>{it.label}</span>
+      <small>{it.hint}</small>
     </button>
   );
 }
 
+const MY_DRAWERS = "mydrawers";
+
 function Library() {
   const setUi = useStore((s) => s.setUi);
-  const groups = libraryItems((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
+  const groups = libraryGroups((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
   const templates = useDrawerTemplates((s) => s.templates);
-  const lib = useLibOpen();
+  const lib = useLibOpen([MY_DRAWERS, ...groups.map((g) => g.id)]);
   const [query, setQuery] = useState("");
   const q = query.trim();
   const searching = q.length > 0;
 
-  const presetOv = usePresetOverrides((s) => s.overrides);
-  const presetItems = PRESETS.filter((pr) => !presetOv.hidden.includes(pr.id))
-    .map((pr) => ({ id: pr.id, label: presetOv.texts[pr.id]?.label ?? pr.label, short: presetOv.texts[pr.id]?.short ?? pr.short }))
-    .filter((pr) => !searching || matches(q, pr.label, pr.short));
-  const hiddenPresets = presetOv.hidden.filter((id) => PRESETS.some((pr) => pr.id === id)).length;
   const tplHits = templates.filter((t) => !searching || matches(q, tr(t.name), tr("Auszug Schublade")));
   const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, tr("Eigenen Auszug erstellen Meine Auszüge"));
-  const filtered = groups.map((g) => ({ ...g, items: searching ? g.items.filter((it) => matches(q, it.label, it.hint, it.sub ?? "")) : g.items }));
-  const nothing = searching && !myDrawersVisible && presetItems.length === 0 && filtered.every((g) => g.items.length === 0);
+  // A search also finds whole categories by their title ("Elektrik")
+  const filtered = groups.map((g) => ({
+    ...g,
+    items: searching ? g.items.filter((it) => matches(q, g.title, it.label, it.hint, it.sub ?? "", it.search ?? "")) : g.items,
+  }));
+  const nothing = searching && !myDrawersVisible && filtered.every((g) => g.items.length === 0);
 
-  // Bei aktiver Suche sind alle Kategorien mit Treffern aufgeklappt (ohne den gemerkten Zustand zu ändern)
+  // While searching, every category with hits is open (without changing the remembered state)
   const sec = (id: string) => ({ open: searching || lib.isOpen(id), onToggle: () => (searching ? undefined : lib.toggle(id)) });
+  const areas = (Object.keys(AREA_LABEL) as LibArea[]).map((area) => ({
+    area,
+    groups: filtered.filter((g) => g.area === area && g.items.length > 0),
+    drawers: area === "furniture" && myDrawersVisible,
+  }));
 
   return (
     <div className="panel-body">
-        <button className="primary new-part-btn" onClick={() => useStore.getState().setUi({ dialog: "newPart" })} data-testid="lib-new-part">
-          {tr("＋ Neues Bauteil")}
-        </button>
+      <button className="primary new-part-btn" onClick={() => setUi({ dialog: "newPart" })} data-testid="lib-new-part">
+        {tr("＋ Neues Bauteil")}
+      </button>
       <p className="hint">{tr("Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.")}</p>
       <div className="lib-search">
         <input
@@ -215,128 +259,30 @@ function Library() {
         )}
       </div>
       {nothing && <p className="hint">{tr("Keine Treffer für „{0}“.", q)}</p>}
-      {myDrawersVisible && (
-        <LibSection id="mydrawers" title={tr("Meine Auszüge")} count={templates.length} {...sec("mydrawers")}>
-          <MyDrawers templates={tplHits} />
-        </LibSection>
-      )}
-      {filtered.map(
-        (g) =>
-          g.items.length > 0 && (
-            <LibSection key={g.id} id={g.id} title={tr(g.title)} count={g.items.length} {...sec(g.id)}>
-              {g.items.map((it, i) => (
-                <Fragment key={it.key}>
-                  {it.sub && it.sub !== g.items[i - 1]?.sub && <div className="lib-sub">{it.sub}</div>}
-                  <LibButton it={it} />
-                </Fragment>
+      {areas.map(
+        ({ area, groups: gs, drawers }) =>
+          (gs.length > 0 || drawers) && (
+            <section key={area} aria-label={AREA_LABEL[area]} data-testid={`lib-area-${area}`}>
+              <h4 className="lib-area">{AREA_LABEL[area]}</h4>
+              {gs.map((g) => (
+                <LibSection key={g.id} id={g.id} title={g.title} count={g.items.filter((it) => !it.custom).length} {...sec(g.id)}>
+                  {g.items.map((it, i) => (
+                    <Fragment key={it.key}>
+                      {it.sub && it.sub !== g.items[i - 1]?.sub && <div className="lib-sub">{it.sub}</div>}
+                      <LibButton it={it} />
+                    </Fragment>
+                  ))}
+                </LibSection>
               ))}
-            </LibSection>
+              {drawers && (
+                <LibSection id={MY_DRAWERS} title={tr("Meine Auszüge")} count={templates.length} {...sec(MY_DRAWERS)}>
+                  <MyDrawers templates={tplHits} />
+                </LibSection>
+              )}
+            </section>
           ),
       )}
-      {(presetItems.length > 0 || (!searching && hiddenPresets > 0)) && (
-        <LibSection id="presets" title={tr("Ausbau-Presets (komplett, Tag/Nacht)")} count={presetItems.length} {...sec("presets")}>
-          {presetItems.map((pr) => (
-            <PresetRow key={pr.id} id={pr.id} label={pr.label} short={pr.short} />
-          ))}
-          {!searching && hiddenPresets > 0 && (
-            <button
-              className="link-btn"
-              onClick={() => usePresetOverrides.getState().update(restoreHidden)}
-              data-testid="lib-preset-restore"
-              title={tr("Gelöschte Presets wieder in der Liste anzeigen")}
-            >
-              {tr("{0} gelöschte Presets wiederherstellen", hiddenPresets)}
-            </button>
-          )}
-        </LibSection>
-      )}
     </div>
-  );
-}
-
-/** One build-out preset in the library: click loads it; edit title/description or delete (hide) it. */
-function PresetRow({ id, label, short }: { id: PresetId; label: string; short: string }) {
-  const [editing, setEditing] = useState(false);
-  const [draftLabel, setDraftLabel] = useState(label);
-  const [draftShort, setDraftShort] = useState(short);
-  const update = usePresetOverrides((s) => s.update);
-  const custom = usePresetOverrides((s) => id in s.overrides.texts);
-  const info = PRESETS.find((pr) => pr.id === id)!;
-  const defaults = { label: info.label, short: info.short };
-  const startEdit = () => {
-    setDraftLabel(label);
-    setDraftShort(short);
-    setEditing(true);
-  };
-  const save = () => {
-    update((o) => setPresetText(o, id, { label: draftLabel, short: draftShort }, defaults));
-    setEditing(false);
-  };
-  return (
-    <>
-      <div className="lib-row">
-        <button className="lib-item" onClick={() => actions.loadPreset(id)} data-testid={`lib-preset-${id}`}>
-          <span>{label}</span>
-          <small>{tr("{0} · ca. {1} €", short, presetCosts(id).total.toLocaleString(numberLocale()))}</small>
-        </button>
-        <button className="icon-btn" title={tr("Titel und Beschreibung bearbeiten")} onClick={() => (editing ? setEditing(false) : startEdit())} data-testid={`lib-preset-edit-${id}`}>
-          ✎
-        </button>
-        <button
-          className="icon-btn"
-          title={tr("Preset löschen")}
-          data-testid={`lib-preset-delete-${id}`}
-          onClick={async () => {
-            if (await askConfirm(tr("Preset „{0}“ aus der Liste löschen? Über „gelöschte Presets wiederherstellen“ unten in der Liste holst du es zurück.", label))) {
-              update((o) => hidePreset(o, id));
-            }
-          }}
-        >
-          🗑
-        </button>
-      </div>
-      {editing && (
-        <div className="preset-edit" data-testid={`lib-preset-form-${id}`}>
-          <label>
-            {tr("Titel")}
-            <input value={draftLabel} onChange={(e) => setDraftLabel(e.target.value)} data-testid="preset-edit-label" />
-          </label>
-          <label>
-            {tr("Beschreibung")}
-            <textarea
-              rows={4}
-              value={draftShort}
-              onChange={(e) => setDraftShort(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save();
-                if (e.key === "Escape") setEditing(false);
-              }}
-              data-testid="preset-edit-short"
-            />
-          </label>
-          <div className="preset-edit-actions">
-            <button className="primary small" onClick={save} data-testid="preset-edit-save">
-              {tr("Speichern")}
-            </button>
-            <button className="small" onClick={() => setEditing(false)}>
-              {tr("Abbrechen")}
-            </button>
-            {custom && (
-              <button
-                className="link-btn"
-                onClick={() => {
-                  update((o) => resetPresetText(o, id));
-                  setEditing(false);
-                }}
-                data-testid="preset-edit-reset"
-              >
-                {tr("Originaltext")}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </>
   );
 }
 

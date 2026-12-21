@@ -1,3 +1,4 @@
+import type { ProductCategoryId } from "../core/products";
 import { create } from "zustand";
 import { createProject } from "../core/project";
 import { withBuiltinMaterials } from "../core/materials";
@@ -75,6 +76,8 @@ export interface UiState {
   /** Projekt wurde über einen geteilten Link geöffnet */
   sharedView: boolean;
   cabinetPreset: string | null;
+  /** Category the "new part" dialog opens with; null = general parts */
+  newPartCategory: ProductCategoryId | null;
   /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
   sketchTool: SketchTool | null;
   /** Befestiger setzen: gewählter Typ (core/fasteners.ts), null = aus */
@@ -272,6 +275,7 @@ export const useStore = create<State>((set, get) => ({
     leftTab: "library",
     dialog: null,
     cabinetPreset: null,
+    newPartCategory: null,
     sketchTool: null,
     fastenerTool: null,
     sketchPlane: { kind: "floor", offset: 0 },

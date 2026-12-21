@@ -4,7 +4,7 @@ import { addCabinet, addFastener, addPanel, addSolid, changeFastener, createProj
 import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
-import { findProduct } from "../core/products";
+import { findProduct, productName } from "../core/products";
 import { rectInfo, toUV, type Sketch } from "../core/sketch";
 import { setPanelCut } from "../core/project";
 import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
@@ -17,8 +17,6 @@ import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutosave } from "../io/files";
 import { useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
-import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
-import { usePresetOverrides } from "../core/presetOverrides";
 import { getLang, persistLang, tr, type Lang } from "../core/i18n";
 
 const st = () => useStore.getState();
@@ -55,24 +53,19 @@ async function confirmDiscard(): Promise<boolean> {
 export const actions = {
   async newProject() {
     if (!(await confirmDiscard())) return;
-    // New projects plan against the body contour of the reference model; presets keep the nominal boxes
+    // New projects plan against the body contour of the reference model; generator concepts keep the nominal boxes
     const p = createProject();
     p.vehicle.bodyModel = "contour";
     st().replaceProject(p, null);
     clearAutosave();
   },
-  /** Loads a preset: asks first if something is built already; the previous state stays reachable with undo (Ctrl+Z). */
-  async loadPreset(id: PresetId) {
-    const label = usePresetOverrides.getState().overrides.texts[id]?.label ?? PRESETS.find((x) => x.id === id)!.label;
-    await actions.loadLayout(label, () => buildPresetProject(id, "day"));
-  },
-  /** Loads a generator concept (preset or composed layout), replacing the current build with undo. */
+  /** Loads a generator concept: asks first if something is built already; the previous build stays reachable with undo (Ctrl+Z). */
   async loadLayout(label: string, build: () => Project) {
     const prev = st().project;
     if (prev.nodes.length > 0 && !(await askConfirm(tr("„{0}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.", label)))) return;
     const ui = st().ui;
     const next = build();
-    // Saved versions are the user's alternatives: keep them, so a preset can be compared with them
+    // Saved versions are the user's alternatives: keep them, so a concept can be compared with them
     if (prev.versions?.length) next.versions = structuredClone(prev.versions);
     st().replaceProject(next, null);
     useStore.setState((s) => ({
@@ -215,7 +208,7 @@ export const actions = {
     if (!pr) return;
     let id = "";
     st().commit(tr("Bauteil einfügen"), (d) => {
-      id = addSolid(d, { name: `${pr.manufacturer} ${pr.model}`, size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
+      id = addSolid(d, { name: productName(pr), size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
     });
     if (id) st().select([id]);
   },

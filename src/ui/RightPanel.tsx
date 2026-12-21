@@ -16,7 +16,7 @@ import { NumberField, fmtNum } from "./NumberField";
 import { actions, isGenerated } from "./actions";
 import type { CollisionIssue, MotionResult } from "../core/analysis";
 import { descendantIds, indexNodes, transformToMatrix, worldMatrix } from "../core/transforms";
-import { findProduct } from "../core/products";
+import { findProduct, productLabel } from "../core/products";
 import { useDrawerTemplates } from "../core/drawerTemplates";
 import { MaterialPicker } from "./MaterialPicker";
 import { tr } from "../core/i18n";
@@ -30,7 +30,7 @@ function ProductInfo({ id, size }: { id: string; size: { x: number; y: number; z
     <div className="derived product-info" data-testid="product-info">
       <div className="kv">
         <b>
-          {tr("Kaufteil: {0} {1}", tr(pr.manufacturer), tr(pr.model))}
+          {tr("Kaufteil: {0}", productLabel(pr))}
         </b>
         <span className={`badge st-${pr.status}`}>{STATUS_TEXT[pr.status]}</span>
       </div>
