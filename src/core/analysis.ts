@@ -127,6 +127,8 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
     const groupLabel = top && top.id !== p.node.id ? tr(top.name) : label;
     const isMoving = p.bodyId !== p.topId && index.get(p.bodyId)?.type === "group";
     const isWindow = p.node.type === "part" && findProduct(p.node.productId)?.kind === "window";
+    // Solar modules stand on brackets on the outside of the roof on purpose
+    const isRoofModule = p.node.type === "part" && findProduct(p.node.productId)?.kind === "solar";
     for (const s of solids) {
       const sol = s.solid!;
       // Door leaves only matter along motion paths (a closed door stops a pull-out at the back)
@@ -148,7 +150,7 @@ export function analyzeStatic(project: Project, geom: VehicleGeometry): Collisio
         continue;
       }
       // Wall lining etc. rests on the sheet metal on purpose: touching is intended, only real penetration counts
-      const onBody = p.node.mount === "body" && sol.kind !== "layer";
+      const onBody = (p.node.mount === "body" || isRoofModule) && sol.kind !== "layer";
       if (onBody && (!r.intersects || r.depth <= 2)) continue;
       if (r.intersects) {
         issues.push({ key: `${p.node.id}|${sol.id}`, kind: "overlap", severity: "error", nodeId: p.node.id, otherSolidId: sol.id, depth: r.depth, message: tr("„{0}“ überschneidet sich um {1} mm mit {2}.{3}", label, fmt(r.depth), tr(sol.label), unc) });

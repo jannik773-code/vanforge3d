@@ -12,7 +12,9 @@ import { measurementsOf, need } from "../vehicle/resolve";
 /** Air between roof skin and module: cooling, and room for the brackets */
 export const ROOF_GAP = 50;
 const SPACING = 20;
-const MARGIN = 30;
+/** Distance to the edges of the roof: sideways and to the rear and front end of the cargo space */
+const MARGIN_X = 10;
+const MARGIN_Y = 30;
 const STEP = 20;
 /** Outside of the roof is at least this far above the inner height (sheet metal and bows) */
 const MIN_ROOF_BUILD = 40;
@@ -47,8 +49,8 @@ export interface RoofSpot {
  */
 export function roofSpots(project: Project, geom: VehicleGeometry, module: Vec3, count: number): RoofSpot[] {
   const z = outerRoofZ(project, geom) + ROOF_GAP;
-  const width = (geom.dims.roofW ?? geom.dims.W) - 2 * MARGIN;
-  const y1 = geom.dims.L - MARGIN;
+  const width = (geom.dims.roofW ?? geom.dims.W) - 2 * MARGIN_X;
+  const y1 = geom.dims.L - MARGIN_Y;
   const taken = worldBoxes(project, "day").concat(worldBoxes(project, "night")).filter((b) => b.max.z > z - ROOF_GAP);
   const long = Math.max(module.x, module.y);
   const short = Math.min(module.x, module.y);
@@ -63,7 +65,7 @@ export function roofSpots(project: Project, geom: VehicleGeometry, module: Vec3,
       const spots: RoofSpot[] = [];
       for (let c = 0; c < cols; c++) {
         const x = Math.round(left + c * (w + SPACING));
-        let y = MARGIN;
+        let y = MARGIN_Y;
         while (y + d <= y1) {
           const hit = taken.some((b) => b.min.x < x + w + SPACING && b.max.x > x - SPACING && b.min.y < y + d + SPACING && b.max.y > y - SPACING);
           if (hit) y += STEP;
