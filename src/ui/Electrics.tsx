@@ -1,14 +1,17 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { CHEMISTRY, DEFAULT_BOOSTER, DEFAULT_INVERTER, DEFAULT_SHORE, DEFAULT_SOLAR, SYSTEM_TEMPLATES, defaultSystem, electricsParts, safetyNotes, solarWp } from "../core/electrics";
+import { ROLE_LABEL, adoptPlaced, applyDevice, chosenDevices, deviceRows, piecesNeeded, placedTotals, productsForRole, suggestDevice, type DeviceRow, type ElectricProduct } from "../core/electricDevices";
 import { newId } from "../core/ids";
 import type { BatteryChemistry, CircuitOverride, ConsumerTime, ElectricSystem, PlanningData, PowerConsumer, SchematicLayout } from "../core/model";
 import { computePower, consumerTime, consumerWhPerDay, CONSUMER_TEMPLATES, defaultConsumers, SEASONS, SIM_START_HOUR, simulateBattery, TIME_LABEL, type PowerResult } from "../core/power";
 import { buildSchematic, cableText, fuseText, schematicMarkup, schematicSvg } from "../core/schematic";
 import { CABLE_SIZES, DEFAULT_AMBIENT_C, FUSES, MIN_AREA, type CableResult } from "../core/wiring";
+import { productFacts, productLabel } from "../core/products";
 import { tr } from "../core/i18n";
 import { exportFile } from "../io/files";
 import { electricsPdf } from "../io/pdf";
 import { useStore } from "../state/store";
+import { actions } from "./actions";
 import { NumberField, fmtNum } from "./NumberField";
 import { usePlanningCommit } from "./usePlanningCommit";
 
@@ -528,11 +531,102 @@ function FixedForm({ r, edit }: { r: PowerResult; edit: Edit }) {
   );
 }
 
+const ROW_STATUS: Record<DeviceRow["status"], { cls: string; text: string }> = {
+  ok: { cls: "st-ok", text: tr("im Van") },
+  unplaced: { cls: "st-open", text: tr("noch nicht im Van") },
+  differs: { cls: "st-warn", text: tr("weicht ab") },
+  extra: { cls: "st-warn", text: tr("nicht im Plan") },
+};
+
+/** Real devices for the plan: choose from the library, place them in the van, or take the placed ones over. */
+function DevicesPanel({ r, edit }: { r: PowerResult; edit: Edit }) {
+  const project = useStore((s) => s.project);
+  const s = r.settings.system!;
+  const rows = useMemo(() => deviceRows(project, s), [project, s]);
+  const { setSystem } = edit;
+  const missing = rows.flatMap((x) => (x.status === "unplaced" && x.chosen ? [{ productId: x.chosen.id, count: x.needed }] : []));
+  const open = rows.filter((x) => x.status === "unplaced" && !x.chosen);
+  const suggestions = open.map((x) => suggestDevice(x.role, s)).filter((p): p is ElectricProduct => !!p);
+  const totals = placedTotals(rows);
+  const option = (p: ElectricProduct) => {
+    const n = piecesNeeded(p, s);
+    return `${n > 1 ? `${n} × ` : ""}${productLabel(p)}`;
+  };
+  return (
+    <section className="el-devices" data-testid="el-devices">
+      <h4>{tr("Geräte im Van")}</h4>
+      <p className="hint">{tr("Wähle echte Geräte aus der Bibliothek. Ihre Werte übernimmt der Plan, und im Van zählen sie bei Gewicht und Kosten mit.")}</p>
+      <div className="el-device-list">
+        {rows.map((x) => (
+          <div key={x.role} className="el-device" data-testid={`el-device-${x.role}`}>
+            <div className="el-device-head">
+              <b>{ROLE_LABEL[x.role]}</b>
+              <span className={`el-status ${ROW_STATUS[x.status].cls}`}>{ROW_STATUS[x.status].text}</span>
+            </div>
+            {x.status !== "extra" && (
+              <select
+                value={x.chosen?.id ?? ""}
+                aria-label={ROLE_LABEL[x.role]}
+                data-testid={`el-pick-${x.role}`}
+                onChange={(ev) => {
+                  const p = productsForRole(x.role, s).find((q) => q.id === ev.target.value);
+                  if (p) setSystem((q) => applyDevice(q, p));
+                }}
+              >
+                {!x.chosen && <option value="">{tr("Eigene Werte – Gerät wählen …")}</option>}
+                {productsForRole(x.role, s).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {option(p)}
+                  </option>
+                ))}
+              </select>
+            )}
+            {x.chosen && <small className="hint">{productFacts(x.chosen)}</small>}
+            {(x.status === "differs" || x.status === "extra") && (
+              <small className="el-device-placed">{tr("Im Van: {0}", x.placed.map((d) => `${d.nodeIds.length} × ${productLabel(d.product)}`).join(", "))}</small>
+            )}
+            {x.status === "unplaced" && x.chosen && (
+              <button className="small" data-testid={`el-place-${x.role}`} onClick={() => actions.addProducts([{ productId: x.chosen!.id, count: x.needed }])}>
+                {x.needed > 1 ? tr("{0} Stück in den Van stellen", x.needed) : tr("In den Van stellen")}
+              </button>
+            )}
+            {(x.status === "differs" || x.status === "extra") && (
+              <button className="small" data-testid={`el-adopt-${x.role}`} onClick={() => setSystem((q) => adoptPlaced(q, x.placed))}>
+                {tr("Plan an den Van anpassen")}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="el-device-foot">
+        {suggestions.length > 0 && (
+          <button data-testid="el-suggest" onClick={() => setSystem((q) => suggestions.forEach((p) => applyDevice(q, p)))}>
+            {tr("Passende Geräte vorschlagen")}
+          </button>
+        )}
+        {missing.length > 1 && (
+          <button className="primary" data-testid="el-place-all" onClick={() => actions.addProducts(missing)}>
+            {tr("Alle fehlenden in den Van stellen")}
+          </button>
+        )}
+        {totals.kg > 0 && (
+          <span data-testid="el-device-totals">
+            {tr("Im Van: {0} kg, ca. {1} €", fmtNum(totals.kg, 1), n0(totals.eur))}
+            {totals.unpriced > 0 && ` ${tr("({0} ohne Preis)", totals.unpriced)}`}
+          </span>
+        )}
+      </div>
+      <p className="hint">{tr("Solarmodule, Kabel und Kleinteile sind hier noch nicht enthalten.")}</p>
+    </section>
+  );
+}
+
 function SystemView({ r, edit }: { r: PowerResult; edit: Edit }) {
   return (
     <div className="plan-grid">
       <div>{r.settings.kind === "fixed" ? <FixedForm r={r} edit={edit} /> : <StationForm r={r} edit={edit} />}</div>
       <div>
+        {r.settings.system && <DevicesPanel r={r} edit={edit} />}
         <h4>{tr("Prüfung")}</h4>
         <Issues r={r} />
         <SafetyBox r={r} />
@@ -590,7 +684,7 @@ function FuseSelect({ c, edit }: { c: CableResult; edit: Edit }) {
 
 function CablesView({ r, edit }: { r: PowerResult; edit: Edit }) {
   const fixed = !!r.electrics;
-  const parts = r.electrics ? electricsParts(r.electrics) : [];
+  const parts = r.electrics ? electricsParts(r.electrics, chosenDevices(r.electrics.system)) : [];
   const groups = [
     ["devices", tr("Geräte")],
     ["protection", tr("Schutz und Verteilung")],

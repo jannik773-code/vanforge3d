@@ -1,4 +1,5 @@
 import type { PartNode, Project, SceneNode } from "./model";
+import { chosenDevices } from "./electricDevices";
 import { electricsParts, safetyNotes } from "./electrics";
 import { computePower } from "./power";
 import { findProduct, productLabel } from "./products";
@@ -184,7 +185,7 @@ export function buildInstructions(project: Project): BuildStep[] {
       ],
       parts: [],
       hardware: [
-        ...(power.electrics ? electricsParts(power.electrics).filter((x) => x.group === "cables" && /mm²/.test(x.label)).map(({ label, qty }) => ({ label, qty })) : []),
+        ...(power.electrics ? electricsParts(power.electrics, chosenDevices(power.electrics.system)).filter((x) => x.group === "cables" && /mm²/.test(x.label)).map(({ label, qty }) => ({ label, qty })) : []),
         ...(power.electrics ? [] : [{ label: tr("Fahrzeugleitung FLRY (rot/schwarz) laut Liste"), qty: tr("{0} m gesamt", fmt(power.cables.reduce((s, c) => s + c.lengthM * 2, 0) + 2)) }]),
         { label: tr("Leerrohr/Wellrohr NW 10–17"), qty: tr("ca. 10 m") },
         { label: tr("Aderendhülsen, Kabelschuhe, Schrumpfschlauch"), qty: tr("1 Set") },
@@ -312,7 +313,7 @@ export function buildInstructions(project: Project): BuildStep[] {
         tr("Erst alles prüfen (Polarität, Durchgang), dann Hauptschalter ein. 230-V-Teil (Landstrom, FI/LS) nur von einer Elektrofachkraft anschließen lassen."),
       ],
       parts: [],
-      hardware: power.electrics ? electricsParts(power.electrics).filter((x) => x.group !== "cables").map(({ label, qty }) => ({ label, qty })) : [
+      hardware: power.electrics ? electricsParts(power.electrics, chosenDevices(power.electrics.system)).filter((x) => x.group !== "cables").map(({ label, qty }) => ({ label, qty })) : [
         { label: tr("Sicherungsverteiler (Flachsicherungen) + Hauptschalter"), qty: "1" },
         ...power.cables.filter((c) => c.fuseA > 0).map((c) => ({ label: tr("Flachsicherung {0} A – {1}", fmt(c.fuseA), tr(c.label)), qty: "1" })),
       ],

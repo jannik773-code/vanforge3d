@@ -1,4 +1,5 @@
 import type { VerificationStatus } from "./model";
+import { ELECTRIC_PRODUCTS, type ElectricData } from "./electricProducts";
 import { numberLocale, tr } from "./i18n";
 
 /**
@@ -7,10 +8,12 @@ import { numberLocale, tr } from "./i18n";
  * source, without handles or connection clearance. Plan ventilation clearances from the manual before installing.
  * Retrieved on 2026-12-08.
  *
+ * Batteries, inverters and chargers live in electricProducts.ts.
+ *
  * Adding a product: add an entry to PRODUCTS (order does not matter, the library sorts by category, kind and key figure).
  * Adding a kind: extend ProductKind and PRODUCT_KIND_LABEL and list it in one PRODUCT_CATEGORIES entry.
  */
-export type ProductKind = "fridge" | "power" | "vent" | "window" | "cooking" | "sink" | "water";
+export type ProductKind = "fridge" | "power" | "battery" | "inverter" | "charger" | "vent" | "window" | "cooking" | "sink" | "water";
 
 export interface ProductSpec {
   id: string;
@@ -25,7 +28,9 @@ export interface ProductSpec {
   /** Short description, e.g. volume or capacity */
   spec: string;
   /** Key figure of the kind (battery Wh, volume in l, …): shown first in lists and used for sorting */
-  key?: { value: number; unit: "Wh" | "l" | "W" | "mm" };
+  key?: { value: number; unit: "Wh" | "Ah" | "A" | "l" | "W" | "mm" };
+  /** Values for the electrics planner (batteries, inverters, chargers) */
+  electric?: ElectricData;
   source: string;
   sourceUrl: string;
   status: VerificationStatus;
@@ -250,11 +255,15 @@ export const PRODUCTS: ProductSpec[] = [
     priceEur: 12,
     color: "#7b7f86",
   },
+  ...ELECTRIC_PRODUCTS,
 ];
 
 export const PRODUCT_KIND_LABEL: Record<ProductKind, string> = {
   fridge: tr("Kühlbox"),
   power: tr("Powerstation"),
+  battery: tr("Batterie"),
+  inverter: tr("Wechselrichter"),
+  charger: tr("Laderegler & Ladegeräte"),
   vent: tr("Dachhaube"),
   window: tr("Fenster"),
   cooking: tr("Kochfeld"),
@@ -266,7 +275,7 @@ export type ProductCategoryId = "electrics" | "cooling" | "kitchen" | "water" | 
 
 /** Library categories in display order; every kind belongs to exactly one category. */
 export const PRODUCT_CATEGORIES: { id: ProductCategoryId; label: string; kinds: ProductKind[] }[] = [
-  { id: "electrics", label: tr("Elektrik"), kinds: ["power"] },
+  { id: "electrics", label: tr("Elektrik"), kinds: ["power", "battery", "inverter", "charger"] },
   { id: "cooling", label: tr("Kühlen"), kinds: ["fridge"] },
   { id: "kitchen", label: tr("Kochen & Spülen"), kinds: ["cooking", "sink"] },
   { id: "water", label: tr("Wasser"), kinds: ["water"] },
@@ -276,6 +285,9 @@ export const PRODUCT_CATEGORIES: { id: ProductCategoryId; label: string; kinds: 
 export function findProduct(id: string | undefined): ProductSpec | undefined {
   return id ? PRODUCTS.find((p) => p.id === id) : undefined;
 }
+
+/** Belongs to the electrics budget: power stations, batteries, inverters, chargers. */
+export const isElectricProduct = (p: ProductSpec) => PRODUCT_CATEGORIES.find((c) => c.id === "electrics")!.kinds.includes(p.kind);
 
 /** Generic products carry typical dimensions instead of one manufacturer's data. */
 export const isGenericProduct = (p: ProductSpec) => p.manufacturer === "";

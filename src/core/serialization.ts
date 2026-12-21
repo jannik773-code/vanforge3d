@@ -126,6 +126,7 @@ const electricSystem = z.object({
   shore: z.object({ chargerA: amount, hoursPerDay: amount.max(24) }).optional(),
   ambientC: z.number().min(0).max(65).optional(),
   bundled: z.boolean().optional(),
+  devices: z.object({ battery: z.string(), inverter: z.string(), mppt: z.string(), booster: z.string(), charger: z.string() }).partial().optional(),
   circuits: z.record(z.string(), z.object({ lengthM: amount.optional(), areaMm2: z.number().finite().positive().optional(), fuseA: amount.optional() })).optional(),
 });
 const schematicLayout = z.record(z.string(), z.object({ x: z.number().finite(), y: z.number().finite() }));

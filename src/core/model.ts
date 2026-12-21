@@ -399,6 +399,8 @@ export interface ElectricSystem {
   ambientC?: number;
   /** Several loaded circuits in one loom or conduit */
   bundled?: boolean;
+  /** Chosen library products by role, tells apart devices with the same values */
+  devices?: { [role in "battery" | "inverter" | "mppt" | "booster" | "charger"]?: string };
   /** Overrides by circuit id */
   circuits?: Record<string, CircuitOverride>;
 }

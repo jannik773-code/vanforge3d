@@ -1,4 +1,5 @@
 import type { BatteryChemistry, CircuitOverride, ElectricSystem, PowerConsumer } from "./model";
+import type { ElectricData } from "./electricProducts";
 import { numberLocale, tr } from "./i18n";
 import { fuseType, sizeCircuit, type CableResult, type CircuitInput, type FuseType } from "./wiring";
 
@@ -100,6 +101,9 @@ export const nominalVoltage = (s: ElectricSystem) => CHEMISTRY[s.battery.chemist
 export const batteryWh = (s: ElectricSystem) => s.battery.ah * s.battery.count * nominalVoltage(s);
 /** Voltage of the bus while charging, for the power of a charger given in A */
 export const chargeVoltage = (s: ElectricSystem) => 13.5 * factor(s);
+
+/** Devices of the plan that can be chosen from the parts library */
+export type DeviceRole = ElectricData["role"];
 
 export type ElectricLevel = "err" | "warn";
 export interface ElectricIssue {
@@ -270,23 +274,24 @@ export interface ElectricPart {
   qty: string;
 }
 
-/** Shopping list of the fixed installation (electrical material only, without the appliances). */
-export function electricsParts(r: ElectricsResult): ElectricPart[] {
+/** Shopping list of the fixed installation (electrical material only, without the appliances); chosen products by name. */
+export function electricsParts(r: ElectricsResult, chosen: Partial<Record<DeviceRole, { label: string; pieces: number }>> = {}): ElectricPart[] {
   const s = r.system;
   const chem = CHEMISTRY[s.battery.chemistry];
   const out: ElectricPart[] = [];
   const push = (group: ElectricPart["group"], label: string, qty: string | number = 1) => void out.push({ group, label, qty: String(qty) });
 
-  push("devices", tr("Batterie {0}, {1} V, {2} Ah", chem.label, s.systemVoltage, n1(s.battery.ah)), s.battery.count);
-  if (s.inverter) push("devices", s.inverter.combi ? tr("Wechselrichter/Ladegerät {0} V, {1} W, reiner Sinus", s.systemVoltage, n1(s.inverter.watts)) : tr("Wechselrichter {0} V, {1} W, reiner Sinus", s.systemVoltage, n1(s.inverter.watts)));
+  const device = (role: DeviceRole, label: string, qty = 1) => push("devices", chosen[role]?.label ?? label, chosen[role]?.pieces ?? qty);
+  device("battery", tr("Batterie {0}, {1} V, {2} Ah", chem.label, s.systemVoltage, n1(s.battery.ah)), s.battery.count);
+  if (s.inverter) device("inverter", s.inverter.combi ? tr("Wechselrichter/Ladegerät {0} V, {1} W, reiner Sinus", s.systemVoltage, n1(s.inverter.watts)) : tr("Wechselrichter {0} V, {1} W, reiner Sinus", s.systemVoltage, n1(s.inverter.watts)));
   if (s.solar && solarWp(s) > 0) {
     push("devices", tr("Solarmodul {0} Wp", n1(s.solar.moduleWp)), s.solar.series * s.solar.parallel);
-    push("devices", tr("MPPT-Laderegler {0} V / {1} A", n1(s.solar.mpptMaxV), n1(s.solar.mpptMaxA)));
+    device("mppt", tr("MPPT-Laderegler {0} V / {1} A", n1(s.solar.mpptMaxV), n1(s.solar.mpptMaxA)));
   }
-  if (s.booster && s.booster.amps > 0) push("devices", tr("Ladebooster 12 → {0} V, {1} A", s.systemVoltage, n1(s.booster.amps)));
+  if (s.booster && s.booster.amps > 0) device("booster", tr("Ladebooster 12 → {0} V, {1} A", s.systemVoltage, n1(s.booster.amps)));
   if (s.shore) {
     push("devices", tr("CEE-Einspeisesteckdose (außen)"));
-    if (!s.inverter?.combi && s.shore.chargerA > 0) push("devices", tr("Landstrom-Ladegerät {0} V, {1} A", s.systemVoltage, n1(s.shore.chargerA)));
+    if (!s.inverter?.combi && s.shore.chargerA > 0) device("charger", tr("Landstrom-Ladegerät {0} V, {1} A", s.systemVoltage, n1(s.shore.chargerA)));
   }
   if (s.systemVoltage === 24 && r.dc12A > 0) push("devices", tr("Wandler 24 → 12 V, mindestens {0} A", Math.ceil(r.dc12A)));
   push("devices", tr("Batteriecomputer mit Shunt, mindestens {0} A", Math.ceil(Math.max(r.dischargeA, r.chargeA) / 50) * 50));

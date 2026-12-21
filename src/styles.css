@@ -837,6 +837,18 @@ button.link:hover { text-decoration: underline; }
 .el-card header { margin-bottom: 4px; }
 .el-card.off header { margin: 0; }
 .el-card .field-input input { width: 70px; }
+.el-devices { margin-bottom: 14px; }
+.el-devices h4 { margin-top: 0; }
+.el-device-list { border: 1px solid var(--line); border-radius: 10px; }
+.el-device { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 9px 12px; }
+.el-device + .el-device { border-top: 1px solid var(--line); }
+.el-device select { width: 100%; min-width: 0; }
+.el-device-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
+.el-device-placed { color: var(--warn); }
+.el-status { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.el-status.st-ok { color: var(--ok); }
+.el-status.st-warn { color: var(--warn); }
+.el-device-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; }
 .el-safety { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 10px; font-size: 12.5px; line-height: 1.45; }
 .el-safety p { margin: 4px 0; }
 .el-safety ul { margin: 6px 0 0; padding-left: 18px; }

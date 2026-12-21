@@ -29,6 +29,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   set battery bank (LiFePO₄/AGM/gel, 12 or 24 V), inverter or combi, solar array with MPPT controller, DC-DC charger
   and shore power, or start from one of three templates. VanForge calculates current, cable cross-section, fuse and
   voltage drop of every circuit, warns about unsafe manual choices and mismatched devices, and lists the parts to buy.
+- **Batteries, inverters and chargers as parts.** 24 devices with manufacturer data in the library, recognisable in 3D.
+  Planning → Electrics → System links them to the plan: choose or let VanForge suggest a device, put it in the van, or
+  adapt the plan to what is already there. Devices in the van count towards weight, axle loads and cost.
 - **Circuit diagram**, drawn from the calculated circuits: click a cable or device to change length, cross-section and
   fuse, drag symbols to rearrange them, export as PDF (with cable list, parts and safety rules) or SVG.
 - **Refined power calculator:** battery level over a week hour by hour, comparison of the seasons, charging sources

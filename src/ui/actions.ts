@@ -4,6 +4,7 @@ import { addCabinet, addFastener, addPanel, addSolid, changeFastener, createProj
 import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
+import { freeFloorSpot } from "../core/freeSpot";
 import { findProduct, productName } from "../core/products";
 import { rectInfo, toUV, type Sketch } from "../core/sketch";
 import { setPanelCut } from "../core/project";
@@ -211,6 +212,22 @@ export const actions = {
       id = addSolid(d, { name: productName(pr), size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
     });
     if (id) st().select([id]);
+  },
+  /** Puts several bought parts into the cargo space as one undo step, each on a free spot of the floor. */
+  addProducts(items: { productId: string; count: number }[]) {
+    const vehicle = vehicleNow();
+    if (!vehicle) return;
+    const ids: string[] = [];
+    st().commit(tr("Geräte einbauen"), (d) => {
+      for (const { productId, count } of items) {
+        const pr = findProduct(productId);
+        if (!pr) continue;
+        for (let i = 0; i < count; i++) ids.push(addSolid(d, { name: productName(pr), size: { ...pr.size }, position: freeFloorSpot(d, vehicle.geometry, pr.size), materialId: "plastic", productId: pr.id }).id);
+      }
+    });
+    if (!ids.length) return;
+    st().select(ids);
+    st().toast("success", ids.length === 1 ? tr("Gerät in den Laderaum gestellt. Zieh es in der 3D-Ansicht an seinen Platz.") : tr("{0} Geräte in den Laderaum gestellt. Zieh sie in der 3D-Ansicht an ihren Platz.", ids.length));
   },
   /** Measuring tool ("Zollstock") on/off; switches the drawing and fastener tools off. Finished lines stay. */
   setMeasureMode(on: boolean) {

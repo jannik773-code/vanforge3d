@@ -190,6 +190,9 @@ function score(it: InventoryItem, f: FreeBox, size: [number, number, number], fl
 }
 
 /** Packs the inventory into the reachable storage of the build. */
+/** A built-in battery replaces the portable power station of the packing list. */
+const suppliesItem = (kind: string | undefined, wanted: string) => kind === wanted || (wanted === "power" && kind === "battery");
+
 export function planInventory(items: readonly InventoryItem[], storage: StorageAnalysis, project: Project): InventoryPlan {
   const active = items.filter((i) => i.enabled !== false);
   const compById = new Map(storage.compartments.map((c) => [c.id, c]));
@@ -223,7 +226,7 @@ export function planInventory(items: readonly InventoryItem[], storage: StorageA
   for (const { it, piece } of pieces) {
     const base = { itemId: it.id, piece, name: it.name };
     if (it.productKind) {
-      const prod = products.find((b) => !usedProducts.has(b.node.id) && findProduct(b.node.productId)?.kind === it.productKind);
+      const prod = products.find((b) => !usedProducts.has(b.node.id) && suppliesItem(findProduct(b.node.productId)?.kind, it.productKind!));
       if (prod) {
         usedProducts.add(prod.node.id);
         const top = index.get(prod.topId);

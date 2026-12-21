@@ -21,6 +21,16 @@ test("EL1: fixed installation with circuit diagram", async ({ page }) => {
 
   await page.getByTestId("el-view-system").click();
   await page.getByTestId("el-template-allround").click();
+  await page.getByTestId("el-suggest").click();
+  await expect(page.getByTestId("el-pick-inverter")).toHaveValue("victron-inverter-smart-12-2000");
+  await page.getByTestId("el-place-all").click();
+  await expect(page.getByTestId("el-device-battery")).toContainText("im Van");
+  await expect(page.getByTestId("el-device-totals")).toContainText("37,4 kg");
+  // A different choice no longer fits the van; adapting the plan brings it back
+  await page.getByTestId("el-pick-inverter").selectOption("victron-multiplus-12-1600");
+  await expect(page.getByTestId("el-device-inverter")).toContainText("weicht ab");
+  await page.getByTestId("el-adopt-inverter").click();
+  await expect(page.getByTestId("el-pick-inverter")).toHaveValue("victron-inverter-smart-12-2000");
   await page.screenshot({ path: "docs/images/electrics-system.png" });
 
   await page.getByTestId("el-view-diagram").click();

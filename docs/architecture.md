@@ -81,6 +81,8 @@ docs/          Documentation; docs/images holds screenshots written by the e2e t
   flat walls: keep them in sync.
 - New project-file fields must be **optional** so older files stay valid without a schema bump. A breaking change needs
   a new schema version and a migration in `serialization.ts`.
+- Devices: `core/electricProducts.ts` holds the products with their electrical values (`ProductSpec.electric`),
+  `core/electricDevices.ts` compares plan and van. The link follows from the values; `system.devices` only settles ties.
 - The circuit diagram is derived from `computeElectrics()`; it never holds data of its own except symbol positions.
   Cable and fuse rules live only in `core/wiring.ts`: current × 1.25 ≤ fuse ≤ ampacity. Manual choices are checked and
   reported, never corrected silently. Name the source when a guide value changes.

@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
+import { DeviceDetails } from "./DeviceDetails";
 import { findProduct } from "../core/products";
 import { useRenderInfo } from "./render/quality";
 import { familyOf, grainAxis, lookOf, makeBoxGeometry, makeCutGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
@@ -135,7 +136,7 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
       </WindowModel>
     );
   }
-  return (
+  const mesh = (
     <mesh position={meshPos} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
       <meshStandardMaterial
         key={map ? "tex" : "plain"}
@@ -151,6 +152,13 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
       />
       {(selected || collided || !high) && <Edges color={selected ? "#2f7dff" : collided ? "#d92d33" : edgeColor(look)} threshold={10} />}
     </mesh>
+  );
+  if (!product?.electric) return mesh;
+  return (
+    <>
+      {mesh}
+      <DeviceDetails product={product} size={node.size} />
+    </>
   );
 });
 

@@ -5,6 +5,7 @@ import type { BuildStep, HardwareRow } from "../core/instructions";
 import { explodedDrawing, furnitureAssemblies, partsTable, stageDrawing, type IsoDrawing } from "../core/assembly";
 import type { Project } from "../core/model";
 import { electricsParts, safetyNotes } from "../core/electrics";
+import { chosenDevices } from "../core/electricDevices";
 import type { PowerResult } from "../core/power";
 import { cableText, fuseText } from "../core/schematic";
 import type { RegCheck } from "../core/registration";
@@ -361,7 +362,7 @@ export function electricsPdf(d: ElectricsPdfInput): Blob {
   }
   if (d.power.electrics) {
     w.h2(tr("Teileliste"));
-    w.table([tr("Teil"), tr("Menge")], electricsParts(d.power.electrics).map((x) => [x.label, x.qty]), [5, 1]);
+    w.table([tr("Teil"), tr("Menge")], electricsParts(d.power.electrics, chosenDevices(d.power.electrics.system)).map((x) => [x.label, x.qty]), [5, 1]);
     w.h2(tr("Sicherheitsregeln"));
     for (const t of safetyNotes(d.power.electrics.system)) w.p(t, { bullet: true });
   }
