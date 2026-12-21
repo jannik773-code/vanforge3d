@@ -2906,7 +2906,7 @@ export const EN: Record<string, string> = {
   "Größe cm": "Height cm",
   "{0}: {1} cm Liegelänge (Generator)": "{0}: {1} cm lying length (generator)",
   "Schulterhöhe cm": "Shoulder height cm",
-  "Körpergröße, Personenzahl und Hund stellst du im Generator ein.": "Body height, number of people and dog are set in the generator.",
+  "Körpergröße und Personenzahl sowie Name und Größe des Hundes stellst du im Generator ein.": "Body height, number of people and the dog's name and size are set in the generator.",
   "Alltagstest: Tag, Nacht, Kochen und Hund mit maßstäblichen Figuren durchspielen und prüfen": "Everyday test: play through day, night, cooking and dog with scale figures and check them",
   // Layout composer (examples/composer.ts)
   "Rückwand Unterbau": "Frame back wall",

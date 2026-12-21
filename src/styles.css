@@ -665,6 +665,8 @@ input.text.wide { flex: 1; min-width: 260px; }
 .ev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-items: end; margin-top: 6px; }
 .ev-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .ev-grid input { width: 100%; }
+.ev-grid label.gen-check { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 6px; }
+.ev-grid label.gen-check input { width: auto; }
 .figure-label { background: rgba(31, 39, 51, .78); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
 
 /* AI build advisor: proposal card in the chat, preview bar over the viewport */
