@@ -1,4 +1,5 @@
 import type { PartNode, Project, SceneNode } from "./model";
+import { electricsParts, safetyNotes } from "./electrics";
 import { computePower } from "./power";
 import { findProduct } from "./products";
 import { FINISH_LABEL, findFastener } from "./fasteners";
@@ -175,11 +176,16 @@ export function buildInstructions(project: Project): BuildStep[] {
       text: [
         tr("Leitungswege festlegen und Leerrohre/Wellrohr verlegen, damit später nachgezogen werden kann."),
         tr("Durchführungen durch Blech immer mit Kantenschutz bzw. Kabeltülle. Leitungen alle 30 cm befestigen."),
-        ...power.cables.map((c) => tr("{0}: {1} mm², Sicherung {2} A ({3} A, {4} m einfach).", tr(c.label), fmt(c.areaMm2), fmt(c.fuseA), fmt(c.currentA), fmt(c.lengthM))),
+        ...power.cables.map((c) =>
+          c.fuseA
+            ? tr("{0}: {1} mm², Sicherung {2} A ({3} A, {4} m einfach).", tr(c.label), `${c.parallel > 1 ? `${c.parallel} × ` : ""}${fmt(c.areaMm2)}`, `${c.parallel > 1 ? `${c.parallel} × ` : ""}${fmt(c.fuseA)}`, fmt(c.currentA), fmt(c.lengthM))
+            : tr("{0}: {1} mm² ({2} A, {3} m einfach).", tr(c.label), fmt(c.areaMm2), fmt(c.currentA), fmt(c.lengthM)),
+        ),
       ],
       parts: [],
       hardware: [
-        { label: tr("Fahrzeugleitung FLRY (rot/schwarz) laut Liste"), qty: tr("{0} m gesamt", fmt(power.cables.reduce((s, c) => s + c.lengthM * 2, 0) + 2)) },
+        ...(power.electrics ? electricsParts(power.electrics).filter((x) => x.group === "cables" && /mm²/.test(x.label)).map(({ label, qty }) => ({ label, qty })) : []),
+        ...(power.electrics ? [] : [{ label: tr("Fahrzeugleitung FLRY (rot/schwarz) laut Liste"), qty: tr("{0} m gesamt", fmt(power.cables.reduce((s, c) => s + c.lengthM * 2, 0) + 2)) }]),
         { label: tr("Leerrohr/Wellrohr NW 10–17"), qty: tr("ca. 10 m") },
         { label: tr("Aderendhülsen, Kabelschuhe, Schrumpfschlauch"), qty: tr("1 Set") },
       ],
@@ -301,11 +307,12 @@ export function buildInstructions(project: Project): BuildStep[] {
       phase: "Elektrik",
       text: [
         tr("12-V-Sicherungsverteiler und Hauptschalter montieren, Verbraucher einzeln absichern (Sicherungen laut Leitungsliste)."),
-        tr("Powerstation: {0}. Steckverbindung (XT60/Anderson) so legen, dass die Powerstation zum Entnehmen nur abgesteckt wird.", power.settings.batterySource),
+        ...(power.electrics ? safetyNotes(power.electrics.system) : []),
+        power.electrics ? tr("Batterie zuletzt anschließen: bei gezogener Hauptsicherung erst Plus, dann Minus, danach die Hauptsicherung einsetzen. Schaltplan: Planung → Elektrik.") : tr("Powerstation: {0}. Steckverbindung (XT60/Anderson) so legen, dass die Powerstation zum Entnehmen nur abgesteckt wird.", power.settings.batterySource),
         tr("Erst alles prüfen (Polarität, Durchgang), dann Hauptschalter ein. 230-V-Teil (Landstrom, FI/LS) nur von einer Elektrofachkraft anschließen lassen."),
       ],
       parts: [],
-      hardware: [
+      hardware: power.electrics ? electricsParts(power.electrics).filter((x) => x.group !== "cables").map(({ label, qty }) => ({ label, qty })) : [
         { label: tr("Sicherungsverteiler (Flachsicherungen) + Hauptschalter"), qty: "1" },
         ...power.cables.filter((c) => c.fuseA > 0).map((c) => ({ label: tr("Flachsicherung {0} A – {1}", fmt(c.fuseA), tr(c.label)), qty: "1" })),
       ],

@@ -358,9 +358,63 @@ export interface PowerConsumer {
   /** einfache Leitungslänge Verteiler → Verbraucher in m (nur 12 V) */
   cableM: number;
   enabled: boolean;
+  /** When the device usually runs (battery simulation); missing = derived from the hours */
+  time?: ConsumerTime;
 }
 
+export type ConsumerTime = "always" | "day" | "evening" | "night" | "meals";
+
+export type BatteryChemistry = "lifepo4" | "agm" | "gel";
+
+/** Manual choice for one circuit of the fixed installation; missing values are calculated. */
+export interface CircuitOverride {
+  lengthM?: number;
+  areaMm2?: number;
+  fuseA?: number;
+}
+
+/** Fixed electrical installation (core/electrics.ts). Every part is optional equipment except the battery. */
+export interface ElectricSystem {
+  systemVoltage: 12 | 24;
+  battery: {
+    chemistry: BatteryChemistry;
+    /** Capacity of one battery (at system voltage) */
+    ah: number;
+    /** Equal batteries in parallel */
+    count: number;
+    /** Continuous discharge limit of one battery (BMS); missing = guide value of the chemistry */
+    maxDischargeA?: number;
+    /** Charge limit of one battery; missing = guide value of the chemistry */
+    maxChargeA?: number;
+  };
+  /** 230 V inverter; `combi` = inverter/charger with built-in transfer switch */
+  inverter?: { watts: number; combi: boolean; idleW: number; hoursOn: number };
+  /** Solar array and MPPT controller; module data from the label on its back */
+  solar?: { moduleWp: number; vocV: number; iscA: number; series: number; parallel: number; mpptMaxV: number; mpptMaxA: number };
+  /** DC-DC charger from the starter battery */
+  booster?: { amps: number; hoursPerDay: number };
+  /** Shore power inlet with charger */
+  shore?: { chargerA: number; hoursPerDay: number };
+  /** Summer heat behind the lining: ambient temperature for the ampacity */
+  ambientC?: number;
+  /** Several loaded circuits in one loom or conduit */
+  bundled?: boolean;
+  /** Overrides by circuit id */
+  circuits?: Record<string, CircuitOverride>;
+}
+
+/** Moved symbols of the circuit diagram, by symbol id */
+export type SchematicLayout = Record<string, { x: number; y: number }>;
+
 export interface PowerSettings {
+  /** "station" (default) = portable power station, "fixed" = built-in battery system */
+  kind?: "station" | "fixed";
+  system?: ElectricSystem;
+  layout?: { station?: SchematicLayout; fixed?: SchematicLayout };
+  /** Days the battery should last without the vehicle being charged by shore power (recommendation) */
+  targetDays?: number;
+  /** Solar losses by partial shade in % (awning, trees, roof rack) */
+  shadePct?: number;
   batteryWh?: number;
   inverterW?: number;
   /** nutzbarer Anteil der Batterie in % */

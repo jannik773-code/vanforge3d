@@ -108,7 +108,27 @@ const consumer = z.object({
   voltage: z.union([z.literal(12), z.literal(230)]),
   cableM: z.number().min(0),
   enabled: z.boolean(),
+  time: z.enum(["always", "day", "evening", "night", "meals"]).optional(),
 });
+const amount = z.number().finite().min(0);
+const electricSystem = z.object({
+  systemVoltage: z.union([z.literal(12), z.literal(24)]),
+  battery: z.object({
+    chemistry: z.enum(["lifepo4", "agm", "gel"]),
+    ah: z.number().finite().positive(),
+    count: z.number().int().min(1).max(16),
+    maxDischargeA: z.number().finite().positive().optional(),
+    maxChargeA: z.number().finite().positive().optional(),
+  }),
+  inverter: z.object({ watts: amount, combi: z.boolean(), idleW: amount, hoursOn: amount.max(24) }).optional(),
+  solar: z.object({ moduleWp: amount, vocV: amount, iscA: amount, series: z.number().int().min(1).max(10), parallel: z.number().int().min(1).max(10), mpptMaxV: amount, mpptMaxA: amount }).optional(),
+  booster: z.object({ amps: amount, hoursPerDay: amount.max(24) }).optional(),
+  shore: z.object({ chargerA: amount, hoursPerDay: amount.max(24) }).optional(),
+  ambientC: z.number().min(0).max(65).optional(),
+  bundled: z.boolean().optional(),
+  circuits: z.record(z.string(), z.object({ lengthM: amount.optional(), areaMm2: z.number().finite().positive().optional(), fuseA: amount.optional() })).optional(),
+});
+const schematicLayout = z.record(z.string(), z.object({ x: z.number().finite(), y: z.number().finite() }));
 const costEntry = z.object({
   id: z.string(),
   label: z.string(),
@@ -144,6 +164,11 @@ const planningSchema = z.object({
     .optional(),
   power: z
     .object({
+      kind: z.enum(["station", "fixed"]).optional(),
+      system: electricSystem.optional(),
+      layout: z.object({ station: schematicLayout.optional(), fixed: schematicLayout.optional() }).optional(),
+      targetDays: z.number().min(0).max(60).optional(),
+      shadePct: z.number().min(0).max(100).optional(),
       batteryWh: z.number().min(0).optional(),
       inverterW: z.number().min(0).optional(),
       usablePct: z.number().min(0).max(100).optional(),

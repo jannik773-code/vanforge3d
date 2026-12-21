@@ -804,3 +804,56 @@ input.text.wide { flex: 1; min-width: 260px; }
 .iso-balloon text { font-family: inherit; fill: #1f2329; }
 .sheet-offcut { fill: none; stroke: #6b7280; stroke-dasharray: 12 8; stroke-width: 3; }
 .sheet-offcut-text { fill: #6b7280; font-size: 30px; }
+
+/* ------------------------------------------------ electrics (planning) */
+.el-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.el-head .seg-ctl { margin-bottom: 6px; }
+.el-head .seg-ctl button { border: 0; background: transparent; border-radius: 7px; padding: 5px 12px; color: var(--muted); }
+.el-head .seg-ctl button.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(16,24,40,.16); }
+.el-views { border-bottom: 0; padding: 0; flex: 1; max-width: 620px; }
+.table-scroll { overflow-x: auto; }
+.consumers select, .cables select { max-width: 150px; }
+.cables .field { margin: 0; justify-content: flex-end; }
+.cables .field-input input { width: 52px; }
+.cables .field-input .unit { width: auto; }
+.cables tr.problem td:first-child { box-shadow: inset 3px 0 0 var(--err); }
+table.bom tr.selected td { background: var(--accent-soft); }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); text-align: left; cursor: pointer; }
+button.link:hover { text-decoration: underline; }
+.soc-chart { margin: 0 0 10px; }
+.soc-chart figcaption { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+.soc-chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.soc-chart p { margin: 2px 0 0; }
+.soc-grid { stroke: var(--line); stroke-width: 1; }
+.soc-tick { font-size: 10px; fill: var(--muted); }
+.soc-area { fill: var(--accent); opacity: .12; }
+.soc-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.soc-cross { stroke: var(--muted); stroke-width: 1; }
+.soc-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.el-templates { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.el-templates .lib-item { margin: 0; justify-content: flex-start; }
+.el-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
+.el-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.el-card.off { background: var(--panel2); color: var(--muted); }
+.el-card header { margin-bottom: 4px; }
+.el-card.off header { margin: 0; }
+.el-card .field-input input { width: 70px; }
+.el-safety { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 10px; font-size: 12.5px; line-height: 1.45; }
+.el-safety p { margin: 4px 0; }
+.el-safety ul { margin: 6px 0 0; padding-left: 18px; }
+.el-safety li { margin: 3px 0; }
+.el-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+.el-diagram .grow { flex: 1; }
+.el-split { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; }
+.el-sheet { overflow: auto; max-height: calc(88vh - 210px); min-height: 320px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.el-sheet svg { display: block; height: auto; font-family: Helvetica, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+.el-sheet [data-circuit] { cursor: pointer; }
+.el-sheet [data-movable] { cursor: grab; touch-action: none; }
+.el-inspector { min-width: 0; }
+.el-inspector h4 { margin-top: 0; }
+.el-disclaimer { margin-top: 12px; font-size: 12px; line-height: 1.4; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
+@media (max-width: 900px) {
+  .el-split { grid-template-columns: 1fr; }
+  .el-sheet { max-height: 60vh; }
+  .el-views button { white-space: nowrap; }
+}

@@ -3,8 +3,10 @@ import { computeCutPlan, cutPlanToCsv, cutTemplates, resolveCut, type CutGroup }
 import { armaflexUsage } from "../core/insulation";
 import { cutSvgPath, rotateCut90, templatesToDxf, templatesToSvg } from "../core/panelCut";
 import { buildInstructions } from "../core/instructions";
-import type { LoadItem, PlanningData, PowerConsumer, Project } from "../core/model";
-import { computePower, consumerWhPerDay, defaultConsumers, SEASONS } from "../core/power";
+import type { LoadItem, PlanningData } from "../core/model";
+import { computePower } from "../core/power";
+import { ElectricsTab } from "./Electrics";
+import { usePlanningCommit } from "./usePlanningCommit";
 import { computeRegistration, type RegCheck } from "../core/registration";
 import { encodeShare, extractShareCode, decodeShare, shareUrl } from "../core/share";
 import { applyMaterialSwap, computeWeight, defaultLoads, lateralBalance, savingIdeas, WEIGHT_DEFAULTS, type Level, type WeightResult } from "../core/weight";
@@ -29,15 +31,6 @@ export const ONLINE_URL = "https://claude.ai/artifact/M34FZjXJcAABagSSQhbShh";
 
 const n0 = (v: number) => fmtNum(Math.round(v), 0);
 const LEVEL_TEXT: Record<Level, string> = { ok: tr("im Rahmen"), warn: "knapp", err: tr("überschritten"), unknown: "unbekannt" };
-
-function usePlanningCommit() {
-  const commit = useStore((s) => s.commit);
-  return (label: string, fn: (pl: PlanningData, d: Project) => void) =>
-    commit(label, (d) => {
-      d.planning ??= {};
-      fn(d.planning, d);
-    });
-}
 
 /* ---------------- Gewicht ---------------- */
 
@@ -273,163 +266,6 @@ function WeightTab() {
           <button onClick={() => setW({ loads: defaultLoads() })}>{tr("Standard")}</button>
         </div>
         <p className="hint">{tr("Lage: Abstand ab hinterer Ladekante. Hinterachse bei {0} mm (Radkastenmitte, GESCHÄTZT), Vorderachse bei {1} mm, Beifahrersitz ca. {2} mm.", n0(w.rearAxleY), n0(w.frontAxleY), n0(2417))}</p>
-      </div>
-    </div>
-  );
-}
-
-/* ---------------- Strom ---------------- */
-
-function PowerTab() {
-  const project = useStore((s) => s.project);
-  const pc = usePlanningCommit();
-  const r = useMemo(() => computePower(project), [project]);
-  const s = r.settings;
-  const setP = (patch: Partial<NonNullable<PlanningData["power"]>>) => pc(tr("Strom"), (pl) => void (pl.power = { ...(pl.power ?? {}), ...patch }));
-  const setC = (fn: (c: PowerConsumer[]) => void) =>
-    pc(tr("Verbraucher"), (pl) => {
-      pl.power ??= {};
-      const list = structuredClone(pl.power.consumers ?? defaultConsumers());
-      fn(list);
-      pl.power.consumers = list;
-    });
-  const autonomy = Number.isFinite(r.autonomyDays) ? tr("{0} Tage", fmtNum(r.autonomyDays, 1)) : "unbegrenzt";
-  const level: Level = r.issues.some((i) => i.level === "err") ? "err" : r.issues.some((i) => i.level === "warn") ? "warn" : "ok";
-  return (
-    <div className="plan-grid">
-      <div>
-        <div className="big-figures">
-          <div className={`fig-card lvl-${level}`} data-testid="power-autonomy">
-            <small>{tr("Autarkie mit Solar ({0} h Sonne)", fmtNum(s.sunHours, 1))}</small>
-            <b>{autonomy}</b>
-            <small>{tr("ohne Nachladen {0} Tage", fmtNum(r.autonomyDaysNoCharge, 1))}</small>
-          </div>
-          <div className="fig-card">
-            <small>{tr("Bedarf pro Tag")}</small>
-            <b>{tr("{0} Wh", n0(r.dailyWh))}</b>
-            <small>
-              {tr("12 V {0} Wh · 230 V {1} Wh · Solar +{2} Wh", n0(r.daily12Wh), n0(r.daily230Wh), n0(r.solarWhPerDay))}
-            </small>
-          </div>
-        </div>
-        <div className="stack-bar" title={tr("Anteil am Tagesbedarf")}>
-          {s.consumers
-            .filter((c) => c.enabled && consumerWhPerDay(c) > 0)
-            .map((c, i) => (
-              <div key={c.id} style={{ flex: consumerWhPerDay(c) }} className={`seg seg-${i % 6}`} title={`${tr(c.label)}: ${n0(consumerWhPerDay(c))} Wh`}>
-                <span>{c.label.split(" (")[0]}</span>
-              </div>
-            ))}
-        </div>
-        {r.issues.map((i) => (
-          <div key={i.text} className={`issue ${i.level === "err" ? "error" : i.level === "warn" ? "warning" : "ok"}`}>
-            {i.text}
-          </div>
-        ))}
-        <h4>{tr("Verbraucher")}</h4>
-        <table className="bom compact consumers">
-          <thead>
-            <tr>
-              <th />
-              <th>{tr("Gerät")}</th>
-              <th className="num">{tr("Watt")}</th>
-              <th className="num">h/Tag</th>
-              <th className="num">{tr("Takt %")}</th>
-              <th>{tr("Spannung")}</th>
-              <th className="num">{tr("Leitung m")}</th>
-              <th className="num">Wh/Tag</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {s.consumers.map((c, i) => (
-              <tr key={c.id} className={c.enabled ? "" : "muted"}>
-                <td>
-                  <input type="checkbox" checked={c.enabled} onChange={() => setC((l) => void (l[i]!.enabled = !l[i]!.enabled))} />
-                </td>
-                <td>
-                  <input className="text" value={tr(c.label)} onChange={(e) => setC((l) => void (l[i]!.label = e.target.value))} />
-                </td>
-                <td>
-                  <NumberField label="" unit="" value={c.watts} min={0} onCommit={(v) => setC((l) => void (l[i]!.watts = v))} />
-                </td>
-                <td>
-                  <NumberField label="" unit="" value={c.hoursPerDay} min={0} max={24} onCommit={(v) => setC((l) => void (l[i]!.hoursPerDay = v))} />
-                </td>
-                <td>
-                  <NumberField label="" unit="" value={Math.round(c.duty * 100)} min={0} max={100} onCommit={(v) => setC((l) => void (l[i]!.duty = v / 100))} />
-                </td>
-                <td>
-                  <select value={c.voltage} onChange={(e) => setC((l) => void (l[i]!.voltage = Number(e.target.value) as 12 | 230))}>
-                    <option value={12}>12 V</option>
-                    <option value={230}>230 V</option>
-                  </select>
-                </td>
-                <td>{c.voltage === 12 ? <NumberField label="" unit="" value={c.cableM} min={0} onCommit={(v) => setC((l) => void (l[i]!.cableM = v))} /> : <span className="hint">{tr("Steckdose")}</span>}</td>
-                <td className="num">{n0(consumerWhPerDay(c))}</td>
-                <td>
-                  <button className="icon" title={tr("Entfernen")} onClick={() => setC((l) => void l.splice(i, 1))}>
-                    ✕
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="row-btns">
-          <button onClick={() => setC((l) => void l.push({ id: newId("c"), label: tr("Neuer Verbraucher"), watts: 10, hoursPerDay: 1, duty: 1, voltage: 12, cableM: 2, enabled: true }))}>{tr("＋ Verbraucher")}</button>
-          <button onClick={() => setP({ consumers: defaultConsumers() })}>{tr("Standard")}</button>
-        </div>
-        <h4>{tr("Leitungen und Sicherungen (12 V)")}</h4>
-        <table className="bom compact" data-testid="cable-table">
-          <thead>
-            <tr>
-              <th>{tr("Leitung")}</th>
-              <th className="num">{tr("Strom")}</th>
-              <th className="num">{tr("Länge")}</th>
-              <th className="num">{tr("Querschnitt")}</th>
-              <th className="num">{tr("Sicherung")}</th>
-              <th className="num">{tr("Spannungsfall")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.cables.map((c) => (
-              <tr key={c.id} title={c.note}>
-                <td>{tr(c.label)}</td>
-                <td className="num">{fmtNum(c.currentA, 1)} A</td>
-                <td className="num">{fmtNum(c.lengthM, 1)} m</td>
-                <td className="num">
-                  <b>{fmtNum(c.areaMm2, 2)} mm²</b>
-                </td>
-                <td className="num">
-                  <b>{fmtNum(c.fuseA, 1)} A</b>
-                </td>
-                <td className="num">{fmtNum(c.dropPct, 1)} %</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="hint">{tr("Querschnitt nach 3 % Spannungsfall (Kupfer) und Belastbarkeit, Sicherung ≥ 1,25 × Strom und ≤ Belastbarkeit. Länge = einfache Strecke. Richtwerte – 230-V-Teil und Landstrom von einer Elektrofachkraft prüfen lassen.")}</p>
-      </div>
-      <div>
-        <h4>{tr("Speicher und Laden")}</h4>
-        <p className="hint">{tr("Quelle: {0}", s.batterySource)}</p>
-        <NumberField label={tr("Akku")} unit={tr("Wh")} value={s.batteryWh} min={0} onCommit={(v) => setP({ batteryWh: v })} testId="p-battery" />
-        <NumberField label={tr("Nutzbar")} unit="%" value={s.usablePct} min={10} max={100} onCommit={(v) => setP({ usablePct: v })} />
-        <NumberField label={tr("Wechselrichter")} unit="W" value={s.inverterW} min={0} onCommit={(v) => setP({ inverterW: v })} />
-        <NumberField label={tr("12-V-Ausgang max.")} unit="A" value={s.dc12MaxA} min={0} onCommit={(v) => setP({ dc12MaxA: v })} />
-        <NumberField label={tr("Solar")} unit="W" value={s.solarW} min={0} onCommit={(v) => setP({ solarW: v })} testId="p-solar" />
-        <NumberField label={tr("Sonnenstunden (Volllast)")} unit="h" value={s.sunHours} min={0} max={12} step={0.5} onCommit={(v) => setP({ sunHours: v })} />
-        <div className="presets">
-          {Object.entries(SEASONS).map(([k, v]) => (
-            <button key={k} className={s.sunHours === v.sunHours ? "active" : ""} onClick={() => setP({ sunHours: v.sunHours })}>
-              {tr(v.label)}
-            </button>
-          ))}
-        </div>
-        <NumberField label={tr("Laden während der Fahrt")} unit={tr("Wh")} value={s.driveWhPerDay} min={0} onCommit={(v) => setP({ driveWhPerDay: v })} />
-        <p className="hint">{tr("Solar mit 75 % Systemwirkungsgrad, 230-V-Geräte mit 88 % Wechselrichter-Wirkungsgrad. Sonnenstunden = Volllaststunden in Deutschland bei flach liegendem Modul (Richtwerte).")}</p>
-        <p className="hint">{tr("Tipp: Induktion braucht den größten Teil. Ein Wasserkocher oder ein 2.300-W-Kochfeld überlastet den 1.200-W-Wechselrichter.")}</p>
       </div>
     </div>
   );
@@ -996,7 +832,7 @@ const TABS: [PlanningTab, string][] = [
   ["weight", tr("⚖ Gewicht & Achslast")],
   ["costs", tr("€ Kosten")],
   ["versions", tr("⇄ Varianten")],
-  ["power", tr("⚡ Strom")],
+  ["power", tr("⚡ Elektrik")],
   ["cut", tr("✂ Zuschnitt")],
   ["registration", tr("✓ Zulassung")],
   ["instructions", tr("☰ Bauanleitung")],
@@ -1019,7 +855,7 @@ export function PlanningDialog() {
         {tab === "weight" && <WeightTab />}
         {tab === "costs" && <CostTab />}
         {tab === "versions" && <VersionsTab />}
-        {tab === "power" && <PowerTab />}
+        {tab === "power" && <ElectricsTab />}
         {tab === "cut" && <CutTab />}
         {tab === "registration" && <RegistrationTab />}
         {tab === "instructions" && <InstructionsTab />}

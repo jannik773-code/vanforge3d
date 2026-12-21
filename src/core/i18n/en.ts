@@ -1,8 +1,11 @@
+import { EN_ELECTRICS } from "./en-electrics";
+
 /**
  * English UI texts, keyed by the German source text used in `tr()` calls and German data names.
  * Generated from the code; keep keys identical to the German strings. Missing keys fall back to German.
  */
 export const EN: Record<string, string> = {
+  ...EN_ELECTRICS,
   "nicht gespeichert": "not saved",
   "{0} Konflikte": "{0} conflicts",
   "{0} Warnungen": "{0} warnings",
