@@ -1,6 +1,6 @@
 /**
  * Loads vehicle model "asset packs" of the browser build (scripts/vite-vehicle-packs.mjs): vehicles/<name>.js next to
- * VanForge3D.html, a script that stores the base64 GLB in a global table. Script tags load from file://, from the
+ * VanForge.html, a script that stores the base64 GLB in a global table. Script tags load from file://, from the
  * claude.ai artifact sandbox (which blocks fetch()) and from any web server alike.
  */
 const PACK_GLOBAL = "__vanforgeAssetPacks";

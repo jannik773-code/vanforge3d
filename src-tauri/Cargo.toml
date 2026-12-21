@@ -1,7 +1,7 @@
 [package]
 name = "vanforge3d"
 version = "0.2.0"
-description = "VanForge 3D – maßhaltige Camper-Ausbauplanung"
+description = "VanForge – maßhaltige Camper-Ausbauplanung"
 authors = ["VanForge"]
 edition = "2021"
 rust-version = "1.77"

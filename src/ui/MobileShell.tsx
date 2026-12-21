@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { LogoMark } from "./Logo";
 import {
   ArrowUpDown,
   Bot,
@@ -76,11 +77,7 @@ export function MobileToolbar() {
   return (
     <header className="toolbar mobile-toolbar" role="toolbar" data-testid="mobile-toolbar">
       <div className="tb-row">
-        <span className="brand-mark" aria-hidden>
-          <svg viewBox="0 0 24 24" width="18" height="18">
-            <path d="M3 16V9.5C3 8.1 4.1 7 5.5 7H15l3.6 3.4c.3.3.7.4 1.1.5l1.3.2V16h-1.6a2.4 2.4 0 0 0-4.8 0H9.4a2.4 2.4 0 0 0-4.8 0H3Z" fill="currentColor" />
-          </svg>
-        </span>
+        <LogoMark />
         <button className="tb icon-only" aria-label={tr("Rückgängig (Strg+Z)")} onClick={() => useStore.getState().undo()} disabled={!canUndo} data-testid="tb-undo">
           <Undo2 {...I} />
         </button>

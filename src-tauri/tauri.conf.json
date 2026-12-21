@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VanForge 3D",
+  "productName": "VanForge",
   "version": "0.2.0",
   "identifier": "de.vanforge3d.app",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "VanForge 3D",
+        "title": "VanForge",
         "width": 1600,
         "height": 960,
         "minWidth": 1200,
@@ -31,14 +31,14 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "category": "Productivity",
     "shortDescription": "Maßhaltige Camper-Ausbauplanung",
-    "longDescription": "VanForge 3D – Planung, Konstruktion und Kollisionsprüfung von Camper-Ausbauten für den Toyota Proace City.",
+    "longDescription": "VanForge – Planung, Konstruktion und Kollisionsprüfung von Camper-Ausbauten für den Toyota Proace City.",
     "windows": {
       "webviewInstallMode": { "type": "offlineInstaller" },
       "nsis": { "languages": ["German"], "installMode": "currentUser" },
       "wix": { "language": "de-DE" }
     },
     "fileAssociations": [
-      { "ext": ["vanforge"], "name": "VanForge-Projekt", "description": "VanForge 3D Projektdatei", "role": "Editor" }
+      { "ext": ["vanforge"], "name": "VanForge-Projekt", "description": "VanForge Projektdatei", "role": "Editor" }
     ]
   }
 }

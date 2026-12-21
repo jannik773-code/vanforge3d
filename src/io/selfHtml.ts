@@ -37,7 +37,7 @@ export function viewerHtml(code: string, title: string): string | null {
   let html = captured.slice(0, end) + inject + captured.slice(end);
   const t0 = html.indexOf("<title>");
   const t1 = html.indexOf("</title>");
-  if (t0 >= 0 && t1 > t0) html = html.slice(0, t0) + `<title>${safeTitle} – VanForge 3D (Ansicht)` + html.slice(t1);
+  if (t0 >= 0 && t1 > t0) html = html.slice(0, t0) + `<title>${safeTitle} – VanForge (Ansicht)` + html.slice(t1);
   return html;
 }
 
