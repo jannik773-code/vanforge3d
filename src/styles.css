@@ -359,10 +359,22 @@ input.text.wide { flex: 1; min-width: 260px; }
 .panel-body h4.lib-area { margin: 16px 0 4px; font-size: 14px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--accent); border: 0; padding: 0; }
 .lib-section { border-bottom: 1px solid var(--line); margin: 0 -12px; }
 .lib-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 12px; border: 0; border-radius: 0; background: transparent; text-align: left; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text); }
-.lib-head:hover:not(:disabled) { background: var(--panel2); }
+button.lib-head:hover:not(:disabled) { background: var(--panel2); }
 .lib-title { flex: 1; min-width: 0; }
-.lib-chev { display: inline-block; width: 10px; color: var(--muted); transition: transform .15s; }
-.lib-section.open .lib-chev { transform: rotate(90deg); }
+.lib-chev { flex: none; color: var(--muted); transition: transform .15s; }
+.open > .lib-chev { transform: rotate(180deg); color: var(--accent); }
+button.lib-head.open .lib-title { color: var(--accent); }
+.lib-field { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; padding: 8px 10px 8px 11px; border-radius: 10px; text-align: left; font-weight: 600; }
+.lib-field:hover:not(:disabled) { border-color: var(--accent); }
+.lib-field.open, .lib-field.open:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+/* Floating list of a library dropdown */
+.lib-menu { position: fixed; z-index: 36; overflow-y: auto; overscroll-behavior: contain; padding: 6px; background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; box-shadow: var(--shadow-float); outline: none; animation: lib-menu-in .12s ease-out; }
+.lib-menu .lib-item { margin: 0; padding: 7px 10px; border-color: transparent; border-radius: 8px; background: transparent; }
+.lib-menu .lib-item:hover:not(:disabled), .lib-menu .lib-item:focus-visible { border-color: transparent; background: var(--accent-soft); box-shadow: none; }
+.lib-menu .lib-create { border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.lib-menu [data-testid="lib-my-drawers"] .lib-create { border-top: 0; border-radius: 8px; }
+@keyframes lib-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .lib-menu { animation: none; } .lib-chev { transition: none; } }
 .lib-count { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; min-width: 22px; text-align: center; }
 .lib-items { padding: 2px 12px 8px; }
 .lib-sub { font-size: 11px; font-weight: 600; color: var(--muted); margin: 8px 0 4px; }
@@ -736,7 +748,7 @@ input.text.wide { flex: 1; min-width: 260px; }
 .app.compact .move-hint { display: none; }
 /* iOS zooms into inputs below 16 px; larger touch targets in panels */
 .app.compact input, .app.compact select, .app.compact textarea { font-size: 16px; }
-.app.compact .lib-item { padding: 11px 12px; }
+.app.compact .lib-item, .app.compact .lib-field { padding: 11px 12px; }
 .app.compact .tabs button { padding: 10px 4px; }
 /* Weight manager and cost planner */
 .weight-manager { margin-top: 6px; }

@@ -1,5 +1,6 @@
 import { useDevice } from "../state/device";
-import { Fragment, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
 import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
 import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
@@ -13,6 +14,7 @@ import { dropRef } from "../viewport/Viewport";
 import { actions } from "./actions";
 import { askConfirm } from "./confirm";
 import { polylineLength, rectInfo } from "../core/sketch";
+import { LibraryMenu } from "./LibraryMenu";
 import { NumberField, fmtNum } from "./NumberField";
 import { ensureFloorSupport } from "../core/floorBuild";
 import { BuildUpTab } from "./BuildUpTab";
@@ -35,7 +37,7 @@ type LibItem = {
   hint: string;
   /** Longer text for the tooltip (default: hint) */
   detail?: string;
-  /** Sub-heading inside the category */
+  /** Sub-category; each one becomes a dropdown of its own */
   sub?: string;
   /** Extra words the search finds */
   search?: string;
@@ -66,7 +68,6 @@ function productItems(category: ProductCategoryId, several: boolean): LibItem[] 
       key: `custom-${category}`,
       label: tr("＋ Anderes Gerät"),
       hint: tr("mit eigenen Maßen eingeben"),
-      ...(several ? { sub: tr("Nicht dabei?") } : {}),
       custom: true,
       dialog: true,
       run: () => useStore.getState().setUi({ dialog: "newPart", newPartCategory: category }),
@@ -137,7 +138,7 @@ function libraryGroups(openWizard: (preset: string) => void): LibGroup[] {
   ];
 }
 
-/** Categories are collapsed by default; the open ones are remembered locally */
+/** Categories with sub-categories are collapsed by default; the open ones are remembered locally */
 const LIB_OPEN_KEY = "vanforge.libraryOpen";
 function readLibOpen(): string[] {
   try {
@@ -172,22 +173,67 @@ const matches = (q: string, ...texts: string[]) => {
   return words.every((w) => hay.includes(w));
 };
 
-function LibSection({ id, title, count, open, onToggle, children }: { id: string; title: string; count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+/** Items of a category split by sub-category, in order of appearance; items without one come last. */
+function bySub(items: LibItem[]): { sub: string | undefined; items: LibItem[] }[] {
+  const subs = new Map<string | undefined, LibItem[]>();
+  for (const it of items) subs.set(it.sub, [...(subs.get(it.sub) ?? []), it]);
+  const rest = subs.get(undefined);
+  subs.delete(undefined);
+  return [...[...subs].map(([sub, list]) => ({ sub, items: list })), ...(rest ? [{ sub: undefined, items: rest }] : [])];
+}
+
+const hasSubs = (g: LibGroup) => g.items.some((it) => it.sub);
+const countParts = (items: LibItem[]) => items.filter((it) => !it.custom).length;
+
+/** Collapsible category whose sub-categories are dropdowns */
+function LibSection({ group, open, onToggle }: { group: LibGroup; open: boolean; onToggle: () => void }) {
   return (
-    <div className={`lib-group lib-section${open ? " open" : ""}`} data-testid={`lib-section-${id}`}>
-      <button className="lib-head" onClick={onToggle} aria-expanded={open} data-testid={`lib-head-${id}`}>
-        <span className="lib-chev" aria-hidden>
-          ▸
-        </span>
-        <span className="lib-title">{title}</span>
-        <span className="lib-count">{count}</span>
+    <>
+      <button className={`lib-head${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} data-testid={`lib-head-${group.id}`}>
+        <span className="lib-title">{group.title}</span>
+        <span className="lib-count">{countParts(group.items)}</span>
+        <ChevronDown className="lib-chev" size={15} aria-hidden />
       </button>
-      {open && <div className="lib-items">{children}</div>}
-    </div>
+      {open && (
+        <div className="lib-items">
+          {bySub(group.items).map(({ sub, items }, i) =>
+            sub ? (
+              <LibraryMenu key={sub} id={`${group.id}-${i}`} title={sub} count={countParts(items)} variant="field">
+                {(close) => items.map((it) => <LibButton key={it.key} it={it} onPick={close} />)}
+              </LibraryMenu>
+            ) : (
+              items.map((it) => <LibButton key={it.key} it={it} />)
+            ),
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
-function LibButton({ it }: { it: LibItem }) {
+/** Search hits of one category: listed openly, no further click needed */
+function LibHits({ group }: { group: LibGroup }) {
+  return (
+    <>
+      <div className="lib-head">
+        <span className="lib-title">{group.title}</span>
+        <span className="lib-count">{countParts(group.items)}</span>
+      </div>
+      <div className="lib-items">
+        {bySub(group.items).map(({ sub, items }) => (
+          <div key={sub ?? ""}>
+            {sub && <div className="lib-sub">{sub}</div>}
+            {items.map((it) => (
+              <LibButton key={it.key} it={it} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function LibButton({ it, onPick }: { it: LibItem; onPick?: () => void }) {
   return (
     <button
       className={`lib-item${it.custom ? " lib-create" : ""}`}
@@ -196,6 +242,7 @@ function LibButton({ it }: { it: LibItem }) {
       onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
       onClick={() => {
         it.run();
+        onPick?.();
         // Phone: show the new part instead of the library sheet
         useDevice.getState().setSheet(null);
       }}
@@ -213,7 +260,7 @@ function Library() {
   const setUi = useStore((s) => s.setUi);
   const groups = libraryGroups((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
   const templates = useDrawerTemplates((s) => s.templates);
-  const lib = useLibOpen([MY_DRAWERS, ...groups.map((g) => g.id)]);
+  const lib = useLibOpen(groups.filter(hasSubs).map((g) => g.id));
   const [query, setQuery] = useState("");
   const q = query.trim();
   const searching = q.length > 0;
@@ -227,8 +274,6 @@ function Library() {
   }));
   const nothing = searching && !myDrawersVisible && filtered.every((g) => g.items.length === 0);
 
-  // While searching, every category with hits is open (without changing the remembered state)
-  const sec = (id: string) => ({ open: searching || lib.isOpen(id), onToggle: () => (searching ? undefined : lib.toggle(id)) });
   const areas = (Object.keys(AREA_LABEL) as LibArea[]).map((area) => ({
     area,
     groups: filtered.filter((g) => g.area === area && g.items.length > 0),
@@ -263,19 +308,36 @@ function Library() {
             <section key={area} aria-label={AREA_LABEL[area]} data-testid={`lib-area-${area}`}>
               <h4 className="lib-area">{AREA_LABEL[area]}</h4>
               {gs.map((g) => (
-                <LibSection key={g.id} id={g.id} title={g.title} count={g.items.filter((it) => !it.custom).length} {...sec(g.id)}>
-                  {g.items.map((it, i) => (
-                    <Fragment key={it.key}>
-                      {it.sub && it.sub !== g.items[i - 1]?.sub && <div className="lib-sub">{it.sub}</div>}
-                      <LibButton it={it} />
-                    </Fragment>
-                  ))}
-                </LibSection>
+                <div key={g.id} className="lib-section" data-testid={`lib-section-${g.id}`}>
+                  {searching ? (
+                    <LibHits group={g} />
+                  ) : hasSubs(g) ? (
+                    <LibSection group={g} open={lib.isOpen(g.id)} onToggle={() => lib.toggle(g.id)} />
+                  ) : (
+                    <LibraryMenu id={g.id} title={g.title} count={countParts(g.items)} variant="head">
+                      {(close) => g.items.map((it) => <LibButton key={it.key} it={it} onPick={close} />)}
+                    </LibraryMenu>
+                  )}
+                </div>
               ))}
               {drawers && (
-                <LibSection id={MY_DRAWERS} title={tr("Meine Auszüge")} count={templates.length} {...sec(MY_DRAWERS)}>
-                  <MyDrawers templates={tplHits} />
-                </LibSection>
+                <div className="lib-section" data-testid={`lib-section-${MY_DRAWERS}`}>
+                  {searching ? (
+                    <>
+                      <div className="lib-head">
+                        <span className="lib-title">{tr("Meine Auszüge")}</span>
+                        <span className="lib-count">{tplHits.length}</span>
+                      </div>
+                      <div className="lib-items">
+                        <MyDrawers templates={tplHits} />
+                      </div>
+                    </>
+                  ) : (
+                    <LibraryMenu id={MY_DRAWERS} title={tr("Meine Auszüge")} count={templates.length} variant="head">
+                      {(close) => <MyDrawers templates={templates} onPick={close} />}
+                    </LibraryMenu>
+                  )}
+                </div>
               )}
             </section>
           ),
@@ -285,10 +347,13 @@ function Library() {
 }
 
 /** „Meine Auszüge“: eigene Auszug-Vorlagen aus dem Auszug-Editor (klicken/ziehen = einfügen) */
-function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
+function MyDrawers({ templates, onPick }: { templates: DrawerTemplate[]; onPick?: () => void }) {
   const remove = useDrawerTemplates((s) => s.remove);
   const setUi = useStore((s) => s.setUi);
-  const openEditor = (templateId: string | null) => setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: templateId });
+  const openEditor = (templateId: string | null) => {
+    setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: templateId });
+    onPick?.();
+  };
   return (
     <div data-testid="lib-my-drawers">
       <button className="lib-item lib-create" onClick={() => openEditor(null)} data-testid="lib-drawer-editor">
@@ -302,7 +367,10 @@ function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
             draggable
             data-testid={`lib-tpl-${t.name}`}
             onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", `drawertpl-${t.id}`)}
-            onClick={() => actions.addCabinet(t.params, t.name)}
+            onClick={() => {
+              actions.addCabinet(t.params, t.name);
+              onPick?.();
+            }}
             title={tr("Klicken zum Einfügen oder in die 3D-Ansicht ziehen")}
           >
             <span>{tr(t.name)}</span>
