@@ -372,7 +372,7 @@ export function Viewport() {
         {!photo && (
           <>
             {/* Planning view: bright, shadow-free interior; a soft contact shadow still grounds the van */}
-            <InteriorFill L={L} H={H} />
+            <InteriorFill L={L} H={H} dark={!workshop && theme === "dark"} />
             {/* the workshop is lit completely shadow-free, without a contact shadow either */}
             {!software && !workshop && startupBudget.contactShadows && <ContactShadows position={[sceneCenter.x, groundY + 0.004, sceneCenter.z]} scale={[3.2, 6.2]} resolution={512} blur={2.4} far={1.2} opacity={0.5} />}
           </>
@@ -380,15 +380,15 @@ export function Viewport() {
         <SectionPlane />
         <DropBridge floorZ={floorZ} />
         {workshop ? (
-          <Workshop center={sceneCenter} night={night} />
+          <Workshop center={sceneCenter} night={night} photo={photo} />
         ) : (
           <>
             {/* Studio: real outdoor HDRI for reflections and sky light, one sun (shadows only in the photo render) */}
-            <HdriEnvironment name={theme === "dark" ? "night" : "sky"} intensity={theme === "dark" ? 0.35 : 0.9} rotationY={0.6} />
+            <HdriEnvironment name={theme === "dark" ? "night" : "sky"} intensity={theme === "dark" ? 0.35 : photo ? 0.9 : 0.47} rotationY={0.6} />
             <hemisphereLight args={["#ffffff", "#b9b2a6", photo ? (theme === "dark" ? 0.12 : 0.18) : theme === "dark" ? 0.35 : 0.6]} />
             <directionalLight
               position={[3.2, 6, 2.2]}
-              intensity={theme === "dark" ? 0.5 : 1.6}
+              intensity={theme === "dark" ? 0.5 : photo ? 1.6 : 0.65}
               color="#fff4e6"
               castShadow={photo}
               shadow-mapSize={[2048, 2048]}

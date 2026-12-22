@@ -11,6 +11,8 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 - **Dropdowns in the parts library.** Long lists no longer stretch the panel: power stations, batteries, inverters,
   furniture, screws and all other groups open as compact floating menus. Parts can still be clicked or dragged into the
   3D view, and search results are listed directly.
+- **Softer light in the planning view.** Floor, walls and wheel arches of the empty van no longer wash out to plain
+  white, so ribs and edges are readable again. The view stays bright and shadow-free; the photo view is unchanged.
 - **More cautious cable sizes.** Fixed wiring starts at 1.5 mm², cables from 10 mm² are rated lower (50 °C ambient), and
   a circuit no common cable can carry is reported instead of getting a fuse that is too small. Autonomy now follows the
   hourly battery level, so a battery that is too small for one night no longer counts as self-sufficient.

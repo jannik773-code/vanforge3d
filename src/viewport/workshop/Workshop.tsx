@@ -442,20 +442,22 @@ function Floor() {
 /**
  * @param center floor point below the vehicle centre (world coordinates)
  * @param night windows dark; the hall lighting itself stays the same
+ * @param photo path-traced photo mode: ignores ambient and hemisphere light, so panorama and lamps are stronger there
  */
-export function Workshop({ center, night }: { center: Vector3; night: boolean }) {
+export function Workshop({ center, night, photo }: { center: Vector3; night: boolean; photo: boolean }) {
   const W = HALL.halfWidth * 2;
   const D = HALL.rear - HALL.front;
   const H = HALL.height;
   const zMid = (HALL.front + HALL.rear) / 2;
   return (
     <>
-      {/* Lighting: even and shadowless; the HDRI only adds reflections in paint, glass and metal */}
-      <HdriEnvironment name="studio" intensity={0.55} rotationY={0} />
-      <ambientLight color="#ffffff" intensity={0.55} />
-      <hemisphereLight args={["#ffffff", "#d8d4cc", 1.1]} />
-      <directionalLight position={[2.5, 6, 3.5]} intensity={0.7} color="#ffffff" />
-      <directionalLight position={[-3, 5, -4]} intensity={0.55} color="#ffffff" />
+      {/* Lighting: even and shadowless; the HDRI only adds reflections in paint, glass and metal. It shines mostly from
+          above, so a higher intensity burns out the white cargo floor first. */}
+      <HdriEnvironment name="studio" intensity={photo ? 0.55 : 0.12} rotationY={0} />
+      <ambientLight color="#ffffff" intensity={1.15} />
+      <hemisphereLight args={["#ffffff", "#d8d4cc", 0.25]} />
+      <directionalLight position={[2.5, 6, 3.5]} intensity={photo ? 0.7 : 0.3} color="#ffffff" />
+      <directionalLight position={[-3, 5, -4]} intensity={photo ? 0.55 : 0.15} color="#ffffff" />
       <group position={center}>
         <Floor />
         <Side side="left" center={center}>
