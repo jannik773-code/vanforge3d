@@ -23,6 +23,7 @@ import { Workshop } from "./workshop/Workshop";
 import { EverydayFigures } from "./EverydayFigures";
 import { EverydayPanel } from "../ui/EverydayPanel";
 import { PreviewBar } from "../ui/AdvisorPreview";
+import { ConceptPreviewBar } from "../ui/ConceptPreview";
 import { projectMode } from "../core/modes";
 import { vanDims } from "./VanModel";
 import { tr } from "../core/i18n";
@@ -425,6 +426,7 @@ export function Viewport() {
       <MeasureBar />
       <EverydayPanel />
       <PreviewBar />
+      <ConceptPreviewBar />
       {photo ? <PhotoBar /> : <VehicleControls />}
       {compact && <TouchSelectionBar />}
       <div className="axis-legend">

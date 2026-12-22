@@ -148,7 +148,7 @@ function useKeyboard() {
 }
 
 function useAutosave() {
-  // A preview (AI advisor) is not saved until it is accepted
+  // A preview (AI advisor, generator concept) is not saved until it is accepted
   const project = useStore((s) => s.preview?.base ?? s.project);
   useEffect(() => {
     // Every project state is saved (freshly loaded presets too), so reloading the page loses nothing
@@ -184,7 +184,8 @@ function RestoreOnStart() {
 function useRestoreOnStart() {
   useEffect(() => {
     const auto = readAutosave();
-    if (!auto || auto.project.nodes.length === 0) return;
+    // An empty van can still hold kept generator concepts
+    if (!auto || (auto.project.nodes.length === 0 && !auto.project.versions?.length)) return;
     const st = useStore.getState();
     if (st.project.nodes.length > 0) return;
     st.replaceProject(auto.project, null);
