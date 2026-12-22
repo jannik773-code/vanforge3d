@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { pickPart } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (e) => {
     throw e;
-  });
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("vanforge.libraryOpen")) localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["panels"]));
   });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
@@ -15,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 
 test("M1: Zollstock – two clicks draw a measuring line that stays until removed", async ({ page }, info) => {
   test.setTimeout(120_000);
-  await page.getByTestId("lib-panel-18").click();
+  await pickPart(page, "panel-18", "panels");
   await page.getByTestId("tb-view").selectOption("top");
   await page.waitForTimeout(800);
   const id = await page.evaluate(() => {

@@ -3144,7 +3144,6 @@ export const EN: Record<string, string> = {
   "Verkleidung & Befestigung": "Cladding & fastening",
   "＋ Anderes Gerät": "＋ Other device",
   "mit eigenen Maßen eingeben": "enter your own dimensions",
-  "Nicht dabei?": "Not listed?",
   "300 × 300 × 300 mm, Maße und Material danach frei wählbar": "300 × 300 × 300 mm, dimensions and material can be changed afterwards",
   "Kühlen": "Cooling",
   "Kochen & Spülen": "Cooking & washing up",

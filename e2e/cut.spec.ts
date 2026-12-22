@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pickPart } from "./helpers";
 
 // Freier Zuschnitt: Wandverkleidung in die Blechfelder, Kontur bearbeiten, Armaflex ankleben + m²-Anzeige.
 test.beforeEach(async ({ page }) => {
@@ -17,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test("ZS1: clad wall fields, edit panel cut, Armaflex consumption", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.getByTestId("lib-clad-fields").click();
+  await pickPart(page, "clad-fields", "cladding-0");
   // eine Feldplatte auswählen und den Editor öffnen
   await page.getByTestId("tab-tree").click();
   await page.getByTestId("tree-Wandfeld links 1").click();
@@ -31,7 +32,7 @@ test("ZS1: clad wall fields, edit panel cut, Armaflex consumption", async ({ pag
   await expect(page.getByTestId("cut-desc")).toContainText("1 Ausschnitt");
   await page.getByTestId("tab-library").click();
   // Armaflex 6 mm aufkleben -> Anzeige in m²
-  await page.getByTestId("lib-arma-6").click();
+  await pickPart(page, "arma-6", "cladding-1");
   await expect(page.getByTestId("armaflex-pill")).toContainText("6 mm 0,15 m²");
   await page.getByTestId("glue-roof").click();
   await expect(page.getByTestId("armaflex-pill")).toContainText("0,15 m²");
