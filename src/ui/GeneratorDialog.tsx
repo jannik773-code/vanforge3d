@@ -19,6 +19,7 @@ import type { LivingMode } from "../core/model";
 import { numberLocale, tr } from "../core/i18n";
 import { composedCandidates } from "../examples/composer";
 import { conceptGeometry, presetCandidates } from "../examples/concepts";
+import { useGenerator } from "../state/generator";
 import { useStore } from "../state/store";
 import { getDefinition, vehicleName } from "../vehicle/resolve";
 import { actions } from "./actions";
@@ -203,7 +204,7 @@ export function Plans({ m, dogName }: { m: ConceptMetrics; dogName: string }) {
   );
 }
 
-function Figures({ m }: { m: ConceptMetrics }) {
+export function Figures({ m }: { m: ConceptMetrics }) {
   const rows: [string, string][] = [
     [tr("Stauraum"), `${fmt(m.storageL)} l`],
     [tr("Liegefläche"), m.bed ? `${fmt(m.bed.length / 10)} × ${fmt(m.bed.width / 10)} cm` : "–"],
@@ -228,7 +229,7 @@ function Figures({ m }: { m: ConceptMetrics }) {
   );
 }
 
-function ConceptCard({ c, letter, req, best }: { c: Concept; letter: string; req: BuildRequirements; best: boolean }) {
+function ConceptCard({ c, letter, req, best, keptAs }: { c: Concept; letter: string; req: BuildRequirements; best: boolean; keptAs?: string }) {
   const fails = c.checks.filter((x) => x.state === "fail").length;
   return (
     <div className={`gen-card ${best ? "best" : ""}`} data-testid={`gen-concept-${c.candidate.id}`}>
@@ -276,8 +277,13 @@ function ConceptCard({ c, letter, req, best }: { c: Concept; letter: string; req
           ))}
         </ul>
       </details>
-      <button className="primary" onClick={() => actions.loadLayout(c.candidate.label, () => c.candidate.build("day"))} data-testid={`gen-apply-${c.candidate.id}`}>
-        {tr("Übernehmen und bearbeiten")}
+      {keptAs && (
+        <p className="gen-kept" data-testid="gen-kept">
+          {tr("✓ Behalten als „{0}“ (Planung → Varianten)", keptAs)}
+        </p>
+      )}
+      <button className="primary" onClick={() => actions.viewConcept(c, letter)} data-testid={`gen-view-${c.candidate.id}`}>
+        {tr("In 3D ansehen")}
       </button>
     </div>
   );
@@ -287,9 +293,11 @@ function ConceptCard({ c, letter, req, best }: { c: Concept; letter: string; req
 export function GeneratorDialog() {
   const setUi = useStore((s) => s.setUi);
   const [req, setReq] = useState<BuildRequirements>(loadRequirements);
-  const [result, setResult] = useState<GeneratorResult | null>(null);
+  // The proposals outlive the dialog: it closes while one of them is viewed in 3D
+  const { result, requirements, kept, setResult } = useGenerator();
+  const versions = useStore((s) => (s.preview?.base ?? s.project).versions);
   const [busy, setBusy] = useState(false);
-  const [stale, setStale] = useState(false);
+  const stale = result !== null && JSON.stringify(req) !== JSON.stringify(requirements);
 
   useEffect(() => {
     try {
@@ -299,17 +307,12 @@ export function GeneratorDialog() {
     }
   }, [req]);
 
-  const update = (r: BuildRequirements) => {
-    setReq(r);
-    if (result) setStale(true);
-  };
   const generate = () => {
     setBusy(true);
     // let the button show its busy state before the main thread is occupied
     setTimeout(() => {
       try {
-        setResult(runGenerator(req));
-        setStale(false);
+        setResult(runGenerator(req), req);
       } finally {
         setBusy(false);
       }
@@ -330,9 +333,9 @@ export function GeneratorDialog() {
     <Modal title={tr("Ausbau-Generator")} onClose={() => setUi({ dialog: null })} wide>
       <div className="gen-layout">
         <div>
-          <RequirementsForm req={req} set={update} />
+          <RequirementsForm req={req} set={setReq} />
           <div className="modal-foot">
-            <button onClick={() => update(defaultRequirements())} title={tr("Anforderungen auf die Standardwerte zurücksetzen")}>
+            <button onClick={() => setReq(defaultRequirements())} title={tr("Anforderungen auf die Standardwerte zurücksetzen")}>
               {tr("Zurücksetzen")}
             </button>
             <button className="primary" onClick={generate} disabled={busy} data-testid="gen-run">
@@ -357,13 +360,13 @@ export function GeneratorDialog() {
               ) : (
                 <div className="gen-cards">
                   {result.concepts.map((c, i) => (
-                    <ConceptCard key={c.candidate.id} c={c} letter={LETTERS[i] ?? String(i + 1)} req={req} best={c.total === best} />
+                    <ConceptCard key={c.candidate.id} c={c} letter={LETTERS[i] ?? String(i + 1)} req={req} best={c.total === best} keptAs={versions?.find((v) => v.id === kept[c.candidate.id])?.name} />
                   ))}
                 </div>
               )}
               <p className="hint">
                 {tr("{0} Grundrisse bewertet.", result.ranked)}{" "}
-                {tr("Übernehmen ersetzt deinen aktuellen Ausbau (Strg+Z holt ihn zurück); danach ist alles frei bearbeitbar.")}
+                {tr("Sieh dir einen Vorschlag in 3D an und entscheide dann, ob du ihn behältst. Dein Ausbau bleibt solange unverändert.")}
               </p>
               {result.excluded.length > 0 && (
                 <details className="gen-excluded">

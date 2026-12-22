@@ -38,9 +38,12 @@ export function captureContent(p: Project): VersionContent {
   return out as unknown as VersionContent;
 }
 
-/** Saves the current state as a new version (mutates the draft) and returns it. */
-export function saveVersion(draft: Project, name: string, note?: string, now = new Date()): ProjectVersion {
-  const v: ProjectVersion = { id: newId("v"), name: name.trim() || defaultVersionName(draft), createdAt: now.toISOString(), content: captureContent(draft), ...(note ? { note } : {}) };
+/**
+ * Adds a new version to the draft (mutates it) and returns it. It captures the draft itself, or `source` when another
+ * build is kept as an alternative (generator concept).
+ */
+export function saveVersion(draft: Project, name: string, note?: string, now = new Date(), source: Project = draft): ProjectVersion {
+  const v: ProjectVersion = { id: newId("v"), name: name.trim() || defaultVersionName(draft), createdAt: now.toISOString(), content: captureContent(source), ...(note ? { note } : {}) };
   draft.versions = [...(draft.versions ?? []), v];
   return v;
 }

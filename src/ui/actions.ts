@@ -19,7 +19,9 @@ import { newProjectVehicle } from "../state/myVehicle";
 import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutosave } from "../io/files";
-import { useStore } from "../state/store";
+import type { Concept } from "../core/buildGenerator";
+import { useGenerator } from "../state/generator";
+import { prepareProject, useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
 import { getLang, persistLang, tr, type Lang } from "../core/i18n";
 
@@ -62,7 +64,39 @@ export const actions = {
     st().replaceProject(p, null);
     clearAutosave();
   },
-  /** Loads a generator concept: asks first if something is built already; the previous build stays reachable with undo (Ctrl+Z). */
+  /** Shows a generator concept in the 3D view; the user's own build stays untouched until they decide. */
+  viewConcept(concept: Concept, letter: string) {
+    const base = st().preview?.base ?? st().project;
+    const next = prepareProject(concept.candidate.build("day"));
+    if (base.versions?.length) next.versions = structuredClone(base.versions);
+    st().startPreview(next, { title: concept.candidate.label, results: [], concept: { letter, concept } });
+    st().setUi({ dialog: null });
+  },
+  /** Keeps the viewed concept as a version and returns to the user's build and the other proposals. */
+  keepConcept(name: string) {
+    const id = st().preview?.concept?.concept.candidate.id;
+    const version = st().keepPreviewAsVersion(name);
+    if (!id || !version) return;
+    useGenerator.getState().markKept(id, version.id);
+    st().setUi({ dialog: "generator" });
+    st().toast("success", tr("„{0}“ behalten – du findest ihn unter Planung → Varianten.", version.name));
+  },
+  /** Drops the viewed concept and returns to the user's build and the other proposals. */
+  discardConcept() {
+    st().discardPreview();
+    st().setUi({ dialog: "generator" });
+  },
+  /** Continues with the viewed concept in place of the user's build (one undo step). */
+  applyConcept() {
+    const pv = st().preview;
+    if (!pv?.concept) return;
+    st().acceptPreview();
+    // The concept is a new project: saving must not overwrite the file of the previous build
+    useStore.setState({ filePath: null });
+    st().setUi({ leftTab: "tree" });
+    st().toast("info", tr("„{0}“ übernommen.{1}", pv.title, pv.base.nodes.length > 0 ? tr(" Strg+Z holt den vorherigen Ausbau zurück.") : ""));
+  },
+  /** Loads a complete layout (used by the tests): asks first if something is built already; the previous build stays reachable with undo (Ctrl+Z). */
   async loadLayout(label: string, build: () => Project) {
     const prev = st().project;
     if (prev.nodes.length > 0 && !(await askConfirm(tr("„{0}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.", label)))) return;

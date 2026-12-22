@@ -32,6 +32,8 @@ The build generator (`core/buildGenerator.ts`, dialog "Generator") is step 1: re
 and checked concepts. It ranks the presets together with layouts the composer (`examples/composer.ts`) builds from kit
 furniture for the requirements: three floor plans (comb pull-out over the rear kitchen, rear bed + cross bench, rear
 bed + longitudinal bench) × sofa depth × equipment package ("fest"/"mobil"), sizes derived from body height and dog.
+A concept is viewed in 3D first (store `preview`, `ui/ConceptPreview.tsx`), then kept as a project version, applied or
+dropped; the proposals of the session live in `state/generator.ts`.
 The engine stays deterministic; an AI may later propose changes, but geometry and checks always come from the engine.
 Planned next steps, in this order:
 

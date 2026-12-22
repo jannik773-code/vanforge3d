@@ -62,7 +62,7 @@ export function PreviewBar() {
   const [delta, setDelta] = useState<FigureDelta[] | null>(null);
   useEffect(() => {
     setDelta(null);
-    if (!preview || !geometry) return;
+    if (!preview || preview.concept || !geometry) return;
     // Measuring both builds takes a moment; let the preview render first
     const t = setTimeout(() => {
       const profile = profileFrom(readRequirements(), settings);
@@ -71,7 +71,7 @@ export function PreviewBar() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preview?.base, preview?.title, geometry, settings]);
-  if (!preview) return null;
+  if (!preview || preview.concept) return null; // concepts have their own bar (ConceptPreview.tsx)
   return (
     <div className="advisor-preview" data-testid="advisor-preview-bar" onPointerDown={(e) => e.stopPropagation()}>
       <div className="ev-head">

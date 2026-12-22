@@ -692,6 +692,14 @@ button.lib-head.open .lib-title { color: var(--accent); }
 .advisor-delta tr.better td:last-child { color: var(--ok); font-weight: 600; }
 .advisor-delta tr.worse td:last-child { color: var(--err); font-weight: 600; }
 
+/* Generator concept viewed in 3D (ui/ConceptPreview.tsx) */
+.concept-preview .seg { align-self: flex-start; }
+.concept-keep { display: flex; gap: 6px; }
+.concept-keep input { flex: 1; min-width: 0; }
+.concept-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.concept-preview summary { cursor: pointer; font-weight: 600; }
+.gen-kept { margin: 0; color: var(--ok); font-weight: 600; font-size: 12.5px; }
+
 /* ------------------------------------------------ touch screens and the compact (phone) layout */
 .viewport { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .viewport canvas { touch-action: none; }
@@ -740,6 +748,7 @@ button.lib-head.open .lib-title { color: var(--accent); }
 .app.compact .vehicle-controls .vc-slider input { width: 90px; }
 .app.compact .photo-bar { width: calc(100% - 16px); bottom: 8px; grid-template-columns: 1fr auto; }
 .app.compact .everyday-panel { left: 8px; right: 8px; top: 58px; width: auto; max-height: 45%; }
+.app.compact .advisor-preview { left: 8px; right: 8px; top: 58px; width: auto; max-height: 45%; }
 .app.compact .sketch-palette { top: 58px; }
 .app.compact .toasts { left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); }
 .app.compact .toast { max-width: none; }

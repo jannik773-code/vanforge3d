@@ -13,6 +13,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   3D view, and search results are listed directly.
 - **Softer light in the planning view.** Floor, walls and wheel arches of the empty van no longer wash out to plain
   white, so ribs and edges are readable again. The view stays bright and shadow-free; the photo view is unchanged.
+- **Look at generator proposals before keeping them.** "View in 3D" shows a proposal in the van, by day and by night,
+  while your own build stays untouched. Only then do you keep it as a variant (Planning → Variants), apply it, or go
+  back to the other proposals, which now stay available after the generator is closed.
 - **More cautious cable sizes.** Fixed wiring starts at 1.5 mm², cables from 10 mm² are rated lower (50 °C ambient), and
   a circuit no common cable can carry is reported instead of getting a fuse that is too small. Autonomy now follows the
   hourly battery level, so a battery that is too small for one night no longer counts as self-sufficient.
