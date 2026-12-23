@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loadLayout } from "./helpers";
 
 // Storage analysis and inventory: heat map, hints, packing the owner's gear into a preset.
 test.beforeEach(async ({ page }) => {
@@ -6,7 +7,7 @@ test.beforeEach(async ({ page }) => {
     throw e;
   });
   await page.addInitScript(() => {
-    if (!localStorage.getItem("vanforge.libraryOpen")) localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["presets"]));
+    if (!localStorage.getItem("vanforge.libraryOpen")) localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["panels"]));
   });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
@@ -17,8 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test("ST1: storage panel with heat map, hints and inventory plan", async ({ page }) => {
   test.setTimeout(240_000);
-  await page.getByTestId("tab-library").click();
-  await page.getByTestId("lib-preset-festbett").click();
+  await loadLayout(page, "festbett");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
 
   await page.getByTestId("tb-storage").click();

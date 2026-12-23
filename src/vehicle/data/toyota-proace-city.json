@@ -1,16 +1,53 @@
 {
   "id": "toyota-proace-city-2019",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "name": "Toyota Proace City",
   "manufacturer": "Toyota",
-  "model": "Proace City (Typ E, ab 2019) – Kastenwagen L2",
+  "model": "Proace City (Typ E, ab 2019) – Kastenwagen",
   "identification": {
     "hsn": "5013",
     "tsn": "AOM",
-    "status": "GEMESSEN",
+    "status": "ABGELEITET",
     "sourceIds": [
       "bavariadirekt-5013-aom"
     ],
-    "note": "Fahrzeugschein des Nutzers (08.12.2026): Feld 18 Länge 4.753 mm => L2; F.2 2.400 kg; G 1.505–1.692 kg. Laut Nutzer Kastenwagen (keine Doppelkabine) mit Fahrersitz und Doppel-Beifahrersitzbank. Eine Versicherungs-Datenbank ordnet 5013/AOM einer Doppelkabine zu (nicht amtlich, widerspricht der Nutzerangabe)."
+    "note": "HSN 5013 / TSN AOM: L2-Kastenwagen mit Fahrersitz und Doppel-Beifahrersitzbank. Eine Versicherungs-Datenbank führt den Schlüssel als Doppelkabine (nicht amtlich) – bitte mit dem eigenen Fahrzeugschein vergleichen."
+  },
+  "variants": [
+    {
+      "id": "L1",
+      "label": "L1 (4.403 mm)"
+    },
+    {
+      "id": "L2",
+      "label": "L2 (4.753 mm)",
+      "contour": "proace-city-l2",
+      "model": "proace-city-l2"
+    }
+  ],
+  "defaultVariant": "L2",
+  "layoutLibrary": true,
+  "buildUp": {
+    "floor": {
+      "insulation": 20,
+      "battenWidth": 40,
+      "battenSpacing": 400,
+      "board": 12,
+      "cover": 3
+    },
+    "wall": {
+      "insulation": 19,
+      "lining": 4
+    },
+    "ceiling": {
+      "insulation": 20,
+      "battenWidth": 40,
+      "battenSpacing": 400,
+      "lining": 4
+    },
+    "wheelarch": {
+      "lining": 10
+    }
   },
   "coordinateSystem": "X Breite (+ rechts, Schiebetürseite), Y Länge (+ nach vorne, 0 = hintere Ladekante), Z Höhe (+ oben, 0 = Laderaumboden-Blech). Einheit mm.",
   "bodyFacts": {
@@ -518,6 +555,20 @@
       "note": "Nicht dokumentiert. Hinweis: Hecköffnung oben nur 1087 mm breit."
     },
     {
+      "key": "body.roofCrown",
+      "label": "Dachwölbung: Mitte höher als Dachrand",
+      "group": "Karosserie",
+      "unit": "mm",
+      "values": {
+        "all": 130
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 30,
+      "sourceIds": [],
+      "usedInGeometry": true,
+      "note": "Höhenunterschied zwischen Dachmitte und Dachrand (Innenbreite unter dem Dach). Latte quer ans Dach halten und am Rand den Abstand messen. Startwert aus dem Fahrzeugmodell."
+    },
+    {
       "key": "body.widthAtZ100",
       "label": "Wandabstand auf 100 mm Höhe (Feldmitte)",
       "group": "Karosserie",
@@ -688,28 +739,60 @@
       "label": "Zulässige Gesamtmasse (F.2)",
       "group": "Gewicht",
       "unit": "kg",
-      "values": {},
-      "status": "UNBEKANNT",
-      "tolerance": 0,
+      "values": {
+        "L2": 2400
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
       "sourceIds": [
         "toyota-de-preisliste-2022-02"
       ],
       "usedInGeometry": false,
-      "note": "Je nach Motor 1.940–2.400 kg laut Preisliste. Bitte aus Zulassungsbescheinigung Feld F.2 eintragen."
+      "note": "Beispielwert L2. Eigenen Wert aus der Zulassungsbescheinigung (Feld F.2) eintragen."
     },
     {
       "key": "weight.empty",
       "label": "Leermasse (G)",
       "group": "Gewicht",
       "unit": "kg",
-      "values": {},
-      "status": "UNBEKANNT",
-      "tolerance": 0,
+      "values": {
+        "L2": 1692
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 100,
       "sourceIds": [
         "toyota-de-preisliste-2022-02"
       ],
       "usedInGeometry": false,
-      "note": "Bitte aus Zulassungsbescheinigung Feld G eintragen (inkl. Fahrer 75 kg)."
+      "note": "Beispielwert L2 (oberer Wert der Spanne 1.505–1.692 kg = kleinste Zuladung). Eigenen Wert aus Feld G eintragen oder das Fahrzeug wiegen."
+    },
+    {
+      "key": "weight.axleFront",
+      "label": "Zulässige Achslast vorne (Feld 8.1)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {
+        "all": 1200
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 50,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Beispielwert. Eigenen Wert aus der Zulassungsbescheinigung (Feld 8.1) eintragen."
+    },
+    {
+      "key": "weight.axleRear",
+      "label": "Zulässige Achslast hinten (Feld 8.2)",
+      "group": "Gewicht",
+      "unit": "kg",
+      "values": {
+        "all": 1400
+      },
+      "status": "GESCHAETZT",
+      "tolerance": 50,
+      "sourceIds": [],
+      "usedInGeometry": false,
+      "note": "Beispielwert. Eigenen Wert aus der Zulassungsbescheinigung (Feld 8.2) eintragen."
     }
   ],
   "openQuestions": [

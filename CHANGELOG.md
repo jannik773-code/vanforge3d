@@ -8,13 +8,60 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 ## [Unreleased]
 
 ### Changed
+- **Dropdowns in the parts library.** Long lists no longer stretch the panel: power stations, batteries, inverters,
+  furniture, screws and all other groups open as compact floating menus. Parts can still be clicked or dragged into the
+  3D view, and search results are listed directly.
+- **Softer light in the planning view.** Floor, walls and wheel arches of the empty van no longer wash out to plain
+  white, so ribs and edges are readable again. The view stays bright and shadow-free; the photo view is unchanged.
+- **Look at generator proposals before keeping them.** "View in 3D" shows a proposal in the van, by day and by night,
+  while your own build stays untouched. Only then do you keep it as a variant (Planning → Variants), apply it, or go
+  back to the other proposals, which now stay available after the generator is closed.
+- **More cautious cable sizes.** Fixed wiring starts at 1.5 mm², cables from 10 mm² are rated lower (50 °C ambient), and
+  a circuit no common cable can carry is reported instead of getting a fuse that is too small. Autonomy now follows the
+  hourly battery level, so a battery that is too small for one night no longer counts as self-sufficient.
+- **Tidied parts library.** Categories sit under three areas (furniture & wood, appliances & equipment, cladding &
+  fastening). Bought parts are split into electrics, cooling, cooking & washing up, water, windows & roof hatches, sorted
+  by capacity, and show capacity, size, weight and price in one line. "Other device" opens the "New part" dialog, which
+  uses the same categories instead of one long list.
+- **The "Ausbau" tab is now freely editable.** Floor, walls, ceiling and wheel arches each offer ready-made build-ups
+  sized for the vehicle; layers can be added, renamed, moved, deleted and given any material.
+- **Nothing is preset for one owner any more.** New projects contain no personal measurements or weights, the
+  generator starts without a dog, and the weights of the Proace City are marked as examples to replace.
 - **Vehicle models load separately in the browser version.** `VanForge3D.html` shrinks from about 16 MiB to 8 MiB;
   the models sit in a `vehicles` folder next to it and load only when shown. Releases ship both as
   `VanForge3D-Browser.zip`. Without the folder the simplified van is shown with a hint.
 
+### Removed
+- **Build-out presets in the library.** The ready-made layouts are no longer offered as presets. The generator still
+  uses them as candidates, and saved projects open unchanged. Their names and descriptions no longer carry preset
+  numbers or details of one owner's dog.
+
 ### Added
 - **Single HTML file is back in the releases.** `VanForge3D.html` now contains the vehicle models and opens by
   double-click without unpacking a zip or keeping a `vehicles` folder next to it.
+- **Cabinet flaps open upwards or downwards.** Click the handle of an overhead cabinet to open and close it, also in
+  existing projects. The properties panel sets the direction per flap or for the whole cabinet; a flap stops before it
+  hits the roof. Plain cabinets can get a flap as front, and the wheel-arch cabinet has the same choice.
+- **Electrics planner for fixed installations** (Planning → Electrics). Switch from "power station" to "fixed system" and
+  set battery bank (LiFePO₄/AGM/gel, 12 or 24 V), inverter or combi, solar array with MPPT controller, DC-DC charger
+  and shore power, or start from one of three templates. VanForge calculates current, cable cross-section, fuse and
+  voltage drop of every circuit, warns about unsafe manual choices and mismatched devices, and lists the parts to buy.
+- **Batteries, inverters and chargers as parts.** 25 devices with manufacturer data in the library, recognisable in 3D.
+  Planning → Electrics → System links them to the plan: choose or let VanForge suggest a device, put it in the van, or
+  adapt the plan to what is already there. Devices in the van count towards weight, axle loads and cost.
+- **Solar modules on the roof.** Five modules in the library; VanForge arranges them on the roof of the chosen vehicle
+  around roof vents and other modules, says when they do not fit, and shows roof weight and new vehicle height. They
+  count towards weight, axle loads and cost and get a step in the build manual.
+- **Circuit diagram**, drawn from the calculated circuits: click a cable or device to change length, cross-section and
+  fuse, drag symbols to rearrange them, export as PDF (with cable list, parts and safety rules) or SVG.
+- **Refined power calculator:** battery level over a week hour by hour, comparison of the seasons, charging sources
+  with time to full, shade losses, time of use per device, appliance suggestions, and the battery and solar size needed.
+- **Curved ceiling.** Ceiling layers follow the shape of the roof instead of hanging flat below it, in the 3D view, in
+  the collision check, in weight and in the build manual. Headroom is shown for the middle and the roof edge.
+- **Roof substructure like the floor's:** battens with Armaflex in between, lengthwise or across, with cut pieces in
+  the bill of materials and a step in the build manual.
+- **Vehicle types.** Besides the Toyota Proace City there is a template for any panel van in three sizes (rounded
+  starting values, to be measured). A vehicle can be named and remembered as the start of new projects.
 - **Website build for Cloudflare (Pages or Workers static assets).** `npm run build:pages` produces the site (`index.html` plus headers); a
   `release` branch, moved by stable tags or the *Publish website* workflow, decides what goes live, so changes on
   `main` don't reach the website before a release. See `docs/website.md`.
@@ -22,9 +69,6 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   follow the actual wall of the van model instead of a flat wall: the inlays sit in the detected recesses, felt and
   Armaflex hug pillars, rims and the roof taper, nothing floats in front of the wall or reaches into the body.
   Service covers grow over vents and connectors behind them. Vans without a model contour keep the estimated fields.
-- **Delete build-out presets and edit their texts.** Each preset in the library now has ✎ (edit title and
-  description) and 🗑 (remove from the list). Changes are stored locally in the app, not in project files;
-  "restore deleted presets" at the bottom of the list and "Originaltext" in the edit form undo them.
 - **Detailed Toyota Proace City L2 model** (reconstruction from photos/video, not a scan or OEM CAD) replaces the
   simplified van: browser quality by default, "Detail" with outer skin as option, simple model as fallback.
   Component groups (walls, roof, rear, sliding door, rear doors, arches, cab, wiring, roof rack, outer skin) can be

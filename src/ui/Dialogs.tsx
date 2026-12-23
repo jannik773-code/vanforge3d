@@ -1,12 +1,12 @@
 import { armaflexUsage } from "../core/insulation";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { battenCuts } from "../core/floorBuild";
 import { computeBom } from "../core/bom";
 import { FINISH_LABEL } from "../core/fasteners";
 import { defaultCabinetParams, generateCabinet } from "../core/generators";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { APP_VERSION, addCabinet, addPanel, addSolid } from "../core/project";
-import { PRODUCTS, PRODUCT_KIND_LABEL, findProduct } from "../core/products";
+import { PRODUCT_CATEGORIES, PRODUCT_KIND_LABEL, findProduct, productFacts, productLabel, productName, productsIn, type ProductCategoryId } from "../core/products";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
 import { actions } from "./actions";
@@ -14,6 +14,7 @@ import { CABINET_PRESETS } from "./LeftPanel";
 import { NumberField, fmtNum } from "./NumberField";
 import { MaterialPicker } from "./MaterialPicker";
 import { tr } from "../core/i18n";
+import { solidArea, solidVolume } from "../vehicle/geometry";
 
 export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
@@ -133,7 +134,7 @@ function addCabinetSync(d: Project, p: CabinetParams, name: string, pos: Vec3, r
   return addCabinet(d, p, { name, position: pos, rotationZ: rot }).id;
 }
 
-/** Bodenaufbau: Lattung (Zuschnitt) und Dämmung dazwischen, aus der Fahrzeuggeometrie. */
+/** Substructure of floor and ceiling: battens (cut list) and the insulation in between, from the vehicle geometry. */
 function FloorBuildTable({ project }: { project: Project }) {
   const { geometry } = useVehicle();
   if (!geometry) return null;
@@ -141,12 +142,12 @@ function FloorBuildTable({ project }: { project: Project }) {
   if (!cuts.length) return null;
   const mats = new Map(project.materials.map((m) => [m.id, m]));
   const rows = project.layers
-    .filter((l) => l.enabled && l.zone === "floor" && l.battens)
+    .filter((l) => l.enabled && (l.zone === "floor" || l.zone === "ceiling") && l.battens)
     .map((l) => {
       const mine = geometry.solids.filter((x) => x.layerId === l.id && !x.proxy);
-      const vol = (part: string) => mine.filter((x) => x.layerPart === part).reduce((a, x) => a + (x.size.x * x.size.y * x.size.z) / 1e9, 0);
-      const area = mine.filter((x) => x.layerPart === "infill").reduce((a, x) => a + (x.size.x * x.size.y) / 1e6, 0);
-      const cut = cuts.find((c) => c.layerLabel === l.label);
+      const vol = (part: string) => mine.filter((x) => x.layerPart === part).reduce((a, x) => a + solidVolume(x) / 1e9, 0);
+      const area = mine.filter((x) => x.layerPart === "infill").reduce((a, x) => a + solidArea(x) / 1e6, 0);
+      const cut = cuts.find((c) => c.zone === l.zone && c.layerLabel === l.label);
       return { l, cut, area, kgB: vol("batten") * (mats.get(l.battens!.materialId)?.density ?? 0), kgI: vol("infill") * (mats.get(l.materialId)?.density ?? 0) };
     });
   const lenText = (ls: number[]) => {
@@ -156,7 +157,7 @@ function FloorBuildTable({ project }: { project: Project }) {
   };
   return (
     <>
-      <h4>{tr("Bodenaufbau (Unterkonstruktion)")}</h4>
+      <h4>{tr("Unterkonstruktion (Boden und Decke)")}</h4>
       <table className="bom" data-testid="bom-battens">
         <thead>
           <tr>
@@ -171,7 +172,7 @@ function FloorBuildTable({ project }: { project: Project }) {
           {rows.map(({ l, cut, area, kgB, kgI }) => (
             <Fragment key={l.id}>
               <tr>
-                <td>{tr("Latten {0}", cut?.materialName)}</td>
+                <td>{l.zone === "ceiling" ? tr("Dachlatten {0}", cut?.materialName) : tr("Latten {0}", cut?.materialName)}</td>
                 <td>{tr("{0} × {1} mm", fmtNum(l.thickness), fmtNum(l.battens!.width))}</td>
                 <td>{cut ? lenText(cut.lengths) : "–"}</td>
                 <td>{cut ? tr("{0} m (+10 % Verschnitt: {1} m)", fmtNum(cut.totalM, 1), fmtNum(cut.totalM * 1.1, 1)) : "–"}</td>
@@ -188,7 +189,7 @@ function FloorBuildTable({ project }: { project: Project }) {
           ))}
         </tbody>
       </table>
-      <p className="hint">{tr("Die Bodenschichten zählen im Dialog „Planung → Gewicht“ als Ausbauschichten mit (nicht im Gesamtgewicht Einbauten unten).")}</p>
+      <p className="hint">{tr("Die Schichten zählen im Dialog „Planung → Gewicht“ als Ausbauschichten mit (nicht im Gesamtgewicht Einbauten unten).")}</p>
     </>
   );
 }
@@ -343,7 +344,7 @@ export function BomDialog() {
         const sum = bought.reduce((s, n) => s + (findProduct((n as { productId?: string }).productId)!.priceEur ?? 0), 0);
         return (
           <p data-testid="bom-products-price">
-            <b>{tr("Kaufteile mit Preisangabe: {0} €", fmtNum(sum))}</b> {tr("({0} Stück, Richtpreise laut Quelle). Weitere Kosten (Holz, Dämmung, Elektrik-Kleinteile) stehen bei Presets im Reiter „Projekt“.", bought.length)}
+            <b>{tr("Kaufteile mit Preisangabe: {0} €", fmtNum(sum))}</b> {tr("({0} Stück, Richtpreise laut Quelle). Weitere Kosten (Holz, Dämmung, Elektrik-Kleinteile) stehen bei Generator-Konzepten im Reiter „Projekt“.", bought.length)}
           </p>
         );
       })()}
@@ -397,27 +398,37 @@ export function AboutDialog() {
   );
 }
 
-/** Vorlagen für „+ Neues Bauteil“. Maße sind typische Beispielwerte – bitte an das eigene Gerät anpassen. */
-export const PART_TYPES: { id: string; label: string; size: Vec3; materialId: string; kind: "solid" | "panel" | "cabinet" }[] = [
-  { id: "fridge", label: tr("Kühlbox (Kompressor)"), size: { x: 700, y: 400, z: 450 }, materialId: "plastic", kind: "solid" },
-  { id: "power", label: tr("Powerstation"), size: { x: 380, y: 260, z: 300 }, materialId: "plastic", kind: "solid" },
-  { id: "battery", label: tr("Bordbatterie (LiFePO4)"), size: { x: 330, y: 175, z: 220 }, materialId: "plastic", kind: "solid" },
-  { id: "water", label: tr("Wassertank / Kanister"), size: { x: 400, y: 250, z: 400 }, materialId: "plastic", kind: "solid" },
-  { id: "toilet", label: tr("Toilette (Trenn-/Campingtoilette)"), size: { x: 400, y: 430, z: 420 }, materialId: "plastic", kind: "solid" },
-  { id: "stove", label: tr("Kocher"), size: { x: 350, y: 300, z: 100 }, materialId: "steel", kind: "solid" },
-  { id: "box", label: tr("Staubox / Kiste"), size: { x: 600, y: 400, z: 300 }, materialId: "plastic", kind: "solid" },
-  { id: "mattress", label: tr("Matratze / Polster"), size: { x: 1200, y: 1900, z: 100 }, materialId: "upholstery", kind: "solid" },
-  { id: "panel", label: tr("Holzplatte"), size: { x: 600, y: 400, z: 15 }, materialId: "birch", kind: "panel" },
-  { id: "cabinet", label: tr("Schrank mit Schubladen (Assistent)"), size: { x: 600, y: 500, z: 450 }, materialId: "birch", kind: "cabinet" },
-  { id: "drawer", label: tr("Eigener Auszug (Auszug-Editor)"), size: { x: 600, y: 500, z: 450 }, materialId: "birch", kind: "cabinet" },
-  { id: "free", label: tr("Frei (Quader)"), size: { x: 300, y: 300, z: 300 }, materialId: "plastic", kind: "solid" },
+type PartCategoryId = "general" | ProductCategoryId;
+
+/** Templates of the "new part" dialog. Sizes are typical examples; the dialog asks for the user's own dimensions. */
+export const PART_TYPES: { id: string; category: PartCategoryId; label: string; size: Vec3; materialId: string; kind: "solid" | "panel" | "cabinet" }[] = [
+  { id: "box", category: "general", label: tr("Staubox / Kiste"), size: { x: 600, y: 400, z: 300 }, materialId: "plastic", kind: "solid" },
+  { id: "panel", category: "general", label: tr("Holzplatte"), size: { x: 600, y: 400, z: 15 }, materialId: "birch", kind: "panel" },
+  { id: "cabinet", category: "general", label: tr("Schrank mit Schubladen (Assistent)"), size: { x: 600, y: 500, z: 450 }, materialId: "birch", kind: "cabinet" },
+  { id: "drawer", category: "general", label: tr("Eigener Auszug (Auszug-Editor)"), size: { x: 600, y: 500, z: 450 }, materialId: "birch", kind: "cabinet" },
+  { id: "mattress", category: "general", label: tr("Matratze / Polster"), size: { x: 1200, y: 1900, z: 100 }, materialId: "upholstery", kind: "solid" },
+  { id: "toilet", category: "general", label: tr("Toilette (Trenn-/Campingtoilette)"), size: { x: 400, y: 430, z: 420 }, materialId: "plastic", kind: "solid" },
+  { id: "free", category: "general", label: tr("Frei (Quader)"), size: { x: 300, y: 300, z: 300 }, materialId: "plastic", kind: "solid" },
+  { id: "power", category: "electrics", label: tr("Powerstation"), size: { x: 380, y: 260, z: 300 }, materialId: "plastic", kind: "solid" },
+  { id: "battery", category: "electrics", label: tr("Bordbatterie (LiFePO4)"), size: { x: 330, y: 175, z: 220 }, materialId: "plastic", kind: "solid" },
+  { id: "fridge", category: "cooling", label: tr("Kühlbox (Kompressor)"), size: { x: 700, y: 400, z: 450 }, materialId: "plastic", kind: "solid" },
+  { id: "stove", category: "kitchen", label: tr("Kocher"), size: { x: 350, y: 300, z: 100 }, materialId: "steel", kind: "solid" },
+  { id: "sink", category: "kitchen", label: tr("Spüle"), size: { x: 350, y: 320, z: 150 }, materialId: "stainless", kind: "solid" },
+  { id: "water", category: "water", label: tr("Wassertank / Kanister"), size: { x: 400, y: 250, z: 400 }, materialId: "plastic", kind: "solid" },
+  { id: "window", category: "openings", label: tr("Fenster"), size: { x: 500, y: 40, z: 350 }, materialId: "plastic", kind: "solid" },
+  { id: "vent", category: "openings", label: tr("Dachhaube"), size: { x: 450, y: 450, z: 150 }, materialId: "plastic", kind: "solid" },
 ];
+
+const PART_CATEGORIES: { id: PartCategoryId; label: string }[] = [{ id: "general", label: tr("Allgemein") }, ...PRODUCT_CATEGORIES];
 
 export function NewPartDialog() {
   const setUi = useStore((s) => s.setUi);
   const materials = useStore((s) => s.project.materials);
   const usable = useVehicle().geometry?.usable;
-  const [typeId, setTypeId] = useState(PART_TYPES[0]!.id);
+  const [category, setCategory] = useState<PartCategoryId>(() => useStore.getState().ui.newPartCategory ?? "general");
+  const types = PART_TYPES.filter((t) => t.category === category);
+  const products = category === "general" ? [] : productsIn(category);
+  const [typeId, setTypeId] = useState(types[0]!.id);
   const type = PART_TYPES.find((t) => t.id === typeId)!;
   const [name, setName] = useState(type.label.replace(/ \(.*\)$/, ""));
   const [size, setSize] = useState<Vec3>(type.size);
@@ -428,12 +439,18 @@ export function NewPartDialog() {
   const pickProduct = (id: string) => {
     const pr = findProduct(id)!;
     setProductId(id);
-    setTypeId(pr.kind === "fridge" ? "fridge" : pr.kind === "power" ? "power" : "free");
-    setName(`${pr.manufacturer} ${pr.model}`);
+    setTypeId("free");
+    setName(productName(pr));
     setSize({ ...pr.size });
     setMaterialId("plastic");
   };
+  // The requested category only applies to this opening
+  useEffect(() => setUi({ newPartCategory: null }), [setUi]);
   const close = () => setUi({ dialog: null });
+  const pickCategory = (id: PartCategoryId) => {
+    setCategory(id);
+    pickType(PART_TYPES.find((t) => t.category === id)!.id);
+  };
   const pickType = (id: string) => {
     const t = PART_TYPES.find((x) => x.id === id)!;
     setProductId(null);
@@ -472,21 +489,31 @@ export function NewPartDialog() {
   return (
     <Modal title={tr("Neues Bauteil")} onClose={close}>
       <div className="newpart">
-        <div className="type-grid" role="listbox" aria-label={tr("Bauteiltyp")}>
-          {PART_TYPES.map((t) => (
-            <button key={t.id} className={`type-card ${t.id === typeId && !productId ? "active-card" : ""}`} onClick={() => pickType(t.id)} data-testid={`np-type-${t.id}`}>
-              {tr(t.label)}
+        <div className="seg np-cats" role="tablist" aria-label={tr("Bauteiltyp")}>
+          {PART_CATEGORIES.map((c) => (
+            <button key={c.id} role="tab" aria-selected={c.id === category} className={c.id === category ? "active" : ""} onClick={() => pickCategory(c.id)} data-testid={`np-cat-${c.id}`}>
+              {c.label}
             </button>
           ))}
         </div>
-        <h4 className="np-head">{tr("Fertige Produkte (Herstellermaße)")}</h4>
-        <div className="type-grid" role="listbox" aria-label={tr("Fertige Produkte")}>
-          {PRODUCTS.map((pr) => (
-            <button key={pr.id} className={`type-card ${pr.id === productId ? "active-card" : ""}`} onClick={() => pickProduct(pr.id)} data-testid={`np-product-${pr.id}`}>
-              {tr(pr.manufacturer)} {tr(pr.model)}
-              <small>
-                {PRODUCT_KIND_LABEL[pr.kind]} · {pr.spec}
-              </small>
+        {products.length > 0 && <h4 className="np-head">{tr("Fertige Produkte")}</h4>}
+        {products.length > 0 && (
+          <div className="type-grid products" role="listbox" aria-label={tr("Fertige Produkte")}>
+            {products.map((pr) => (
+              <button key={pr.id} className={`type-card ${pr.id === productId ? "active-card" : ""}`} onClick={() => pickProduct(pr.id)} title={pr.spec} data-testid={`np-product-${pr.id}`}>
+                {productLabel(pr)}
+                <small>
+                  {PRODUCT_KIND_LABEL[pr.kind]} · {productFacts(pr)}
+                </small>
+              </button>
+            ))}
+          </div>
+        )}
+        {products.length > 0 && <h4 className="np-head">{tr("Eigene Maße")}</h4>}
+        <div className="type-grid" role="listbox" aria-label={tr("Eigene Maße")}>
+          {types.map((t) => (
+            <button key={t.id} className={`type-card ${t.id === typeId && !productId ? "active-card" : ""}`} onClick={() => pickType(t.id)} data-testid={`np-type-${t.id}`}>
+              {tr(t.label)}
             </button>
           ))}
         </div>

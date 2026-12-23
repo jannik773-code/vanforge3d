@@ -5,7 +5,7 @@ import { conceptGeometry } from "../src/examples/concepts";
 import { buildPresetProject } from "../src/examples/presets";
 
 const geom = conceptGeometry();
-const profile = profileFrom(defaultRequirements(), defaultEverydaySettings());
+const profile = profileFrom({ ...defaultRequirements(), dog: { enabled: true, name: "Mika", lengthCm: 80 } }, defaultEverydaySettings());
 const state = (r: ReturnType<typeof runScenario>, id: string) => r.checks.find((c) => c.id === id)?.state;
 
 describe("everyday test", () => {

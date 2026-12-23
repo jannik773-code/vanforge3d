@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loadLayout } from "./helpers";
 
 // Vehicle reference model: loading, scale check, component groups, doors, variants, collision model.
 type ModelInfo = { variant: string; meshes: number; visibleMeshes: number; doors: Record<string, { visible: boolean; x: number; y: number; yawDeg: number }>; hidden: string[] };
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
     throw e;
   });
   await page.addInitScript(() => {
-    if (!localStorage.getItem("vanforge.libraryOpen")) localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["presets"]));
+    if (!localStorage.getItem("vanforge.libraryOpen")) localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["panels"]));
   });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
@@ -115,8 +116,7 @@ test("V3: detailed model as quality option replaces the planning model", async (
 test("V4: closed rear doors stop the rear kitchen pull-outs; collision model survives a reload", async ({ page }) => {
   test.setTimeout(180_000);
   page.on("dialog", (d) => d.accept());
-  await page.getByTestId("tab-library").click();
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
   // Presets were planned against the nominal boxes: no conflicts, but the kitchen drawers need open doors
   await expect(page.getByTestId("status-errors")).toHaveText("0 Konflikte");

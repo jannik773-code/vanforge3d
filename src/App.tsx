@@ -1,3 +1,4 @@
+import { vehicleName } from "./vehicle/resolve";
 import { useEffect } from "react";
 import { ModeAnimDialog } from "./ui/ModeAnimDialog";
 import { CutEditor } from "./ui/CutEditor";
@@ -31,7 +32,7 @@ function StatusBar() {
   const { measurements } = useVehicle();
   const filePath = useStore((s) => s.filePath);
   const dirty = useStore((s) => s.dirty);
-  const variant = useStore((s) => s.project.vehicle.variant);
+  const vehicle = useStore((s) => s.project.vehicle);
   const setHighlight = useCollisionHighlight((s) => s.set);
   const errs = issues.filter((i) => i.severity === "error");
   const warns = issues.filter((i) => i.severity === "warning");
@@ -43,7 +44,7 @@ function StatusBar() {
   return (
     <div className="statusbar" data-testid="statusbar">
       <span>
-        {tr("Toyota Proace City {0} · {1} {2}", variant, filePath ?? tr("nicht gespeichert"), dirty ? " •" : "")}
+        {tr("{0} · {1} {2}", vehicleName(vehicle), filePath ?? tr("nicht gespeichert"), dirty ? " •" : "")}
       </span>
       {collisionOn ? (
         <>
@@ -147,7 +148,7 @@ function useKeyboard() {
 }
 
 function useAutosave() {
-  // A preview (AI advisor) is not saved until it is accepted
+  // A preview (AI advisor, generator concept) is not saved until it is accepted
   const project = useStore((s) => s.preview?.base ?? s.project);
   useEffect(() => {
     // Every project state is saved (freshly loaded presets too), so reloading the page loses nothing
@@ -183,7 +184,8 @@ function RestoreOnStart() {
 function useRestoreOnStart() {
   useEffect(() => {
     const auto = readAutosave();
-    if (!auto || auto.project.nodes.length === 0) return;
+    // An empty van can still hold kept generator concepts
+    if (!auto || (auto.project.nodes.length === 0 && !auto.project.versions?.length)) return;
     const st = useStore.getState();
     if (st.project.nodes.length > 0) return;
     st.replaceProject(auto.project, null);

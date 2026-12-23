@@ -11,7 +11,7 @@ import { indexNodes, topLevelAncestor, worldMatrix } from "./transforms";
 import { buildItems } from "./weight";
 
 /**
- * Smart build generator: turns the owner's requirements into ranked, editable layout concepts.
+ * Smart build generator: turns the user's requirements into ranked, editable layout concepts.
  *
  * The engine is deterministic. Every candidate is a complete layout – a preset or a layout the composer
  * (examples/composer.ts) builds from kit furniture for the requirements – and everything the ranking uses is measured
@@ -46,12 +46,12 @@ export interface BuildRequirements {
   weights: Record<Criterion, number>;
 }
 
-/** Defaults from the owner's profile: two adults, Mika (long-haired collie), summer trips, storage and simple conversion first. */
+/** Neutral starting point: two adults, no dog, storage and simple conversion first. Saved per device once changed. */
 export function defaultRequirements(): BuildRequirements {
   return {
     persons: 2,
     sleeperHeightCm: 178,
-    dog: { enabled: true, name: "Mika", lengthCm: 80 },
+    dog: { enabled: false, name: tr("Hund"), lengthCm: 80 },
     bedWidthCm: 135,
     bedSystem: "any",
     bodyHoles: true,
@@ -232,7 +232,7 @@ export const VOXEL = 40;
 /** Covers up to this height above the floor count the whole space below them as storage. */
 export const LOW_COVER = 720;
 /** Groups whose underside is not storage: tables, ceiling, windows, the dog's places. */
-export const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hundeplatz|Dachhaube)/;
+export const NOT_A_COVER = /^(Tisch|Decke|Aufstellfenster|Fenster|Mika|Hund:|Hunde-Transportbox|Hundeplatz|Dachhaube)/;
 export const isCushion = (n: PartNode) => /cushion|upholstery/.test(n.materialId) || /matratze|polster/i.test(n.name);
 
 /**
@@ -369,8 +369,8 @@ export function coolerReach(p: Project, mode: LivingMode, ceilingZ: number): boo
   return !!r && r.free >= 350;
 }
 
-export const DOG_DAY = /^Mika-Platz Tag|^Hundematte/;
-export const DOG_NIGHT = /^Mika-Platz Nacht/;
+export const DOG_DAY = /^(Mika-Platz|Hundeplatz) Tag|^Hundematte/;
+export const DOG_NIGHT = /^(Mika-Platz|Hundeplatz) Nacht/;
 
 /** Measures a candidate layout. */
 export function measureConcept(c: ConceptCandidate, geom: VehicleGeometry): ConceptMetrics {
@@ -477,7 +477,7 @@ export function metricChecks(m: ConceptMetrics, req: BuildRequirements): Functio
         : {
             id: "sitUpright",
             title: tr("Aufrecht im Bett sitzen"),
-            // The Proace City is 1.25 m high inside: nobody sits fully upright on a bed at seat height
+            // Compact vans are about 1.25 m high inside: nobody sits fully upright on a bed at seat height
             state: head >= sit ? "ok" : head >= sit - 300 ? "warn" : "fail",
             detail: tr("{0} cm über der Matratze, Sitzhöhe bei {1} cm Körpergröße ca. {2} cm.", fmt(head / 10), fmt(req.sleeperHeightCm), fmt(sit / 10)),
           },

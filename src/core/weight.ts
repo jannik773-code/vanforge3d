@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import type { VehicleGeometry } from "../vehicle/geometry";
+import { solidVolume, type VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { LoadItem, Material, PartNode, Project, WeightSettings } from "./model";
 import { findProduct } from "./products";
@@ -60,8 +60,8 @@ export interface WeightResult {
 }
 
 /**
- * Standardwerte. Zulässige Achslasten laut Zulassungsbescheinigung des Nutzerfahrzeugs (Proace City L2,
- * Feld 8.1 = 1.200 kg vorne, 8.2 = 1.400 kg hinten, Angabe des Nutzers 11.12.2026). Leer-Verteilung bis zur Wägung geschätzt.
+ * Fallbacks. Axle limits come from the project (planning), then from the vehicle (`weight.axleFront/Rear`), and only
+ * then from here. The empty axle split is an estimate until the van has been weighed.
  */
 export const WEIGHT_DEFAULTS = {
   axleFrontMaxKg: 1200,
@@ -75,7 +75,7 @@ export const WEIGHT_DEFAULTS = {
 export function defaultLoads(cargoLength = 2167): LoadItem[] {
   return [
     { id: "beifahrer", label: tr("Beifahrer (75 kg)"), kg: 75, y: cargoLength + 250, enabled: true },
-    { id: "hund", label: tr("Hund"), kg: 30, y: 1700, enabled: true },
+    { id: "hund", label: tr("Hund"), kg: 30, y: Math.round(cargoLength * 0.78), enabled: false },
     { id: "gepaeck", label: tr("Kleidung, Bettzeug, Gepäck"), kg: 40, y: 900, enabled: true },
     { id: "kueche", label: tr("Lebensmittel, Geschirr, Kochzeug"), kg: 20, y: 300, enabled: true },
     { id: "zubehoer", label: tr("Campingstühle, Werkzeug, Kabeltrommel"), kg: 20, y: 200, enabled: true },
@@ -139,7 +139,7 @@ export function layerItems(project: Project, geom: VehicleGeometry | null): Weig
     // Radkastenverkleidung ist ein Paket (Alubutyl + Armaflex + Filz): Mischdichte ca. 200 kg/m³
     if (isArch) density = 200;
     // Quader der Radkastenverkleidung ist voll – nur die Hülle zählt (ca. 3 Flächen × Stärke)
-    let vol = (s.size.x * s.size.y * s.size.z) / 1e9;
+    let vol = solidVolume(s) / 1e9;
     if (isArch) vol = ((s.size.y * s.size.z * 2 + s.size.x * s.size.y) * layer.thickness) / 1e9 / 2;
     const kg = vol * density;
     const y = s.matrix.elements[13]! + s.size.y / 2;
@@ -182,8 +182,8 @@ export function computeWeight(project: Project, ms: Map<string, ResolvedMeasurem
   const emptyFront = empty != null ? ws.emptyFrontKg ?? empty * WEIGHT_DEFAULTS.emptyFrontShare : null;
   const emptyRear = empty != null && emptyFront != null ? empty - emptyFront : null;
 
-  const fMax = ws.axleFrontMaxKg ?? WEIGHT_DEFAULTS.axleFrontMaxKg;
-  const rMax = ws.axleRearMaxKg ?? WEIGHT_DEFAULTS.axleRearMaxKg;
+  const fMax = ws.axleFrontMaxKg ?? mval(ms, "weight.axleFront") ?? WEIGHT_DEFAULTS.axleFrontMaxKg;
+  const rMax = ws.axleRearMaxKg ?? mval(ms, "weight.axleRear") ?? WEIGHT_DEFAULTS.axleRearMaxKg;
   const fKg = emptyFront != null ? emptyFront + addFront : addFront;
   const rKg = emptyRear != null ? emptyRear + addRear : addRear;
   const fPct = emptyFront != null ? (fKg / fMax) * 100 : null;

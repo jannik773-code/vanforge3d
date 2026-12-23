@@ -146,7 +146,7 @@ function intrudersAbove(p: Project, mat: Box3, clear: number, mode: LivingMode):
   const space = new Box3(new Vector3(mat.min.x + 1, mat.min.y + 1, mat.max.z + 1), new Vector3(mat.max.x - 1, mat.max.y - 1, mat.max.z + clear));
   const out: string[] = [];
   for (const n of p.nodes) {
-    if (n.type !== "part" || /^Mika-Platz/.test(n.name) || !isActiveInMode(n, idx, mode)) continue;
+    if (n.type !== "part" || /^Hundeplatz/.test(n.name) || !isActiveInMode(n, idx, mode)) continue;
     const m = worldMatrix(n.id, idx);
     const b = new Box3().setFromPoints([new Vector3(0, 0, 0).applyMatrix4(m), new Vector3(n.size.x, n.size.y, n.size.z).applyMatrix4(m)]);
     if (b.intersectsBox(space)) out.push(n.name);
@@ -154,26 +154,26 @@ function intrudersAbove(p: Project, mat: Box3, clear: number, mode: LivingMode):
   return out;
 }
 
-describe.each([...STORAGE_PRESETS, ...SUMMER_PRESETS])("Mika in preset %s", (id) => {
+describe.each([...STORAGE_PRESETS, ...SUMMER_PRESETS])("Dog places in layout %s", (id) => {
   it("day: a mat of at least 0.35 m² (shortest side ≥ 450 mm) with ≥ 600 mm free above it", () => {
     const p = buildPresetProject(id, "day");
-    const mat = bounds(p, /^Mika-Platz Tag/, "day");
+    const mat = bounds(p, /^Hundeplatz Tag/, "day");
     expect(mat.isEmpty()).toBe(false);
     const w = mat.max.x - mat.min.x;
     const l = mat.max.y - mat.min.y;
     expect(Math.min(w, l)).toBeGreaterThanOrEqual(450);
     expect(w * l).toBeGreaterThanOrEqual(350_000);
     expect(intrudersAbove(p, mat, 600, "day")).toEqual([]);
-    expect(bounds(p, /^Mika-Platz Nacht/, "day").isEmpty()).toBe(true);
+    expect(bounds(p, /^Hundeplatz Nacht/, "day").isEmpty()).toBe(true);
   });
 
   it("night: a dog bed of at least 450 × 450 mm with ≥ 450 mm free above it", () => {
     const p = buildPresetProject(id, "night");
-    const bed = bounds(p, /^Mika-Platz Nacht/, "night");
+    const bed = bounds(p, /^Hundeplatz Nacht/, "night");
     expect(bed.isEmpty()).toBe(false);
     expect(Math.min(bed.max.x - bed.min.x, bed.max.y - bed.min.y)).toBeGreaterThanOrEqual(450);
     expect(intrudersAbove(p, bed, 450, "night")).toEqual([]);
-    expect(bounds(p, /^Mika-Platz Tag/, "night").isEmpty()).toBe(true);
+    expect(bounds(p, /^Hundeplatz Tag/, "night").isEmpty()).toBe(true);
   });
 
   it("adds storage: cab net always", () => {

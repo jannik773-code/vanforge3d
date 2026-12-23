@@ -181,7 +181,7 @@ describe("inventory", () => {
     const night = plan.placements.find((x) => x.itemId === "nacht")!;
     expect(night.status).toBe("placed");
     expect(night.nightOk).toBe(true);
-    expect(plan.pieces).toBe(defaultInventory().reduce((s, i) => s + (i.count ?? 1), 0));
+    expect(plan.pieces).toBe(defaultInventory().filter((i) => i.enabled !== false).reduce((s, i) => s + (i.count ?? 1), 0));
     expect(plan.placed).toBeGreaterThan(8);
   });
 

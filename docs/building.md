@@ -61,7 +61,7 @@ Local build: `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and
 `VanForge3D-Browser.zip`.
 
 It also writes `dist-web/standalone/VanForge3D.html`, the same app with the models embedded as inert data blocks. That
-one file needs no folder next to it; releases offer it as `VanForge3D.html`. It is right at the per-file limit of the
+one file needs no folder next to it; releases offer it as `VanForge3D.html`. It exceeds the per-file limit of the
 online copy, so the artifact and the website keep using the split files.
 
 In the split build vehicle models are not inlined: `scripts/vite-vehicle-packs.mjs` turns every `*.glb?url` import into an asset pack

@@ -4,7 +4,10 @@ import { flattenOutline, holePolygon, rotateCut90 } from "../core/panelCut";
 import type { BuildStep, HardwareRow } from "../core/instructions";
 import { explodedDrawing, furnitureAssemblies, partsTable, stageDrawing, type IsoDrawing } from "../core/assembly";
 import type { Project } from "../core/model";
+import { electricsParts, safetyNotes } from "../core/electrics";
+import { chosenDevices } from "../core/electricDevices";
 import type { PowerResult } from "../core/power";
+import { cableText, fuseText } from "../core/schematic";
 import type { RegCheck } from "../core/registration";
 import type { WeightResult } from "../core/weight";
 import { numberLocale, tr } from "../core/i18n";
@@ -14,7 +17,7 @@ import { numberLocale, tr } from "../core/i18n";
  * Die PDF-Standardschrift kennt nur WinAnsi-Zeichen; andere Zeichen werden ersetzt.
  */
 
-const MAP: Record<string, string> = { "→": "->", "←": "<-", "≥": ">=", "≤": "<=", "≈": "ca.", "₄": "4", "₂": "2", "☀": "", "☾": "", "✓": "OK", "✗": "X", "•": "-", "−": "-", " ": " ", " ": " " };
+const MAP: Record<string, string> = { "κ": "k", "→": "->", "←": "<-", "≥": ">=", "≤": "<=", "≈": "ca.", "₄": "4", "₂": "2", "☀": "", "☾": "", "✓": "OK", "✗": "X", "•": "-", "−": "-", " ": " ", " ": " " };
 const WINANSI_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
 
 export function pdfSafe(s: string): string {
@@ -30,11 +33,17 @@ export function pdfSafe(s: string): string {
 const fmt = (v: number, d = 1) => v.toLocaleString(numberLocale(), { maximumFractionDigits: d });
 
 class Writer {
-  doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  doc: jsPDF;
   y = 18;
   readonly left = 16;
-  pageW = 210;
-  pageH = 297;
+  pageW: number;
+  pageH: number;
+
+  constructor(orientation: "portrait" | "landscape" = "portrait") {
+    this.doc = new jsPDF({ unit: "mm", format: "a4", orientation, compress: true });
+    this.pageW = orientation === "portrait" ? 210 : 297;
+    this.pageH = orientation === "portrait" ? 297 : 210;
+  }
 
   get width() {
     return this.pageW - 2 * this.left;
@@ -321,6 +330,46 @@ function furnitureSection(w: Writer, project: Project) {
   }
 }
 
+const CABLE_NOTE = tr("Querschnitt nach Spannungsfall (Kupfer κ = 56) und Strombelastbarkeit; Sicherung ≥ 1,25 × Betriebsstrom und ≤ Belastbarkeit der Leitung. Länge = einfache Strecke, gerechnet wird Hin- und Rückleiter.");
+
+const cableRows = (pw: PowerResult) => pw.cables.map((c) => [tr(c.label), `${fmt(c.currentA)} A`, `${fmt(c.lengthM)} m`, `${fmt(c.minAreaMm2, 2)} mm²`, cableText(c), fuseText(c), `${fmt(c.dropPct)} %`]);
+
+export interface ElectricsPdfInput {
+  projectName: string;
+  power: PowerResult;
+  /** Circuit diagram as a PNG data URL with its size in drawing units */
+  diagram: { png: string; width: number; height: number } | null;
+}
+
+/** Circuit diagram (landscape), cable list, shopping list and safety rules of the installation. */
+export function electricsPdf(d: ElectricsPdfInput): Blob {
+  const w = new Writer("landscape");
+  w.h1(tr("Schaltplan: {0}", d.projectName));
+  w.p(tr("Planungshilfe, erstellt am {0} mit VanForge. Vor dem Bau die Handbücher der Geräte prüfen und die Anlage von einer Elektrofachkraft abnehmen lassen.", new Date().toLocaleDateString(numberLocale())), { size: 8.5, color: [140, 90, 10] });
+  if (d.diagram) {
+    const maxH = w.pageH - w.y - 18;
+    const k = Math.min(w.width / d.diagram.width, maxH / d.diagram.height);
+    w.doc.addImage(d.diagram.png, "PNG", w.left + (w.width - d.diagram.width * k) / 2, w.y, d.diagram.width * k, d.diagram.height * k);
+  }
+  w.newPage();
+  w.h2(tr("Kabel und Sicherungen"));
+  w.table([tr("Leitung"), tr("Strom"), tr("Länge"), tr("nötig"), tr("gewählt"), tr("Sicherung"), tr("Spannungsfall")], cableRows(d.power), [4.2, 1, 1, 1.2, 1.2, 1.2, 1.6], { alignRight: [1, 2, 3, 4, 5, 6] });
+  w.p(CABLE_NOTE, { size: 8, color: [100, 105, 115] });
+  const problems = d.power.issues.filter((i) => i.level !== "ok");
+  if (problems.length) {
+    w.h2(tr("Offene Punkte"));
+    for (const i of problems) w.p(i.text, { bullet: true });
+  }
+  if (d.power.electrics) {
+    w.h2(tr("Teileliste"));
+    w.table([tr("Teil"), tr("Menge")], electricsParts(d.power.electrics, chosenDevices(d.power.electrics.system)).map((x) => [x.label, x.qty]), [5, 1]);
+    w.h2(tr("Sicherheitsregeln"));
+    for (const t of safetyNotes(d.power.electrics.system)) w.p(t, { bullet: true });
+  }
+  w.footer(tr("Schaltplan: {0}", d.projectName));
+  return w.doc.output("blob");
+}
+
 export function instructionsPdf(d: InstructionsInput): Blob {
   const w = new Writer();
   w.h1(d.project ? tr("Ausbauhandbuch: {0}", d.projectName) : tr("Bauanleitung: {0}", d.projectName));
@@ -366,11 +415,11 @@ export function instructionsPdf(d: InstructionsInput): Blob {
   w.h2(tr("Anhang A: Leitungen und Sicherungen (12 V)"));
   w.table(
     [tr("Leitung"), tr("Strom"), tr("Länge"), tr("nötig"), tr("gewählt"), tr("Sicherung"), tr("Spannungsfall")],
-    pw.cables.map((c) => [c.label, `${fmt(c.currentA)} A`, `${fmt(c.lengthM)} m`, `${fmt(c.minAreaMm2, 2)} mm²`, `${fmt(c.areaMm2)} mm²`, `${fmt(c.fuseA)} A`, `${fmt(c.dropPct)} %`]),
-    [4.5, 1, 1, 1.2, 1.2, 1.2, 1.3],
+    cableRows(pw),
+    [4.2, 1, 1, 1.2, 1.2, 1.2, 1.6],
     { alignRight: [1, 2, 3, 4, 5, 6] },
   );
-  w.p(tr("Querschnitt nach Spannungsfall 3 % (Kupfer κ = 56) und Strombelastbarkeit; Sicherung ≥ 1,25 × Betriebsstrom und ≤ Belastbarkeit der Leitung. Länge = einfache Strecke, gerechnet wird Hin- und Rückleiter."), { size: 8, color: [100, 105, 115] });
+  w.p(CABLE_NOTE, { size: 8, color: [100, 105, 115] });
 
   w.newPage();
   cutPlanSection(w, d.cut, tr("Anhang B: Zuschnittliste"));

@@ -23,7 +23,7 @@ Tagged releases (`v0.2.0`, …) are stable. The `nightly` pre-release is rebuilt
 - Build layers (insulation, lining, floor on battens), realistic cargo interior and photoreal exterior
 - Panels with free outlines and cut-outs, parametric cabinets, drawer editor, fasteners
 - Collision check (SAT with exact penetration depth) including motion check along drawer travel
-- Day/night layouts with conversion animation, twelve build presets (six of them maximise storage and plan the dog's place by day and night)
+- Day/night layouts with conversion animation, build generator that composes and rates layouts for your requirements
 - Planning: weight and axle loads, power planner, cut list (PDF/CSV/SVG/DXF), registration check, build instructions PDF
 - Undo/redo, atomic save with backup, autosave and recovery, BOM, GLB export, share link
 

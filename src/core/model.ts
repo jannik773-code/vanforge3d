@@ -92,6 +92,8 @@ export interface CabinetParams {
   slideLength?: number;
   /** Deckel (Standard true). false z. B. unter einer Bettplatte, die selbst den Deckel bildet. */
   topPanel?: boolean;
+  /** Cabinet without drawers: one flap as front, opening upwards or downwards; missing = open front. */
+  flap?: "up" | "down";
   /** Eigenes Material für Fronten (Standard = Korpusmaterial). */
   frontMaterialId?: string;
 }
@@ -205,13 +207,15 @@ export interface BuildLayer {
   /** Wände: Trennhöhe in mm über fertigem Boden (nur mit upperMaterialId) */
   splitHeight?: number;
   /**
-   * Boden: Unterkonstruktion aus einzelnen Latten; materialId ist dann die Dämmung zwischen den Latten
-   * (z. B. Armaflex). Richtung der Latten = direction (Standard quer). null = bewusst ohne Latten.
+   * Floor and ceiling: substructure of single battens; materialId is then the insulation between them (e.g. Armaflex).
+   * Batten direction = direction (default: across on the floor, lengthwise on the ceiling). null = deliberately none.
    */
   battens?: BattenSpec | null;
+  /** Ceiling: false = flat lining under the lowest roof bow; default follows the curve of the roof */
+  curved?: boolean;
 }
 
-/** Lattung der Bodenunterkonstruktion (Höhe = Schichtstärke). */
+/** Battens of a floor or ceiling substructure (height = layer thickness). */
 export interface BattenSpec {
   /** Lattenbreite in mm */
   width: number;
@@ -275,10 +279,13 @@ export interface Project {
   vehicle: {
     definitionId: string;
     definitionVersion: string;
-    variant: "L1" | "L2";
+    /** Variant id of the vehicle definition (body length, size class …) */
+    variant: string;
+    /** The owner's own name for the vehicle (optional) */
+    name?: string;
     overrides: Record<string, MeasurementOverride>;
     /**
-     * Collision model of the body (optional, schema v1): "contour" follows the reference vehicle model (L2 only),
+     * Collision model of the body (optional, schema v1): "contour" follows the reference vehicle model (variants with a contour),
      * missing or "nominal" uses boxes from the published dimensions as before.
      */
     bodyModel?: "nominal" | "contour";
@@ -358,9 +365,65 @@ export interface PowerConsumer {
   /** einfache Leitungslänge Verteiler → Verbraucher in m (nur 12 V) */
   cableM: number;
   enabled: boolean;
+  /** When the device usually runs (battery simulation); missing = derived from the hours */
+  time?: ConsumerTime;
 }
 
+export type ConsumerTime = "always" | "day" | "evening" | "night" | "meals";
+
+export type BatteryChemistry = "lifepo4" | "agm" | "gel";
+
+/** Manual choice for one circuit of the fixed installation; missing values are calculated. */
+export interface CircuitOverride {
+  lengthM?: number;
+  areaMm2?: number;
+  fuseA?: number;
+}
+
+/** Fixed electrical installation (core/electrics.ts). Every part is optional equipment except the battery. */
+export interface ElectricSystem {
+  systemVoltage: 12 | 24;
+  battery: {
+    chemistry: BatteryChemistry;
+    /** Capacity of one battery (at system voltage) */
+    ah: number;
+    /** Equal batteries in parallel */
+    count: number;
+    /** Continuous discharge limit of one battery (BMS); missing = guide value of the chemistry */
+    maxDischargeA?: number;
+    /** Charge limit of one battery; missing = guide value of the chemistry */
+    maxChargeA?: number;
+  };
+  /** 230 V inverter; `combi` = inverter/charger with built-in transfer switch */
+  inverter?: { watts: number; combi: boolean; idleW: number; hoursOn: number };
+  /** Solar array and MPPT controller; module data from the label on its back */
+  solar?: { moduleWp: number; vocV: number; iscA: number; series: number; parallel: number; mpptMaxV: number; mpptMaxA: number };
+  /** DC-DC charger from the starter battery */
+  booster?: { amps: number; hoursPerDay: number };
+  /** Shore power inlet with charger */
+  shore?: { chargerA: number; hoursPerDay: number };
+  /** Summer heat behind the lining: ambient temperature for the ampacity */
+  ambientC?: number;
+  /** Several loaded circuits in one loom or conduit */
+  bundled?: boolean;
+  /** Chosen library products by role, tells apart devices with the same values */
+  devices?: { [role in "battery" | "inverter" | "solar" | "mppt" | "booster" | "charger"]?: string };
+  /** Overrides by circuit id */
+  circuits?: Record<string, CircuitOverride>;
+}
+
+/** Moved symbols of the circuit diagram, by symbol id */
+export type SchematicLayout = Record<string, { x: number; y: number }>;
+
 export interface PowerSettings {
+  /** "station" (default) = portable power station, "fixed" = built-in battery system */
+  kind?: "station" | "fixed";
+  system?: ElectricSystem;
+  layout?: { station?: SchematicLayout; fixed?: SchematicLayout };
+  /** Days the battery should last without the vehicle being charged by shore power (recommendation) */
+  targetDays?: number;
+  /** Solar losses by partial shade in % (awning, trees, roof rack) */
+  shadePct?: number;
   batteryWh?: number;
   inverterW?: number;
   /** nutzbarer Anteil der Batterie in % */
@@ -413,7 +476,7 @@ export interface PlanningData {
   registration?: Record<string, boolean>;
   /** Cost planner: budget, manual target items, expenses */
   costs?: CostSettings;
-  /** Things to take along (core/inventory.ts); missing = the default list for the owner's profile */
+  /** Things to take along (core/inventory.ts); missing = the default list */
   inventory?: InventoryItem[];
 }
 

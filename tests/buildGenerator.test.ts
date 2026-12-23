@@ -21,7 +21,7 @@ const candidates = presetCandidates();
 const geom = conceptGeometry();
 const byId = (id: string) => candidates.find((c) => c.id === id)!;
 const cache = new Map<string, ConceptMetrics>();
-const req = (patch: Partial<BuildRequirements> = {}): BuildRequirements => ({ ...defaultRequirements(), ...patch });
+const req = (patch: Partial<BuildRequirements> = {}): BuildRequirements => ({ ...defaultRequirements(), dog: { enabled: true, name: "Mika", lengthCm: 80 }, ...patch });
 
 function part(p: Project, parentId: string | null, name: string, min: [number, number, number], size: [number, number, number]): PartNode {
   const n: PartNode = {
@@ -51,10 +51,10 @@ function group(p: Project, name: string): GroupNode {
 }
 
 describe("requirements", () => {
-  it("defaults follow the owner's profile and survive a round trip", () => {
+  it("defaults are neutral (no dog) and survive a round trip", () => {
     const d = defaultRequirements();
     expect(d.persons).toBe(2);
-    expect(d.dog).toEqual({ enabled: true, name: "Mika", lengthCm: 80 });
+    expect(d.dog).toEqual({ enabled: false, name: "Hund", lengthCm: 80 });
     expect(normalizeRequirements(JSON.parse(JSON.stringify(d)))).toEqual(d);
   });
 
@@ -65,7 +65,7 @@ describe("requirements", () => {
     expect(r.bedSystem).toBe("any");
     expect(r.weights.storage).toBe(5);
     expect(r.weights.cost).toBe(defaultRequirements().weights.cost);
-    expect(r.dog.name).toBe("Mika");
+    expect(r.dog.name).toBe("Hund");
     expect(normalizeRequirements(null)).toEqual(defaultRequirements());
   });
 });

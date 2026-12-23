@@ -1,29 +1,27 @@
 import { useDevice } from "../state/device";
-import { Fragment, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { defaultCabinetParams } from "../core/generators";
 import { ARMAFLEX_THICKNESSES, PANEL_THICKNESS_PRESETS, ZONE_CATEGORIES } from "../core/materials";
 import { MaterialGallery, MaterialSwatch } from "./MaterialPicker";
 import type { InlayFixing, InlayPanelMaterial } from "../core/claddingPresets";
-import type { BuildLayer, CabinetParams, Project, SceneNode, VerificationStatus } from "../core/model";
+import type { BuildLayer, CabinetParams, Project, SceneNode } from "../core/model";
 import { useStore } from "../state/store";
-import { PRODUCTS, PRODUCT_KIND_LABEL } from "../core/products";
+import { PRODUCT_CATEGORIES, PRODUCT_KIND_LABEL, productFacts, productLabel, productsIn, type ProductCategoryId } from "../core/products";
 import { FASTENERS, FASTENER_KIND_LABEL, fastenerHint } from "../core/fasteners";
 import { surfacePick } from "../viewport/FastenerPlacer";
-import { PRESETS, presetCosts, type PresetId } from "../examples/presets";
-import { useVehicle } from "../state/derived";
-import { STATUS_LABEL } from "../vehicle/types";
 import { dropRef } from "../viewport/Viewport";
 import { actions } from "./actions";
 import { askConfirm } from "./confirm";
 import { polylineLength, rectInfo } from "../core/sketch";
+import { LibraryMenu } from "./LibraryMenu";
 import { NumberField, fmtNum } from "./NumberField";
 import { ensureFloorSupport } from "../core/floorBuild";
-import { DEFAULT_BATTENS } from "../vehicle/geometry";
-import { VehicleModelPanel } from "./VehicleModelPanel";
+import { BuildUpTab } from "./BuildUpTab";
+import { VehicleTab } from "./VehicleTab";
 import { findTemplate, useDrawerTemplates, type DrawerTemplate } from "../core/drawerTemplates";
-import { numberLocale, tr } from "../core/i18n";
+import { tr } from "../core/i18n";
 import { FURNITURE_TYPES, furnitureType } from "../core/furnitureKit";
-import { hidePreset, resetPresetText, restoreHidden, setPresetText, usePresetOverrides } from "../core/presetOverrides";
 
 export const CABINET_PRESETS: Record<string, { label: string; name: string; params: CabinetParams }> = {
   drawer1: { label: tr("Schrank mit Schublade"), name: "Schubladenschrank", params: defaultCabinetParams() },
@@ -33,12 +31,73 @@ export const CABINET_PRESETS: Record<string, { label: string; name: string; para
   box: { label: tr("Staubox / Korpus"), name: "Staubox", params: { ...defaultCabinetParams(), width: 500, depth: 400, height: 400, drawerCount: 0 } },
 };
 
-type LibItem = { key: string; label: string; hint: string; /** Zwischenüberschrift innerhalb der Kategorie */ sub?: string; run: (at?: { x: number; y: number; z: number }) => void };
+type LibItem = {
+  key: string;
+  label: string;
+  hint: string;
+  /** Longer text for the tooltip (default: hint) */
+  detail?: string;
+  /** Sub-category; each one becomes a dropdown of its own */
+  sub?: string;
+  /** Extra words the search finds */
+  search?: string;
+  /** "Other device" entry at the end of a product category (not counted) */
+  custom?: boolean;
+  /** Opens a dialog instead of inserting a part: cannot be dropped into the 3D view */
+  dialog?: boolean;
+  run: (at?: { x: number; y: number; z: number }) => void;
+};
 
-function libraryItems(openWizard: (preset: string) => void): { id: string; title: string; items: LibItem[] }[] {
+/** The library is grouped into areas (headings), each with collapsible categories. */
+type LibArea = "furniture" | "devices" | "body";
+const AREA_LABEL: Record<LibArea, string> = { furniture: tr("Möbel & Holz"), devices: tr("Geräte & Technik"), body: tr("Verkleidung & Befestigung") };
+type LibGroup = { id: string; area: LibArea; title: string; items: LibItem[] };
+
+function productItems(category: ProductCategoryId, several: boolean): LibItem[] {
+  return [
+    ...productsIn(category).map((pr) => ({
+      key: `product-${pr.id}`,
+      label: productLabel(pr),
+      ...(several ? { sub: PRODUCT_KIND_LABEL[pr.kind] } : {}),
+      hint: productFacts(pr),
+      detail: [pr.spec, pr.note].filter(Boolean).join(" · "),
+      search: `${PRODUCT_KIND_LABEL[pr.kind]} ${pr.spec}`,
+      run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
+    })),
+    {
+      key: `custom-${category}`,
+      label: tr("＋ Anderes Gerät"),
+      hint: tr("mit eigenen Maßen eingeben"),
+      custom: true,
+      dialog: true,
+      run: () => useStore.getState().setUi({ dialog: "newPart", newPartCategory: category }),
+    },
+  ];
+}
+
+function libraryGroups(openWizard: (preset: string) => void): LibGroup[] {
   return [
     {
+      id: "kit",
+      area: "furniture",
+      title: tr("Möbelbaukasten (Werkbank)"),
+      items: FURNITURE_TYPES.map((t) => ({
+        key: `kit-${t}`,
+        label: furnitureType(t).label,
+        hint: tr("in der Werkbank auf den Millimeter einstellen"),
+        dialog: true,
+        run: () => useStore.getState().setUi({ dialog: "workbench", workbenchTarget: null, workbenchType: t }),
+      })),
+    },
+    {
+      id: "cabinets",
+      area: "furniture",
+      title: tr("Möbel & Schubladen"),
+      items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: tr("{0} × {1} × {2} mm – Assistent", v.params.width, v.params.depth, v.params.height), run: () => openWizard(k) })),
+    },
+    {
       id: "panels",
+      area: "furniture",
       title: tr("Holzplatten"),
       items: [
         ...PANEL_THICKNESS_PRESETS.map((t) => ({ key: `panel-${t}`, label: tr("Platte {0} mm (liegend)", t), hint: tr("600 × 400 mm, Birke Multiplex"), run: (at?: { x: number; y: number; z: number }) => actions.addPanel(t, "horizontal", at) })),
@@ -46,7 +105,15 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
       ],
     },
     {
+      id: "objects",
+      area: "furniture",
+      title: tr("Freie Körper"),
+      items: [{ key: "solid", label: tr("Quader"), hint: tr("300 × 300 × 300 mm, Maße und Material danach frei wählbar"), run: (at) => actions.addSolid(at) }],
+    },
+    ...PRODUCT_CATEGORIES.map((c) => ({ id: `products-${c.id}`, area: "devices" as const, title: c.label, items: productItems(c.id, c.kinds.length > 1) })),
+    {
       id: "cladding",
+      area: "body",
       title: tr("Verkleidung & Dämmung (Zuschnitt)"),
       items: [
         { key: "clad-fields", sub: tr("Wandverkleidung"), label: tr("Blechfelder verkleiden (beide Seiten)"), hint: tr("je Prägefeld eine Platte mit runden Ecken – passt genau ins Feld"), run: () => actions.addWallCladding("fields") },
@@ -57,33 +124,8 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
       ],
     },
     {
-      id: "kit",
-      title: tr("Möbelbaukasten (Werkbank)"),
-      items: FURNITURE_TYPES.map((t) => ({
-        key: `kit-${t}`,
-        label: furnitureType(t).label,
-        hint: tr("in der Werkbank auf den Millimeter einstellen"),
-        run: () => useStore.getState().setUi({ dialog: "workbench", workbenchTarget: null, workbenchType: t }),
-      })),
-    },
-    {
-      id: "cabinets",
-      title: tr("Möbel & Schubladen"),
-      items: Object.entries(CABINET_PRESETS).map(([k, v]) => ({ key: k, label: v.label, hint: tr("{0} × {1} × {2} mm – Assistent", v.params.width, v.params.depth, v.params.height), run: () => openWizard(k) })),
-    },
-    {
-      id: "products",
-      title: tr("Kaufteile (Kühlbox, Strom, Küche, Fenster)"),
-      items: PRODUCTS.map((pr) => ({
-        key: `product-${pr.id}`,
-        label: `${tr(pr.manufacturer)} ${tr(pr.model)}`,
-        sub: PRODUCT_KIND_LABEL[pr.kind],
-        hint: `${pr.size.x} × ${pr.size.y} × ${pr.size.z} mm · ${String(pr.weightKg).replace(".", ",")} kg${pr.priceEur ? ` · ca. ${pr.priceEur} €` : ""} · ${pr.spec}`,
-        run: (at?: { x: number; y: number; z: number }) => actions.addProduct(pr.id, at),
-      })),
-    },
-    {
       id: "fasteners",
+      area: "body",
       title: tr("Schrauben, Nieten & Befestiger"),
       items: FASTENERS.map((f) => ({
         key: `fastener-${f.id}`,
@@ -93,15 +135,10 @@ function libraryItems(openWizard: (preset: string) => void): { id: string; title
         run: () => actions.startFastenerTool(f.id),
       })),
     },
-    {
-      id: "objects",
-      title: tr("Individuelle Objekte"),
-      items: [{ key: "solid", label: tr("Quader (Kühlbox, Wassertank …)"), hint: tr("300 × 300 × 300 mm"), run: (at) => actions.addSolid(at) }],
-    },
   ];
 }
 
-/** Bibliothek-Kategorien: aufklappbar, standardmäßig zu; offene Kategorien werden lokal gemerkt */
+/** Categories with sub-categories are collapsed by default; the open ones are remembered locally */
 const LIB_OPEN_KEY = "vanforge.libraryOpen";
 function readLibOpen(): string[] {
   try {
@@ -111,93 +148,143 @@ function readLibOpen(): string[] {
     return [];
   }
 }
-function useLibOpen() {
+function useLibOpen(known: string[]) {
   const [open, setOpen] = useState<string[]>(readLibOpen);
   const save = (next: string[]) => {
     setOpen(next);
     try {
       globalThis.localStorage?.setItem(LIB_OPEN_KEY, JSON.stringify(next));
     } catch {
-      /* Speicher nicht verfügbar – gilt nur für diese Sitzung */
+      /* storage unavailable: only for this session */
     }
   };
   return {
     isOpen: (id: string) => open.includes(id),
     toggle: (id: string) => save(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]),
     closeAll: () => save([]),
-    anyOpen: open.length > 0,
+    anyOpen: open.some((id) => known.includes(id)),
   };
 }
 
-const norm = (t: string) => t.toLocaleLowerCase("de-DE");
+const norm = (t: string) => t.toLocaleLowerCase("de-DE").replace(/\u00a0/g, " ");
 const matches = (q: string, ...texts: string[]) => {
   const words = norm(q).split(/\s+/).filter(Boolean);
   const hay = norm(texts.join(" "));
   return words.every((w) => hay.includes(w));
 };
 
-function LibSection({ id, title, count, open, onToggle, children }: { id: string; title: string; count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+/** Items of a category split by sub-category, in order of appearance; items without one come last. */
+function bySub(items: LibItem[]): { sub: string | undefined; items: LibItem[] }[] {
+  const subs = new Map<string | undefined, LibItem[]>();
+  for (const it of items) subs.set(it.sub, [...(subs.get(it.sub) ?? []), it]);
+  const rest = subs.get(undefined);
+  subs.delete(undefined);
+  return [...[...subs].map(([sub, list]) => ({ sub, items: list })), ...(rest ? [{ sub: undefined, items: rest }] : [])];
+}
+
+const hasSubs = (g: LibGroup) => g.items.some((it) => it.sub);
+const countParts = (items: LibItem[]) => items.filter((it) => !it.custom).length;
+
+/** Collapsible category whose sub-categories are dropdowns */
+function LibSection({ group, open, onToggle }: { group: LibGroup; open: boolean; onToggle: () => void }) {
   return (
-    <div className={`lib-group lib-section${open ? " open" : ""}`} data-testid={`lib-section-${id}`}>
-      <button className="lib-head" onClick={onToggle} aria-expanded={open} data-testid={`lib-head-${id}`}>
-        <span className="lib-chev" aria-hidden>
-          ▸
-        </span>
-        <span className="lib-title">{title}</span>
-        <span className="lib-count">{count}</span>
+    <>
+      <button className={`lib-head${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} data-testid={`lib-head-${group.id}`}>
+        <span className="lib-title">{group.title}</span>
+        <span className="lib-count">{countParts(group.items)}</span>
+        <ChevronDown className="lib-chev" size={15} aria-hidden />
       </button>
-      {open && <div className="lib-items">{children}</div>}
-    </div>
+      {open && (
+        <div className="lib-items">
+          {bySub(group.items).map(({ sub, items }, i) =>
+            sub ? (
+              <LibraryMenu key={sub} id={`${group.id}-${i}`} title={sub} count={countParts(items)} variant="field">
+                {(close) => items.map((it) => <LibButton key={it.key} it={it} onPick={close} />)}
+              </LibraryMenu>
+            ) : (
+              items.map((it) => <LibButton key={it.key} it={it} />)
+            ),
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
-function LibButton({ it }: { it: LibItem }) {
+/** Search hits of one category: listed openly, no further click needed */
+function LibHits({ group }: { group: LibGroup }) {
+  return (
+    <>
+      <div className="lib-head">
+        <span className="lib-title">{group.title}</span>
+        <span className="lib-count">{countParts(group.items)}</span>
+      </div>
+      <div className="lib-items">
+        {bySub(group.items).map(({ sub, items }) => (
+          <div key={sub ?? ""}>
+            {sub && <div className="lib-sub">{sub}</div>}
+            {items.map((it) => (
+              <LibButton key={it.key} it={it} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function LibButton({ it, onPick }: { it: LibItem; onPick?: () => void }) {
   return (
     <button
-      className="lib-item"
-      draggable
+      className={`lib-item${it.custom ? " lib-create" : ""}`}
+      draggable={!it.dialog}
       data-testid={`lib-${it.key}`}
       onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", it.key)}
       onClick={() => {
         it.run();
+        onPick?.();
         // Phone: show the new part instead of the library sheet
         useDevice.getState().setSheet(null);
       }}
-      title={tr(it.hint)}
+      title={it.detail ?? it.hint}
     >
-      <span>{tr(it.label)}</span>
-      <small>{tr(it.hint)}</small>
+      <span>{it.label}</span>
+      <small>{it.hint}</small>
     </button>
   );
 }
 
+const MY_DRAWERS = "mydrawers";
+
 function Library() {
   const setUi = useStore((s) => s.setUi);
-  const groups = libraryItems((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
+  const groups = libraryGroups((preset) => setUi({ dialog: "cabinet", cabinetPreset: preset }));
   const templates = useDrawerTemplates((s) => s.templates);
-  const lib = useLibOpen();
+  const lib = useLibOpen(groups.filter(hasSubs).map((g) => g.id));
   const [query, setQuery] = useState("");
   const q = query.trim();
   const searching = q.length > 0;
 
-  const presetOv = usePresetOverrides((s) => s.overrides);
-  const presetItems = PRESETS.filter((pr) => !presetOv.hidden.includes(pr.id))
-    .map((pr) => ({ id: pr.id, label: presetOv.texts[pr.id]?.label ?? pr.label, short: presetOv.texts[pr.id]?.short ?? pr.short }))
-    .filter((pr) => !searching || matches(q, pr.label, pr.short));
-  const hiddenPresets = presetOv.hidden.filter((id) => PRESETS.some((pr) => pr.id === id)).length;
   const tplHits = templates.filter((t) => !searching || matches(q, tr(t.name), tr("Auszug Schublade")));
   const myDrawersVisible = !searching || tplHits.length > 0 || matches(q, tr("Eigenen Auszug erstellen Meine Auszüge"));
-  const filtered = groups.map((g) => ({ ...g, items: searching ? g.items.filter((it) => matches(q, it.label, it.hint, it.sub ?? "")) : g.items }));
-  const nothing = searching && !myDrawersVisible && presetItems.length === 0 && filtered.every((g) => g.items.length === 0);
+  // A search also finds whole categories by their title ("Elektrik")
+  const filtered = groups.map((g) => ({
+    ...g,
+    items: searching ? g.items.filter((it) => matches(q, g.title, it.label, it.hint, it.sub ?? "", it.search ?? "")) : g.items,
+  }));
+  const nothing = searching && !myDrawersVisible && filtered.every((g) => g.items.length === 0);
 
-  // Bei aktiver Suche sind alle Kategorien mit Treffern aufgeklappt (ohne den gemerkten Zustand zu ändern)
-  const sec = (id: string) => ({ open: searching || lib.isOpen(id), onToggle: () => (searching ? undefined : lib.toggle(id)) });
+  const areas = (Object.keys(AREA_LABEL) as LibArea[]).map((area) => ({
+    area,
+    groups: filtered.filter((g) => g.area === area && g.items.length > 0),
+    drawers: area === "furniture" && myDrawersVisible,
+  }));
 
   return (
     <div className="panel-body">
-        <button className="primary new-part-btn" onClick={() => useStore.getState().setUi({ dialog: "newPart" })} data-testid="lib-new-part">
-          {tr("＋ Neues Bauteil")}
-        </button>
+      <button className="primary new-part-btn" onClick={() => setUi({ dialog: "newPart" })} data-testid="lib-new-part">
+        {tr("＋ Neues Bauteil")}
+      </button>
       <p className="hint">{tr("Klicken zum Einfügen oder in die 3D-Ansicht ziehen. Möbel werden über einen Assistenten mit exakten Maßen erstellt.")}</p>
       <div className="lib-search">
         <input
@@ -215,136 +302,58 @@ function Library() {
         )}
       </div>
       {nothing && <p className="hint">{tr("Keine Treffer für „{0}“.", q)}</p>}
-      {myDrawersVisible && (
-        <LibSection id="mydrawers" title={tr("Meine Auszüge")} count={templates.length} {...sec("mydrawers")}>
-          <MyDrawers templates={tplHits} />
-        </LibSection>
-      )}
-      {filtered.map(
-        (g) =>
-          g.items.length > 0 && (
-            <LibSection key={g.id} id={g.id} title={tr(g.title)} count={g.items.length} {...sec(g.id)}>
-              {g.items.map((it, i) => (
-                <Fragment key={it.key}>
-                  {it.sub && it.sub !== g.items[i - 1]?.sub && <div className="lib-sub">{it.sub}</div>}
-                  <LibButton it={it} />
-                </Fragment>
+      {areas.map(
+        ({ area, groups: gs, drawers }) =>
+          (gs.length > 0 || drawers) && (
+            <section key={area} aria-label={AREA_LABEL[area]} data-testid={`lib-area-${area}`}>
+              <h4 className="lib-area">{AREA_LABEL[area]}</h4>
+              {gs.map((g) => (
+                <div key={g.id} className="lib-section" data-testid={`lib-section-${g.id}`}>
+                  {searching ? (
+                    <LibHits group={g} />
+                  ) : hasSubs(g) ? (
+                    <LibSection group={g} open={lib.isOpen(g.id)} onToggle={() => lib.toggle(g.id)} />
+                  ) : (
+                    <LibraryMenu id={g.id} title={g.title} count={countParts(g.items)} variant="head">
+                      {(close) => g.items.map((it) => <LibButton key={it.key} it={it} onPick={close} />)}
+                    </LibraryMenu>
+                  )}
+                </div>
               ))}
-            </LibSection>
+              {drawers && (
+                <div className="lib-section" data-testid={`lib-section-${MY_DRAWERS}`}>
+                  {searching ? (
+                    <>
+                      <div className="lib-head">
+                        <span className="lib-title">{tr("Meine Auszüge")}</span>
+                        <span className="lib-count">{tplHits.length}</span>
+                      </div>
+                      <div className="lib-items">
+                        <MyDrawers templates={tplHits} />
+                      </div>
+                    </>
+                  ) : (
+                    <LibraryMenu id={MY_DRAWERS} title={tr("Meine Auszüge")} count={templates.length} variant="head">
+                      {(close) => <MyDrawers templates={templates} onPick={close} />}
+                    </LibraryMenu>
+                  )}
+                </div>
+              )}
+            </section>
           ),
-      )}
-      {(presetItems.length > 0 || (!searching && hiddenPresets > 0)) && (
-        <LibSection id="presets" title={tr("Ausbau-Presets (komplett, Tag/Nacht)")} count={presetItems.length} {...sec("presets")}>
-          {presetItems.map((pr) => (
-            <PresetRow key={pr.id} id={pr.id} label={pr.label} short={pr.short} />
-          ))}
-          {!searching && hiddenPresets > 0 && (
-            <button
-              className="link-btn"
-              onClick={() => usePresetOverrides.getState().update(restoreHidden)}
-              data-testid="lib-preset-restore"
-              title={tr("Gelöschte Presets wieder in der Liste anzeigen")}
-            >
-              {tr("{0} gelöschte Presets wiederherstellen", hiddenPresets)}
-            </button>
-          )}
-        </LibSection>
       )}
     </div>
   );
 }
 
-/** One build-out preset in the library: click loads it; edit title/description or delete (hide) it. */
-function PresetRow({ id, label, short }: { id: PresetId; label: string; short: string }) {
-  const [editing, setEditing] = useState(false);
-  const [draftLabel, setDraftLabel] = useState(label);
-  const [draftShort, setDraftShort] = useState(short);
-  const update = usePresetOverrides((s) => s.update);
-  const custom = usePresetOverrides((s) => id in s.overrides.texts);
-  const info = PRESETS.find((pr) => pr.id === id)!;
-  const defaults = { label: info.label, short: info.short };
-  const startEdit = () => {
-    setDraftLabel(label);
-    setDraftShort(short);
-    setEditing(true);
-  };
-  const save = () => {
-    update((o) => setPresetText(o, id, { label: draftLabel, short: draftShort }, defaults));
-    setEditing(false);
-  };
-  return (
-    <>
-      <div className="lib-row">
-        <button className="lib-item" onClick={() => actions.loadPreset(id)} data-testid={`lib-preset-${id}`}>
-          <span>{label}</span>
-          <small>{tr("{0} · ca. {1} €", short, presetCosts(id).total.toLocaleString(numberLocale()))}</small>
-        </button>
-        <button className="icon-btn" title={tr("Titel und Beschreibung bearbeiten")} onClick={() => (editing ? setEditing(false) : startEdit())} data-testid={`lib-preset-edit-${id}`}>
-          ✎
-        </button>
-        <button
-          className="icon-btn"
-          title={tr("Preset löschen")}
-          data-testid={`lib-preset-delete-${id}`}
-          onClick={async () => {
-            if (await askConfirm(tr("Preset „{0}“ aus der Liste löschen? Über „gelöschte Presets wiederherstellen“ unten in der Liste holst du es zurück.", label))) {
-              update((o) => hidePreset(o, id));
-            }
-          }}
-        >
-          🗑
-        </button>
-      </div>
-      {editing && (
-        <div className="preset-edit" data-testid={`lib-preset-form-${id}`}>
-          <label>
-            {tr("Titel")}
-            <input value={draftLabel} onChange={(e) => setDraftLabel(e.target.value)} data-testid="preset-edit-label" />
-          </label>
-          <label>
-            {tr("Beschreibung")}
-            <textarea
-              rows={4}
-              value={draftShort}
-              onChange={(e) => setDraftShort(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save();
-                if (e.key === "Escape") setEditing(false);
-              }}
-              data-testid="preset-edit-short"
-            />
-          </label>
-          <div className="preset-edit-actions">
-            <button className="primary small" onClick={save} data-testid="preset-edit-save">
-              {tr("Speichern")}
-            </button>
-            <button className="small" onClick={() => setEditing(false)}>
-              {tr("Abbrechen")}
-            </button>
-            {custom && (
-              <button
-                className="link-btn"
-                onClick={() => {
-                  update((o) => resetPresetText(o, id));
-                  setEditing(false);
-                }}
-                data-testid="preset-edit-reset"
-              >
-                {tr("Originaltext")}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
 /** „Meine Auszüge“: eigene Auszug-Vorlagen aus dem Auszug-Editor (klicken/ziehen = einfügen) */
-function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
+function MyDrawers({ templates, onPick }: { templates: DrawerTemplate[]; onPick?: () => void }) {
   const remove = useDrawerTemplates((s) => s.remove);
   const setUi = useStore((s) => s.setUi);
-  const openEditor = (templateId: string | null) => setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: templateId });
+  const openEditor = (templateId: string | null) => {
+    setUi({ dialog: "drawer", drawerEditorTarget: null, drawerEditorTemplate: templateId });
+    onPick?.();
+  };
   return (
     <div data-testid="lib-my-drawers">
       <button className="lib-item lib-create" onClick={() => openEditor(null)} data-testid="lib-drawer-editor">
@@ -358,7 +367,10 @@ function MyDrawers({ templates }: { templates: DrawerTemplate[] }) {
             draggable
             data-testid={`lib-tpl-${t.name}`}
             onDragStart={(e) => e.dataTransfer.setData("application/x-vanforge", `drawertpl-${t.id}`)}
-            onClick={() => actions.addCabinet(t.params, t.name)}
+            onClick={() => {
+              actions.addCabinet(t.params, t.name);
+              onPick?.();
+            }}
             title={tr("Klicken zum Einfügen oder in die 3D-Ansicht ziehen")}
           >
             <span>{tr(t.name)}</span>
@@ -529,246 +541,6 @@ function SketchList() {
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function StatusBadge({ s }: { s: VerificationStatus }) {
-  return <span className={`badge st-${s}`}>{STATUS_LABEL[s]}</span>;
-}
-
-function VehicleTab() {
-  const { def, measurements } = useVehicle();
-  const variant = useStore((s) => s.project.vehicle.variant);
-  const commit = useStore((s) => s.commit);
-  const [filter, setFilter] = useState<"all" | "geo" | "open">("geo");
-  const list = [...measurements.values()].filter((m) => (filter === "all" ? true : filter === "geo" ? m.usedInGeometry || m.unit === "kg" : m.status === "GESCHAETZT" || m.status === "UNBEKANNT"));
-  const groups = [...new Set(list.map((m) => m.group))];
-  const src = new Map(def.sources.map((s) => [s.id, s]));
-  return (
-    <div className="panel-body">
-      <div className="veh-head">
-        <strong>
-          {def.manufacturer} {def.model}
-        </strong>
-        <div>
-          {tr("HSN {0} / TSN {1}", def.identification.hsn, def.identification.tsn)} <StatusBadge s={def.identification.status} />
-        </div>
-        <p className="hint">{tr(def.identification.note)}</p>
-        <label className="field">
-          <span className="field-label">{tr("Karosserielänge")}</span>
-          <select value={variant} onChange={(e) => commit(tr("Variante"), (d) => void (d.vehicle.variant = e.target.value as "L1" | "L2"))} data-testid="variant">
-            <option value="L1">{tr("L1 (4.403 mm)")}</option>
-            <option value="L2">{tr("L2 (4.753 mm)")}</option>
-          </select>
-        </label>
-        <p className="hint">{tr("Schiebetür rechts · Trennwand entfernt · Koordinaten: {0}", tr(def.coordinateSystem))}</p>
-      </div>
-      <VehicleModelPanel />
-      <div className="seg">
-        <button className={filter === "geo" ? "active" : ""} onClick={() => setFilter("geo")}>{tr("Geometrie")}</button>
-        <button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>{tr("Zu messen")}</button>
-        <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>{tr("Alle")}</button>
-      </div>
-      <p className="hint">
-        <b>{tr("Messassistent:")}</b> {tr("Wert am Fahrzeug messen und eintragen. Der Status wird auf GEMESSEN gesetzt, Geometrie und Kollisionsprüfung werden sofort neu berechnet.")}
-      </p>
-      {groups.map((g) => (
-        <div key={g} className="meas-group">
-          <h4>{tr(g)}</h4>
-          {list
-            .filter((m) => m.group === g)
-            .map((m) => (
-              <div key={m.key} className={`meas ${m.overridden ? "overridden" : ""}`} data-testid={`meas-${m.key}`}>
-                <div className="meas-top">
-                  <span className="meas-label">{tr(m.label)}</span>
-                  <StatusBadge s={m.status} />
-                </div>
-                <div className="meas-row">
-                  <NumberField
-                    label=""
-                    unit={m.unit}
-                    value={m.value ?? 0}
-                    min={0}
-                    testId={`meas-input-${m.key}`}
-                    onCommit={(v) =>
-                      commit(tr("Kalibrierung {0}", m.key), (d) => {
-                        d.vehicle.overrides[m.key] = { value: v, status: "GEMESSEN", verifiedAt: new Date().toISOString(), tolerance: 2, note: tr("Am Fahrzeug gemessen") };
-                      })
-                    }
-                  />
-                  {m.value === null && <span className="hint">{tr("kein Wert")}</span>}
-                  {m.overridden && (
-                    <button
-                      className="small"
-                      title={tr("Kalibrierung verwerfen und Ausgangswert verwenden")}
-                      onClick={() =>
-                        commit(tr("Kalibrierung zurücksetzen {0}", m.key), (d) => {
-                          delete d.vehicle.overrides[m.key];
-                        })
-                      }
-                    >
-                      ↺
-                    </button>
-                  )}
-                </div>
-                <div className="meas-meta">
-                  {m.range && <span>{tr("Herstellerspanne {0}–{1} {2}.", fmtNum(m.range[0]), fmtNum(m.range[1]), m.unit)} </span>}
-                  {m.tolerance > 0 && <span>{tr("Unsicherheit ±{0} {1}.", fmtNum(m.tolerance), m.unit)} </span>}
-                  {m.verifiedAt && <span>{tr("Gemessen {0}.", new Date(m.verifiedAt).toLocaleString(numberLocale()))} </span>}
-                  {m.note && <span>{tr(m.note)} </span>}
-                  {m.sourceIds.map((id) => {
-                    const s = src.get(id);
-                    return s ? (
-                      <span key={id} className="src" title={tr("{0}, {1}, {2}; gilt für: {3}; geprüft {4}", tr(s.publisher), tr(s.version), tr(s.documentDate), tr(s.variantScope), s.checkedAt)}>
-                        {tr("Quelle: {0} ({1})", tr(s.title), tr(s.documentDate))}
-                      </span>
-                    ) : null;
-                  })}
-                </div>
-              </div>
-            ))}
-        </div>
-      ))}
-      <div className="meas-group">
-        <h4>{tr("Quellen")}</h4>
-        {def.sources.map((s) => (
-          <div key={s.id} className="source">
-            <b>{tr(s.title)}</b> {tr("– {0}, {1}, {2}. Gilt für: {3}. Geprüft: {4}.", tr(s.publisher), tr(s.version), tr(s.documentDate), tr(s.variantScope), s.checkedAt)}
-            {s.note && <> {tr(s.note)}</>}
-            <div className="url">{s.url}</div>
-          </div>
-        ))}
-        <h4>{tr("Offene Punkte")}</h4>
-        <ul className="open-q">
-          {def.openQuestions.map((q) => (
-            <li key={q}>{tr(q)}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-function LayersTab() {
-  const layers = useStore((s) => s.project.layers);
-  const materials = useStore((s) => s.project.materials);
-  const settings = useStore((s) => s.project.settings);
-  const commit = useStore((s) => s.commit);
-  const { geometry } = useVehicle();
-  const u = geometry?.usable;
-  const zoneLabel = { floor: "Boden", wall: "Wand", ceiling: "Decke", wheelarch: "Radkasten" } as const;
-  return (
-    <div className="panel-body">
-      <h4>{tr("Ausbauschichten")}</h4>
-      <p className="hint">{tr("Vereinfachte Aufbauannahme: konstante Schichtstärke an ebenen Ersatzflächen (keine echte Folgefläche gekrümmter Wände). Aktive Schichten nehmen an der Kollisionsprüfung teil.")}</p>
-      {layers.map((l, i) => (
-        <div key={l.id} className="layer-block">
-          <div className="layer-row" data-testid={`layer-${l.id}`}>
-            <label className="chk">
-              <input
-                type="checkbox"
-                checked={l.enabled}
-                onChange={() => {
-                  let note: string | null = null;
-                  commit(tr("Schicht"), (d) => {
-                    d.layers[i]!.enabled = !d.layers[i]!.enabled;
-                    if (d.layers[i]!.enabled && d.layers[i]!.zone === "floor") note = ensureFloorSupport(d);
-                  });
-                  if (note) useStore.getState().toast("info", note);
-                }}
-              />
-              <span>
-                {tr(l.label)} <small>({tr(zoneLabel[l.zone])})</small>
-              </span>
-            </label>
-            <NumberField label="" value={l.thickness} min={0} max={200} onCommit={(v) => commit(tr("Schichtstärke"), (d) => void (d.layers[i]!.thickness = v))} />
-            <button className="small" title={l.visible ? tr("Ausblenden") : tr("Einblenden")} onClick={() => commit(tr("Schicht Sichtbarkeit"), (d) => void (d.layers[i]!.visible = !d.layers[i]!.visible))}>
-              {l.visible ? "👁" : "◌"}
-            </button>
-          </div>
-          {l.zone === "floor" && (l.battens || materials.find((m) => m.id === l.materialId)?.kind === "foam") && l.materialId !== "alubutyl" && (
-            <div className="layer-battens" data-testid={`battens-${l.id}`}>
-              <label className="chk">
-                <input
-                  type="checkbox"
-                  checked={!!l.battens}
-                  onChange={() =>
-                    commit(tr("Lattung"), (d) => {
-                      const L = d.layers[i]!;
-                      L.battens = L.battens ? null : { ...DEFAULT_BATTENS };
-                    })
-                  }
-                  data-testid={`battens-toggle-${l.id}`}
-                />
-                <span>{tr("einzelne Latten, Dämmung dazwischen")}</span>
-              </label>
-              {l.battens && (
-                <>
-                  <NumberField label={tr("Lattenbreite")} value={l.battens.width} min={10} max={200} onCommit={(v) => commit(tr("Lattenbreite"), (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, width: v }))} testId={`battens-width-${l.id}`} />
-                  <NumberField label={tr("Achsabstand max.")} value={l.battens.spacing} min={100} max={1200} onCommit={(v) => commit(tr("Lattenabstand"), (d) => void (d.layers[i]!.battens = { ...d.layers[i]!.battens!, spacing: v }))} testId={`battens-spacing-${l.id}`} />
-                  <div className="mat-current-row mat-dir" role="group" aria-label={tr("Lattenrichtung")}>
-                    <span className="field-label">{tr("Latten")}</span>
-                    {(
-                      [
-                        ["cross", "↔ quer"],
-                        ["length", "↕ längs"],
-                      ] as const
-                    ).map(([k, t]) => (
-                      <button key={k} className={`small ${(l.direction ?? "cross") === k ? "active" : ""}`} onClick={() => commit(tr("Lattenrichtung"), (d) => void (d.layers[i]!.direction = k))}>
-                        {tr(t)}
-                      </button>
-                    ))}
-                  </div>
-                  <small className="hint">{tr("Höhe = Schichtstärke ({0} mm). Holz:", fmtNum(l.thickness))} {materials.find((m) => m.id === l.battens!.materialId)?.name ?? l.battens.materialId}</small>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      ))}
-      <button
-        className="small"
-        title={tr("Bodenplatte einschalten; darunter Lattung mit Armaflex dazwischen ergänzen")}
-        onClick={() => {
-          let note: string | null = null;
-          commit(tr("Bodenaufbau"), (d) => {
-            let plate = d.layers.find((x) => x.zone === "floor" && !x.battens && d.materials.find((m) => m.id === x.materialId)?.kind === "wood");
-            if (!plate) {
-              plate = { id: "floorboard", label: tr("Bodenplatte Pappel 12 mm"), zone: "floor", thickness: 12, materialId: "poplar", enabled: true, visible: true };
-              d.layers.push(plate);
-            }
-            plate.enabled = true;
-            plate.visible = true;
-            note = ensureFloorSupport(d);
-          });
-          useStore.getState().toast("info", note ?? tr("Bodenplatte liegt bereits auf der Lattung."));
-        }}
-        data-testid="floor-buildup"
-      >
-        {tr("Bodenaufbau: Platte auf Lattung + Armaflex")}
-      </button>
-      {u && (
-        <div className="usable" data-testid="usable">
-          <h4>{tr("Nutzbarer Innenraum")}</h4>
-          <table>
-            <tbody>
-              <tr><td>{tr("Fertiger Boden (Z)")}</td><td>{fmtNum(u.finishedFloorZ)} mm</td></tr>
-              <tr><td>{tr("Lichte Höhe")}</td><td>{fmtNum(u.clearHeight)} mm</td></tr>
-              <tr><td>{tr("Breite max.")}</td><td>{fmtNum(u.clearWidthMax)} mm</td></tr>
-              <tr><td>{tr("Breite zw. Radkästen")}</td><td>{fmtNum(u.clearWidthBetweenArches)} mm</td></tr>
-              <tr><td>{tr("Länge bis Trennwandebene")}</td><td>{fmtNum(u.cargoLength)} mm</td></tr>
-            </tbody>
-          </table>
-          <p className="hint">{tr("Breite/Höhe beziehen sich auf die bestätigten Maximalmaße. Lage der Radkästen und Dacheinzug sind GESCHÄTZT (bis ±{0} mm).", fmtNum(u.uncertainty))}</p>
-        </div>
-      )}
-      <h4>{tr("Abstände & Prüfung")}</h4>
-      <NumberField label={tr("Mindestabstand Karosserie")} value={settings.minClearanceBody} min={0} max={200} onCommit={(v) => commit(tr("Abstand"), (d) => void (d.settings.minClearanceBody = v))} />
-      <NumberField label={tr("Abstand bewegliche Teile")} value={settings.minClearanceMoving} min={0} max={100} onCommit={(v) => commit(tr("Abstand"), (d) => void (d.settings.minClearanceMoving = v))} />
-      <NumberField label={tr("Schrittweite Bewegungsprüfung")} value={settings.motionStep} min={0.5} max={50} onCommit={(v) => commit(tr("Schrittweite"), (d) => void (d.settings.motionStep = v))} />
-      <NumberField label={tr("Drehraster")} unit="°" value={settings.rotationSnapDeg} min={1} max={90} onCommit={(v) => commit(tr("Drehraster"), (d) => void (d.settings.rotationSnapDeg = v))} />
-      <NumberField label={tr("Fertigungstoleranz (Info)")} value={settings.manufacturingTolerance} min={0} max={10} step={0.1} onCommit={(v) => commit(tr("Toleranz"), (d) => void (d.settings.manufacturingTolerance = v))} />
     </div>
   );
 }
@@ -1020,7 +792,7 @@ export function LeftPanel() {
       {tab === "material" && <MaterialTab />}
       {tab === "tree" && <Tree />}
       {tab === "vehicle" && <VehicleTab />}
-      {tab === "layers" && <LayersTab />}
+      {tab === "layers" && <BuildUpTab />}
     </aside>
   );
 }
