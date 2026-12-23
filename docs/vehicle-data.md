@@ -12,8 +12,8 @@ ABGELEITET (derived), GESCHÄTZT (estimated), UNBEKANNT (unknown).
 | TSN AOM | An insurance type-class database maps 5013/AOM to "Proace City Doppelkabine L2 1.5 D-4D, 96 kW" | derived, **not official** |
 | Panel van or crew cab | **Panel van** with driver seat and double passenger bench (owner, 2026-12-08) | measured (owner) |
 | L1 / L2 | **L2**: registration field 18 = 4,753 mm | confirmed (registration) |
-| Weights | F.2 = 2,400 kg, G = 1,505–1,692 kg; the app uses 1,692 kg (conservative) = 708 kg payload | confirmed |
-| Axle limits | 8.1 = 1,200 kg front, 8.2 = 1,400 kg rear; empty axle split 60 % front is estimated until weighed | confirmed / estimated |
+| Weights | Example F.2 = 2,400 kg, G = 1,505–1,692 kg (upper end = smallest payload). Differs per vehicle: users enter their own registration values | estimated |
+| Axle limits | Example 8.1 = 1,200 kg front, 8.2 = 1,400 kg rear; empty axle split 60 % front is estimated until weighed | estimated |
 
 ## 2. Confirmed manufacturer data (panel van)
 

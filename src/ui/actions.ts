@@ -4,21 +4,25 @@ import { addCabinet, addFastener, addPanel, addSolid, changeFastener, createProj
 import { bomToCsv, computeBom } from "../core/bom";
 import type { CabinetParams, Project, Vec3 } from "../core/model";
 import { serializeProject } from "../core/serialization";
-import { findProduct } from "../core/products";
+import { freeFloorSpot } from "../core/freeSpot";
+import { roofSpots } from "../core/roofMount";
+import { findProduct, productName, type ProductSpec } from "../core/products";
 import { rectInfo, toUV, type Sketch } from "../core/sketch";
 import { setPanelCut } from "../core/project";
 import { glueToSurface, nearestSurface, type GlueSurface } from "../core/glue";
 import { buildWallCladding, claddingMaterial, gluedWallDepth, wallSurfaceFor, type CladdingMode } from "../core/wallCladding";
 import { applyFeltInlayCladding, type FeltInlayOptions } from "../core/claddingPresets";
-import { bodyModelOf, buildVehicleGeometry } from "../vehicle/geometry";
-import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { projectGeometry } from "../vehicle/geometry";
+import { measurementsOf } from "../vehicle/resolve";
+import { hasReferenceContour } from "../vehicle/contour";
+import { newProjectVehicle } from "../state/myVehicle";
 import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutosave } from "../io/files";
-import { useStore } from "../state/store";
+import type { Concept } from "../core/buildGenerator";
+import { useGenerator } from "../state/generator";
+import { prepareProject, useStore } from "../state/store";
 import { sceneRootRef } from "../viewport/registry";
-import { PRESETS, buildPresetProject, type PresetId } from "../examples/presets";
-import { usePresetOverrides } from "../core/presetOverrides";
 import { getLang, persistLang, tr, type Lang } from "../core/i18n";
 
 const st = () => useStore.getState();
@@ -27,8 +31,7 @@ const st = () => useStore.getState();
 function vehicleNow() {
   const p = st().project;
   try {
-    const measurements = resolveMeasurements(getDefinition(p.vehicle.definitionId), p.vehicle.variant, p.vehicle.overrides);
-    return { measurements, geometry: buildVehicleGeometry(measurements, p.layers, { bodyModel: bodyModelOf(p) }) };
+    return { measurements: measurementsOf(p), geometry: projectGeometry(p) };
   } catch (e) {
     st().toast("error", tr("Fahrzeuggeometrie nicht verfügbar: {0}", (e as Error).message));
     return null;
@@ -55,24 +58,51 @@ async function confirmDiscard(): Promise<boolean> {
 export const actions = {
   async newProject() {
     if (!(await confirmDiscard())) return;
-    // New projects plan against the body contour of the reference model; presets keep the nominal boxes
-    const p = createProject();
-    p.vehicle.bodyModel = "contour";
+    // New projects plan against the body contour of the reference model; generator concepts keep the nominal boxes
+    const p = createProject(undefined, newProjectVehicle());
+    if (hasReferenceContour(p.vehicle)) p.vehicle.bodyModel = "contour";
     st().replaceProject(p, null);
     clearAutosave();
   },
-  /** Loads a preset: asks first if something is built already; the previous state stays reachable with undo (Ctrl+Z). */
-  async loadPreset(id: PresetId) {
-    const label = usePresetOverrides.getState().overrides.texts[id]?.label ?? PRESETS.find((x) => x.id === id)!.label;
-    await actions.loadLayout(label, () => buildPresetProject(id, "day"));
+  /** Shows a generator concept in the 3D view; the user's own build stays untouched until they decide. */
+  viewConcept(concept: Concept, letter: string) {
+    const base = st().preview?.base ?? st().project;
+    const next = prepareProject(concept.candidate.build("day"));
+    if (base.versions?.length) next.versions = structuredClone(base.versions);
+    st().startPreview(next, { title: concept.candidate.label, results: [], concept: { letter, concept } });
+    st().setUi({ dialog: null });
   },
-  /** Loads a generator concept (preset or composed layout), replacing the current build with undo. */
+  /** Keeps the viewed concept as a version and returns to the user's build and the other proposals. */
+  keepConcept(name: string) {
+    const id = st().preview?.concept?.concept.candidate.id;
+    const version = st().keepPreviewAsVersion(name);
+    if (!id || !version) return;
+    useGenerator.getState().markKept(id, version.id);
+    st().setUi({ dialog: "generator" });
+    st().toast("success", tr("„{0}“ behalten – du findest ihn unter Planung → Varianten.", version.name));
+  },
+  /** Drops the viewed concept and returns to the user's build and the other proposals. */
+  discardConcept() {
+    st().discardPreview();
+    st().setUi({ dialog: "generator" });
+  },
+  /** Continues with the viewed concept in place of the user's build (one undo step). */
+  applyConcept() {
+    const pv = st().preview;
+    if (!pv?.concept) return;
+    st().acceptPreview();
+    // The concept is a new project: saving must not overwrite the file of the previous build
+    useStore.setState({ filePath: null });
+    st().setUi({ leftTab: "tree" });
+    st().toast("info", tr("„{0}“ übernommen.{1}", pv.title, pv.base.nodes.length > 0 ? tr(" Strg+Z holt den vorherigen Ausbau zurück.") : ""));
+  },
+  /** Loads a complete layout (used by the tests): asks first if something is built already; the previous build stays reachable with undo (Ctrl+Z). */
   async loadLayout(label: string, build: () => Project) {
     const prev = st().project;
     if (prev.nodes.length > 0 && !(await askConfirm(tr("„{0}“ laden? Dein aktueller Ausbau wird ersetzt – mit Rückgängig (Strg+Z) holst du ihn zurück.", label)))) return;
     const ui = st().ui;
     const next = build();
-    // Saved versions are the user's alternatives: keep them, so a preset can be compared with them
+    // Saved versions are the user's alternatives: keep them, so a concept can be compared with them
     if (prev.versions?.length) next.versions = structuredClone(prev.versions);
     st().replaceProject(next, null);
     useStore.setState((s) => ({
@@ -213,11 +243,42 @@ export const actions = {
   addProduct(productId: string, at?: Vec3) {
     const pr = findProduct(productId);
     if (!pr) return;
+    // Solar modules always go onto the roof, wherever they are dropped
+    if (pr.kind === "solar") return actions.addProducts([{ productId, count: 1 }]);
     let id = "";
     st().commit(tr("Bauteil einfügen"), (d) => {
-      id = addSolid(d, { name: `${pr.manufacturer} ${pr.model}`, size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
+      id = addSolid(d, { name: productName(pr), size: { ...pr.size }, position: at ?? { x: -pr.size.x / 2, y: 1000, z: 0 }, materialId: "plastic", productId: pr.id }).id;
     });
     if (id) st().select([id]);
+  },
+  /** Puts several bought parts into the cargo space as one undo step, each on a free spot of the floor. */
+  addProducts(items: { productId: string; count: number }[]) {
+    const vehicle = vehicleNow();
+    if (!vehicle) return;
+    const ids: string[] = [];
+    let onRoof = 0;
+    let noRoom = 0;
+    const place = (d: Project, pr: ProductSpec, size: Vec3, position: Vec3) => ids.push(addSolid(d, { name: productName(pr), size: { ...size }, position, materialId: "plastic", productId: pr.id }).id);
+    st().commit(tr("Geräte einbauen"), (d) => {
+      for (const { productId, count } of items) {
+        const pr = findProduct(productId);
+        if (!pr) continue;
+        if (pr.kind === "solar") {
+          const spots = roofSpots(d, vehicle.geometry, pr.size, count);
+          for (const s of spots) place(d, pr, s.size, s.position);
+          onRoof += spots.length;
+          noRoom += count - spots.length;
+        } else for (let i = 0; i < count; i++) place(d, pr, pr.size, freeFloorSpot(d, vehicle.geometry, pr.size));
+      }
+    });
+    if (ids.length) st().select(ids);
+    const inside = ids.length - onRoof;
+    const text = [
+      inside === 1 ? tr("Gerät in den Laderaum gestellt. Zieh es in der 3D-Ansicht an seinen Platz.") : inside > 1 ? tr("{0} Geräte in den Laderaum gestellt. Zieh sie in der 3D-Ansicht an ihren Platz.", inside) : "",
+      onRoof === 1 ? tr("Solarmodul aufs Dach gesetzt.") : onRoof > 1 ? tr("{0} Solarmodule aufs Dach gesetzt.", onRoof) : "",
+      noRoom === 1 ? tr("Für ein Solarmodul ist auf dem Dach kein Platz mehr.") : noRoom > 1 ? tr("Für {0} Solarmodule ist auf dem Dach kein Platz mehr.", noRoom) : "",
+    ].filter(Boolean);
+    if (text.length) st().toast(noRoom ? "info" : "success", text.join(" "));
   },
   /** Measuring tool ("Zollstock") on/off; switches the drawing and fastener tools off. Finished lines stay. */
   setMeasureMode(on: boolean) {

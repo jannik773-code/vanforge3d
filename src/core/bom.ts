@@ -1,4 +1,4 @@
-import { findProduct } from "./products";
+import { findProduct, productLabel } from "./products";
 import { FASTENERS, fastenerGrams, findFastener, packsFor, FINISH_LABEL, type FastenerSpec } from "./fasteners";
 import type { Axis, Material, PartNode, Project } from "./model";
 import { indexNodes, topLevelAncestor } from "./transforms";
@@ -112,7 +112,7 @@ export function computeBom(project: Project): BomSummary {
         width: r1(d.width),
         thickness: r1(d.thickness),
         materialId: n.materialId,
-        materialName: product ? tr("Kaufteil {0} {1}", tr(product.manufacturer), tr(product.model)) : (mat ? tr(mat.name) : n.materialId),
+        materialName: product ? tr("Kaufteil {0}", productLabel(product)) : (mat ? tr(mat.name) : n.materialId),
         count: 1,
         edges: edgesText(n),
         shape,

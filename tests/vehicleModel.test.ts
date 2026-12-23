@@ -10,7 +10,7 @@ import { defaultCabinetParams } from "../src/core/generators";
 import { analyzeStatic, motionIssues } from "../src/core/analysis";
 import { parseProjectFile, serializeProject } from "../src/core/serialization";
 import type { GroupNode, Project } from "../src/core/model";
-import { bodyModelOf, buildVehicleGeometry, defaultLayers, type GeometryOptions } from "../src/vehicle/geometry";
+import { bodyModelOf, buildVehicleGeometry, type GeometryOptions } from "../src/vehicle/geometry";
 import { PROACE_CITY, resolveMeasurements } from "../src/vehicle/resolve";
 import { buildContour, clearanceToBody, CONTOUR_CAL_HEIGHTS, CONTOUR_FILE, contourKey, datumDistance, minHalfWidth, modelWidthAt, wallCells, widthAtHeight } from "../src/vehicle/contour";
 import { COMPONENT_GROUP_TOGGLE, DOOR_NODES, doorClipTime, isOuterSkin, partToggle } from "../src/vehicle/modelParts";
@@ -245,7 +245,7 @@ describe("Collision model 'contour'", () => {
 
   it("wall lining follows the contour inward and never lies outside it", () => {
     const p = contourProject();
-    p.layers = defaultLayers().map((l) => ({ ...l, enabled: l.zone === "wall" }));
+    p.layers = createProject().layers.map((l) => ({ ...l, enabled: l.zone === "wall" }));
     const g = geom(p);
     const c = g.contour!;
     const lining = g.solids.filter((s) => s.layerId === "lining-wall" && s.id.includes("-L-"));

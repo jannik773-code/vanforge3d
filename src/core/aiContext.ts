@@ -2,12 +2,13 @@ import { Vector3 } from "three";
 import { computeBom } from "./bom";
 import type { Project, SceneNode } from "./model";
 import { computePower } from "./power";
-import { findProduct } from "./products";
+import { findProduct, productName } from "./products";
 import { computeRegistration } from "./registration";
 import { indexNodes, worldMatrix, descendantIds } from "./transforms";
 import { computeWeight } from "./weight";
 import type { CollisionIssue } from "./analysis";
 import type { VehicleGeometry } from "../vehicle/geometry";
+import { vehicleName } from "../vehicle/resolve";
 import type { ResolvedMeasurement } from "../vehicle/types";
 
 const r = (v: number) => Math.round(v);
@@ -51,7 +52,7 @@ function nodeLine(project: Project, n: SceneNode): string {
   const parts: string[] = [`„${n.name}“ [id ${n.id}]`];
   if (n.type === "part") {
     const p = findProduct(n.productId);
-    if (p) parts.push(`Kaufteil ${p.manufacturer} ${p.model} (${p.spec}, ${de(p.weightKg, 1)} kg${p.priceEur ? `, ca. ${de(p.priceEur)} €` : ""})`);
+    if (p) parts.push(`Kaufteil ${productName(p)} (${p.spec}, ${de(p.weightKg, 1)} kg${p.priceEur ? `, ca. ${de(p.priceEur)} €` : ""})`);
     else parts.push(`Teil ${n.partNo}, Material ${project.materials.find((m) => m.id === n.materialId)?.name ?? n.materialId}`);
   } else {
     const count = descendantIds(project.nodes, n.id).size;
@@ -75,12 +76,12 @@ export interface AiContextInput {
 export function buildAiContext({ project, measurements, geometry, issues, selection }: AiContextInput): string {
   const L: string[] = [];
   const mode = project.mode ?? "day";
-  L.push(`Projekt: „${project.meta.name}“ · Toyota Proace City ${project.vehicle.variant} Kastenwagen · aktueller Wohnmodus: ${mode === "day" ? "Tag (Sitzen)" : "Nacht (Bett)"}`);
+  L.push(`Projekt: „${project.meta.name}“ · Fahrzeug: ${vehicleName(project.vehicle)} · aktueller Wohnmodus: ${mode === "day" ? "Tag (Sitzen)" : "Nacht (Bett)"}`);
   L.push("Koordinaten in mm: X = Breite (0 = Fahrzeugmitte, + = rechts/Schiebetürseite), Y = Länge (0 = hintere Ladekante, + = nach vorne), Z = Höhe (0 = Laderaumboden-Blech).");
   if (geometry) {
     const u = geometry.usable;
     L.push(
-      `Nutzbarer Innenraum nach Dämmung/Verkleidung: Länge ${r(u.cargoLength)} mm, Breite max. ${r(u.clearWidthMax)} mm, zwischen Radkästen ${r(u.clearWidthBetweenArches)} mm, lichte Höhe ${r(u.clearHeight)} mm, fertiger Boden auf Z = ${r(u.finishedFloorZ)} mm (Unsicherheit ±${r(u.uncertainty)} mm).`,
+      `Nutzbarer Innenraum nach Dämmung/Verkleidung: Länge ${r(u.cargoLength)} mm, Breite max. ${r(u.clearWidthMax)} mm, zwischen Radkästen ${r(u.clearWidthBetweenArches)} mm, lichte Höhe ${r(u.clearHeight)} mm in der Mitte und ${r(u.clearHeightEdge)} mm am Dachrand, fertiger Boden auf Z = ${r(u.finishedFloorZ)} mm (Unsicherheit ±${r(u.uncertainty)} mm).`,
     );
   }
   const unconfirmed = [...measurements.values()].filter((m) => m.usedInGeometry && (m.status === "GESCHAETZT" || m.status === "UNBEKANNT"));
@@ -129,7 +130,7 @@ export function buildAiContext({ project, measurements, geometry, issues, select
   try {
     const p = computePower(project);
     L.push(
-      `Strom: Speicher ${de(p.settings.batteryWh)} Wh (nutzbar ${de(p.usableWh)} Wh), Wechselrichter ${de(p.settings.inverterW)} W, Solar ${de(p.settings.solarW)} W; Verbrauch ${de(p.dailyWh)} Wh/Tag, Ertrag ${de(p.gainWhPerDay)} Wh/Tag; Autarkie ${Number.isFinite(p.autonomyDays) ? `${de(p.autonomyDays, 1)} Tage` : "unbegrenzt"}. Verbraucher: ${p.settings.consumers.filter((c) => c.enabled).map((c) => `${c.label} ${c.watts} W/${c.voltage} V`).join(", ") || "keine"}.`,
+      `Strom: Speicher ${de(p.settings.batteryWh)} Wh (${p.settings.kind === "fixed" ? `fest eingebaut, ${p.settings.batterySource}` : "Powerstation"}, nutzbar ${de(p.usableWh)} Wh), Wechselrichter ${de(p.settings.inverterW)} W, Solar ${de(p.settings.solarW)} W; Verbrauch ${de(p.dailyWh)} Wh/Tag, Ertrag ${de(p.gainWhPerDay)} Wh/Tag; Autarkie ${Number.isFinite(p.autonomyDays) ? `${de(p.autonomyDays, 1)} Tage` : "unbegrenzt"}. Verbraucher: ${p.settings.consumers.filter((c) => c.enabled).map((c) => `${c.label} ${c.watts} W/${c.voltage} V`).join(", ") || "keine"}.`,
     );
     const pi = p.issues.filter((i) => i.level !== "ok");
     if (pi.length) L.push(`Strom-Hinweise: ${pi.map((i) => i.text).join(" ")}`);
@@ -149,7 +150,7 @@ export function buildAiContext({ project, measurements, geometry, issues, select
 }
 
 export const AI_SYSTEM_PROMPT = [
-  "Du bist der Ausbau-Assistent in VanForge 3D, einem 3D-Planer für den Camper-Ausbau eines Toyota Proace City L2 (Kastenwagen).",
+  "Du bist der Ausbau-Assistent in VanForge 3D, einem 3D-Planer für den Camper-Ausbau von Kastenwagen und Hochdachkombis. Das Fahrzeug steht in der Projektbeschreibung.",
   "Antworte auf Deutsch, knapp und praktisch. Nutze Millimeter für Maße. Rechne nach, wenn es um Maße, Gewicht oder Strom geht.",
   "Wenn Angaben im Ausbau als geschätzt markiert sind, weise darauf hin, dass nachgemessen werden sollte.",
   "Bei Sicherheit (Elektrik, Gas, Befestigung, Zulassung) nenne die relevanten Regeln und empfiehl im Zweifel eine Fachperson bzw. Prüfstelle.",

@@ -86,7 +86,9 @@ export function EverydayPanel() {
   const showFigures = useEveryday((s) => s.showFigures);
   const setShowFigures = useEveryday((s) => s.setShowFigures);
   useScenarioRunner();
-  const req = useMemo(() => (scenario ? readRequirements() : null), [scenario]);
+  const setDogTravels = useEveryday((s) => s.setDogTravels);
+  const req = useMemo(() => (scenario ? readRequirements() : null), [scenario, settings]);
+  const withDog = req?.dog.enabled ?? false;
   if (!scenario) return null;
   const current = result && result.scenario === scenario ? result : null;
   const summary = current ? scenarioSummary(current) : null;
@@ -104,7 +106,7 @@ export function EverydayPanel() {
         </button>
       </div>
       <div className="seg ev-tabs">
-        {SCENARIOS.map((s) => (
+        {SCENARIOS.filter((s) => s !== "dog" || withDog).map((s) => (
           <button key={s} className={s === scenario ? "active" : ""} onClick={() => s !== scenario && enterScenario(s)} data-testid={`everyday-tab-${s}`}>
             {LABEL[s]()}
           </button>
@@ -152,6 +154,18 @@ export function EverydayPanel() {
               </label>
             </>
           )}
+          <label className="gen-check">
+            <input
+              type="checkbox"
+              checked={withDog}
+              onChange={(e) => {
+                setDogTravels(e.target.checked);
+                if (!e.target.checked && scenario === "dog") enterScenario("day");
+              }}
+              data-testid="everyday-dog"
+            />
+            {tr("Hund berücksichtigen")}
+          </label>
           {req?.dog.enabled && (
             <>
               <span className="ev-note">{tr("{0}: {1} cm Liegelänge (Generator)", req.dog.name, fmtNum(req.dog.lengthCm))}</span>
@@ -162,7 +176,7 @@ export function EverydayPanel() {
             </>
           )}
         </div>
-        <div className="ev-note">{tr("Körpergröße, Personenzahl und Hund stellst du im Generator ein.")}</div>
+        <div className="ev-note">{tr("Körpergröße und Personenzahl sowie Name und Größe des Hundes stellst du im Generator ein.")}</div>
       </details>
     </div>
   );

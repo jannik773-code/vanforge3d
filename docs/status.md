@@ -5,7 +5,8 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
 ## Done
 
 - **Phase 1 – Foundation:** complete.
-- **Phase 2 – Vehicle:** mostly. Data schema with evidence status, Proace City L1/L2, measurement assistant, build layers,
+- **Phase 2 – Vehicle:** mostly. Data schema with evidence status, Proace City L1/L2 and a template for any panel van,
+  measurement assistant, build-ups per zone with a curved ceiling,
   realistic interior from the owner's photos. Contours are still estimated until measured.
 - **Phase 3 – Furniture:** mostly. Parametric cabinets, groups, materials, free panel cuts, fasteners, collision check.
 - **Phase 4 – Mechanics:** core. Linear and rotary joints, drawers, motion check, day/night positions.
@@ -22,12 +23,17 @@ Current version: see [CHANGELOG.md](../CHANGELOG.md). Project file schema versio
    (`core/assembly.ts`, `ui/AssemblyViewer.tsx`, PDF manual). Next: the same stages as an animation in the 3D
    viewport, and custom order/notes per stage stored in the project.
 
+4. More vehicle types ([adding-a-vehicle.md](adding-a-vehicle.md)): sliding door on the left or on both sides, sourced
+   data for common vans, layouts that adapt to the vehicle (today only the Proace City has any).
+
 ## Smart build assistant (roadmap)
 
 The build generator (`core/buildGenerator.ts`, dialog "Generator") is step 1: requirements → three measured, scored
 and checked concepts. It ranks the presets together with layouts the composer (`examples/composer.ts`) builds from kit
 furniture for the requirements: three floor plans (comb pull-out over the rear kitchen, rear bed + cross bench, rear
 bed + longitudinal bench) × sofa depth × equipment package ("fest"/"mobil"), sizes derived from body height and dog.
+A concept is viewed in 3D first (store `preview`, `ui/ConceptPreview.tsx`), then kept as a project version, applied or
+dropped; the proposals of the session live in `state/generator.ts`.
 The engine stays deterministic; an AI may later propose changes, but geometry and checks always come from the engine.
 Planned next steps, in this order:
 
@@ -65,7 +71,12 @@ Planned next steps, in this order:
    hinge/slide positions, exploded view in the 3D viewport.
 8. **Cost planner and weight manager:** done (`core/costs.ts`, Planning → "€ Kosten"; `lateralBalance`/`savingIdeas`
    in `core/weight.ts`). Next: own prices per material in the UI (data model exists), receipts as attachments.
-9. Later: product library with real dimensions and prices, electrics planner (cable routes), insulation planner.
+9. **Electrics planner:** first version done (`core/wiring.ts`, `core/electrics.ts`, `core/schematic.ts`, Planning →
+   "⚡ Elektrik"). Batteries, inverters and chargers are placeable products linked to the plan
+   (`core/electricDevices.ts`). Solar modules go onto the roof
+   (`core/roofMount.ts`). Next: cable lengths from routes in the 3D model, free extra
+   circuits (several fuse boxes, second solar array), 48 V, 230 V circuit details.
+10. Later: product library with real dimensions and prices, insulation planner.
    A community library is not planned (no server; the repository is private).
 
 ## Open work (not implemented, no placeholder buttons)

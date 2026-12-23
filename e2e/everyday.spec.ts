@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loadLayout } from "./helpers";
 
 // Everyday test: day, night, cooking and dog scenarios with scale figures and checks.
 test.beforeEach(async ({ page }) => {
@@ -8,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => {
     localStorage.clear();
-    localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["presets"]));
+    localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["panels"]));
   });
   await page.reload();
   await expect(page.getByTestId("viewport").locator("canvas")).toBeVisible();
@@ -17,8 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test("EVD1: scenarios switch mode, doors and kitchen; checks are listed", async ({ page }) => {
   test.setTimeout(240_000);
-  await page.getByTestId("tab-library").click();
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
 
   await page.getByTestId("tb-everyday").click();
@@ -38,6 +38,10 @@ test("EVD1: scenarios switch mode, doors and kitchen; checks are listed", async 
   await page.waitForTimeout(1500);
   await page.screenshot({ path: "docs/images/everyday-cooking.png" });
 
+  // the dog scenario appears once a dog travels along
+  await expect(page.getByTestId("everyday-tab-dog")).toHaveCount(0);
+  await page.locator(".ev-settings summary").click();
+  await page.getByTestId("everyday-dog").check();
   await page.getByTestId("everyday-tab-dog").click();
   await expect(page.getByTestId("everyday-check-dogAir")).toBeVisible();
 

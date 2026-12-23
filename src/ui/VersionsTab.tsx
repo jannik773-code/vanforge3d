@@ -90,7 +90,14 @@ export function VersionsTab() {
 
   const compared = useMemo(() => (measured ? compareBuilds(measured, req) : []), [measured, req]);
 
+  /** Versions belong to the user's own build: nothing to save, load or delete while a proposal is previewed. */
+  const previewing = () => {
+    if (!useStore.getState().preview) return false;
+    toast("info", tr("Erst die Vorschau übernehmen oder verwerfen."));
+    return true;
+  };
   const save = () => {
+    if (previewing()) return;
     let v = "";
     commit(tr("Version speichern"), (d) => void (v = saveVersion(d, name).name));
     setName("");
@@ -99,10 +106,12 @@ export function VersionsTab() {
     toast("success", tr("Version „{0}“ gespeichert.", v));
   };
   const restore = (id: string, label: string) => {
+    if (previewing()) return;
     commit(tr("Version wiederherstellen"), (d) => void restoreVersion(d, id));
     toast("info", tr("„{0}“ wiederhergestellt – Strg+Z holt den vorherigen Stand zurück.", label));
   };
   const remove = (id: string) => {
+    if (previewing()) return;
     commit(tr("Version löschen"), (d) => deleteVersion(d, id));
     versionCache.delete(id);
   };

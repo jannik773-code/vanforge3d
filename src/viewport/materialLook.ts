@@ -1,6 +1,7 @@
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, ExtrudeGeometry, NoColorSpace, Path, RepeatWrapping, Shape, SRGBColorSpace, Vector2, type Texture } from "three";
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, ExtrudeGeometry, Float32BufferAttribute, NoColorSpace, Path, RepeatWrapping, Shape, SRGBColorSpace, Vector2, type Texture } from "three";
 import { flattenOutline, holePolygon } from "../core/panelCut";
 import type { Material, PartNode } from "../core/model";
+import type { Sweep } from "../vehicle/roof";
 import { loadPhoto, photoUse, type PhotoPixels, type PhotoUse } from "./photoTextures";
 
 /**
@@ -1322,6 +1323,65 @@ export function makeBoxGeometry(size: { x: number; y: number; z: number }, tileM
     uv.setXY(i, (p[uAxis]! + half[uAxis]!) / tu + ou, (p[vAxis]! + half[vAxis]!) / tv + ov);
   }
   uv.needsUpdate = true;
+  return g;
+}
+
+/**
+ * Bent part of the ceiling (vehicle/roof.ts): cross-section extruded along Y, centred like makeBoxGeometry.
+ * UVs run along the developed width, so boards and slats keep their size on the curve.
+ */
+export function makeSweepGeometry(sweep: Sweep, size: { x: number; y: number; z: number }, tileMm: number | [number, number], grain: 0 | 1 | 2, seed: string): BufferGeometry {
+  const [tu, tv] = typeof tileMm === "number" ? [tileMm, tileMm] : tileMm;
+  let h = 0;
+  for (const ch of seed) h = (h * 33 + ch.charCodeAt(0)) >>> 0;
+  const ou = (h % 997) / 997;
+  const ov = ((h >>> 10) % 991) / 991;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const y0 = -size.y / 2;
+  const y1 = size.y / 2;
+  type Pt = { x: number; z: number };
+  const ribbon = (line: Pt[], flip: boolean) => {
+    const base = pos.length / 3;
+    let s = 0;
+    line.forEach((p, i) => {
+      if (i) s += Math.hypot(p.x - line[i - 1]!.x, p.z - line[i - 1]!.z);
+      for (const y of [y0, y1]) {
+        pos.push(p.x - size.x / 2, y, p.z - size.z / 2);
+        const along = grain === 1 ? y - y0 : s;
+        const across = grain === 1 ? s : y - y0;
+        uv.push(along / tu + ou, across / tv + ov);
+      }
+      if (!i) return;
+      const a = base + 2 * (i - 1);
+      idx.push(...(flip ? [a, a + 1, a + 2, a + 1, a + 3, a + 2] : [a, a + 2, a + 1, a + 1, a + 2, a + 3]));
+    });
+  };
+  const { outer, inner } = sweep;
+  const n = outer.length - 1;
+  ribbon(outer, false);
+  ribbon(inner, true);
+  ribbon([inner[0]!, outer[0]!], false);
+  ribbon([outer[n]!, inner[n]!], false);
+  // End faces (rear and front edge of the sheet)
+  for (const [y, front] of [[y0, false], [y1, true]] as const) {
+    const base = pos.length / 3;
+    outer.forEach((p, i) => {
+      for (const q of [p, inner[i]!]) {
+        pos.push(q.x - size.x / 2, y, q.z - size.z / 2);
+        uv.push(q.x / tu + ou, q.z / tv + ov);
+      }
+      if (!i) return;
+      const a = base + 2 * (i - 1);
+      idx.push(...(front ? [a, a + 2, a + 1, a + 1, a + 2, a + 3] : [a, a + 1, a + 2, a + 1, a + 3, a + 2]));
+    });
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
   return g;
 }
 

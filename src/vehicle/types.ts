@@ -22,10 +22,10 @@ export interface MeasurementDef {
   label: string;
   group: "Außen" | "Laderaum" | "Türen" | "Radkasten" | "Karosserie" | "Kabine" | "Gewicht";
   unit: "mm" | "kg";
-  /** Wert je Variante; fehlt eine Variante, gilt "all" */
-  values: { all?: number; L1?: number; L2?: number };
+  /** Value per variant id; "all" applies when the variant has none */
+  values: Record<string, number | undefined>;
   /** Herstellerangabe als Spanne (z. B. ausstattungsabhängig) */
-  range?: { L1?: [number, number]; L2?: [number, number]; all?: [number, number] };
+  range?: Record<string, [number, number] | undefined>;
   status: VerificationStatus;
   /** ± mm bzw. kg */
   tolerance: number;
@@ -35,9 +35,31 @@ export interface MeasurementDef {
   note: string;
 }
 
+/** Layer thicknesses (mm) a vehicle suggests for its build-up; core/buildUps.ts turns them into layers. */
+export interface BuildUpSizes {
+  floor: { insulation: number; battenWidth: number; battenSpacing: number; board: number; cover: number };
+  wall: { insulation: number; lining: number };
+  ceiling: { insulation: number; battenWidth: number; battenSpacing: number; lining: number };
+  wheelarch: { lining: number };
+}
+
+export interface VehicleVariant {
+  id: string;
+  label: string;
+  /** Id of an extracted body contour (vehicle/contour.ts); without one the body is built from the measurements */
+  contour?: string;
+  /** Id of a detailed 3D model (viewport/vehicleAsset.ts) */
+  model?: string;
+  /** Sizes that differ from the vehicle's build-up */
+  buildUp?: { [Z in keyof BuildUpSizes]?: Partial<BuildUpSizes[Z]> };
+}
+
+/** Everything the app knows about a vehicle type. A new vehicle is one JSON file (docs/adding-a-vehicle.md). */
 export interface VehicleDefinition {
   id: string;
   version: string;
+  /** Short display name */
+  name: string;
   manufacturer: string;
   model: string;
   identification: {
@@ -47,6 +69,11 @@ export interface VehicleDefinition {
     sourceIds: string[];
     note: string;
   };
+  variants: VehicleVariant[];
+  defaultVariant: string;
+  /** Complete layouts (presets, generator) exist for this vehicle's dimensions */
+  layoutLibrary: boolean;
+  buildUp: BuildUpSizes;
   coordinateSystem: string;
   bodyFacts: {
     slidingDoorSide: "right" | "left" | "both";

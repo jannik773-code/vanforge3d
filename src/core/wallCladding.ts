@@ -1,4 +1,4 @@
-import { buildContour, hasReferenceContour } from "../vehicle/contour";
+import { referenceContour } from "../vehicle/contour";
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { ResolvedMeasurement } from "../vehicle/types";
 import type { Material, PanelCut, Project } from "./model";
@@ -56,6 +56,9 @@ interface WallFrame {
   pillarsY: number[];
 }
 
+/** Estimated pillar positions (hat profiles) along the side wall; shared with the interior rendering. */
+export const wallPillars = (length: number, doorStart: number): number[] => [Math.min(doorStart - 50, length * 0.38), length * 0.66, length - 60].filter((y) => y > 200);
+
 function frame(geometry: VehicleGeometry, measurements: Map<string, ResolvedMeasurement>): WallFrame {
   const { W, H, L } = geometry.dims;
   const v = (id: string, fb: number) => measurements.get(id)?.value ?? fb;
@@ -82,7 +85,7 @@ function frame(geometry: VehicleGeometry, measurements: Map<string, ResolvedMeas
     wallT: geometry.usable.wallBuildUp,
     archT: archLayer ? archLayer.size.x : 0,
     // pillars (hat profiles) in the side walls; the stamped fields lie between them
-    pillarsY: [Math.min(d0 - 50, L * 0.38), L * 0.66, L - 60].filter((y) => y > 200),
+    pillarsY: wallPillars(L, d0),
   };
 }
 
@@ -111,7 +114,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 
 /** Wall surface of the project's vehicle: its body contour where one exists, otherwise the flat nominal wall. */
 export function wallSurfaceFor(project: Pick<Project, "vehicle"> | null, geometry: VehicleGeometry, measurements: Map<string, ResolvedMeasurement>): WallSurface {
-  const contour = geometry.contour ?? (project && hasReferenceContour(project.vehicle.variant) ? buildContour(measurements) : undefined);
+  const contour = geometry.contour ?? (project ? referenceContour(project.vehicle, measurements) : null) ?? undefined;
   return buildWallSurface({
     geometry,
     measurements,

@@ -1,4 +1,4 @@
-import type { VehicleGeometry } from "../vehicle/geometry";
+import { solidArea, type VehicleGeometry } from "../vehicle/geometry";
 import type { Project } from "./model";
 import { cutAreaMm2, effectiveCut } from "./panelCut";
 import { isActiveInMode, projectMode } from "./modes";
@@ -41,9 +41,8 @@ export function armaflexUsage(project: Project, geometry: VehicleGeometry | null
       if (!l) continue;
       const mat = s.layerUpper ? l.upperMaterialId ?? l.materialId : l.materialId;
       if (!isArmaflex(mat)) continue;
-      const d = [s.size.x, s.size.y, s.size.z].sort((a, b) => b - a);
       // Radkasten: Seite + Oberseite des Buckels
-      const area = s.id.startsWith("layer-arch") ? s.size.y * s.size.z + (s.size.y * (W - Wa)) / 2 : d[0]! * d[1]!;
+      const area = s.id.startsWith("layer-arch") ? s.size.y * s.size.z + (s.size.y * (W - Wa)) / 2 : solidArea(s);
       row(l.thickness).layersM2 += area / 1e6;
     }
   }

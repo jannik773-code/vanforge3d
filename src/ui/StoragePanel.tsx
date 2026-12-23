@@ -249,7 +249,7 @@ function InventoryTab() {
         >
           {tr("+ Gegenstand")}
         </button>
-        <button onClick={() => save(tr("Inventar zurücksetzen"), (l) => l.splice(0, l.length, ...defaultInventory()))} title={tr("Standardliste für 2 Personen, Mika, Sommerreisen")}>
+        <button onClick={() => save(tr("Inventar zurücksetzen"), (l) => l.splice(0, l.length, ...defaultInventory()))} title={tr("Standardliste für 2 Personen auf Sommerreisen")}>
           {tr("Standardliste")}
         </button>
       </div>

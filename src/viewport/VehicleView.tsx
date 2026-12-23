@@ -10,12 +10,13 @@ import { partPointer } from "./registry";
 import { windowHolePatch } from "./windowModel";
 import { CargoInterior } from "./CargoInterior";
 import { CabInterior, VanExterior, vanDims } from "./VanModel";
-import { lookOf, makeBoxGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
+import { lookOf, makeBoxGeometry, makeSweepGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
 import { FELT_INLAY_ROLE } from "../core/claddingPresets";
 import { tr } from "../core/i18n";
 import { useVehicleAsset, VehicleModel } from "./VehicleModel";
 import { DatumMarkers, SpaceSlice } from "./BodyOverlays";
-import { buildContour } from "../vehicle/contour";
+import { referenceContour } from "../vehicle/contour";
+import { variantOf } from "../vehicle/resolve";
 
 /** Ruhige, helle Fahrzeugdarstellung: Karosserie hellgrau, unbestätigte Teile warm getönt. */
 const COLORS = {
@@ -71,7 +72,10 @@ function SolidMesh({ s, xray, layerColor, layerLook, layerGrain = 0, exterior, g
   const surf = layerLook ? surfaceOf(layerLook) : null;
   if (map) color = "#ffffff";
   const solidLook: Look | undefined = s.kind === "layer" ? layerLook : undefined;
-  const geo = useMemo(() => makeBoxGeometry(s.size, solidLook ? tileOf(solidLook) : 1000, layerGrain, s.id), [s.size, s.id, solidLook, layerGrain]);
+  const geo = useMemo(() => {
+    const tile = solidLook ? tileOf(solidLook) : 1000;
+    return s.sweep ? makeSweepGeometry(s.sweep, s.size, tile, layerGrain, s.id) : makeBoxGeometry(s.size, tile, layerGrain, s.id);
+  }, [s.size, s.sweep, s.id, solidLook, layerGrain]);
   useEffect(() => () => geo.dispose(), [geo]);
   const matrix = useMemo(() => new Matrix4().copy(s.matrix).multiply(new Matrix4().makeTranslation(s.size.x / 2, s.size.y / 2, s.size.z / 2)), [s]);
   // Fensterausschnitte auch in Wand, Dämmung und Verkleidung (Durchblick von innen und außen)
@@ -156,13 +160,14 @@ export function VehicleView({ geometry, measurements, night = false }: { geometr
     }
     return true;
   });
-  // Vehicle reference model (L2 only): reduced planning file by default, detailed file as quality option
+  // Vehicle reference model (variants that ship one): reduced planning file by default, detailed file as quality option
   const modelPref = useStore((s) => s.ui.vehicleModel);
-  const variant = useStore((s) => s.project.vehicle.variant);
-  const asset = useVehicleAsset(modelPref !== "simple" && variant === "L2" ? modelPref : null);
+  const vehicle = useStore((s) => s.project.vehicle);
+  const hasModel = !!variantOf(vehicle).model;
+  const asset = useVehicleAsset(modelPref !== "simple" && hasModel ? modelPref : null);
   const showDatums = useStore((s) => s.ui.showDatums);
   const sliceZ = useStore((s) => s.ui.spaceSliceZ);
-  const contour = useMemo(() => geometry.contour ?? (variant === "L2" && (showDatums || sliceZ !== null) ? buildContour(measurements) : null), [geometry.contour, variant, showDatums, sliceZ, measurements]);
+  const contour = useMemo(() => geometry.contour ?? (showDatums || sliceZ !== null ? referenceContour(vehicle, measurements) : null), [geometry.contour, vehicle, showDatums, sliceZ, measurements]);
   const archSolid = geometry.solids.find((s) => s.id === "arch-right");
   const { W, Wa, H, L } = geometry.dims;
   const van = useMemo(() => vanDims(measurements), [measurements]);

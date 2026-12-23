@@ -1,12 +1,13 @@
-import type { PartNode, Project, SceneNode } from "./model";
+import type { BuildLayer, PartNode, Project, SceneNode } from "./model";
+import { chosenDevices } from "./electricDevices";
+import { electricsParts, safetyNotes } from "./electrics";
 import { computePower } from "./power";
-import { findProduct } from "./products";
+import { findProduct, productLabel } from "./products";
 import { FINISH_LABEL, findFastener } from "./fasteners";
 import { descendantIds, indexNodes, worldMatrix } from "./transforms";
 import { Vector3 } from "three";
 import { battenCuts, type BattenCut } from "./floorBuild";
-import { bodyModelOf, buildVehicleGeometry } from "../vehicle/geometry";
-import { getDefinition, resolveMeasurements } from "../vehicle/resolve";
+import { battenDirection, projectGeometry } from "../vehicle/geometry";
 import { numberLocale, tr } from "./i18n";
 
 /**
@@ -51,7 +52,7 @@ function groupParts(parts: PartNode[], project: Project): StepPart[] {
     if (cur) {
       cur.count += 1;
       cur.partNos.push(p.partNo);
-    } else map.set(key, { partNos: [p.partNo], name, count: 1, dims: dimsOf(p), material: pr ? `${tr(pr.manufacturer)} ${tr(pr.model)}` : mats.get(p.materialId) ?? p.materialId });
+    } else map.set(key, { partNos: [p.partNo], name, count: 1, dims: dimsOf(p), material: pr ? productLabel(pr) : mats.get(p.materialId) ?? p.materialId });
   }
   return [...map.values()];
 }
@@ -175,17 +176,42 @@ export function buildInstructions(project: Project): BuildStep[] {
       text: [
         tr("Leitungswege festlegen und Leerrohre/Wellrohr verlegen, damit später nachgezogen werden kann."),
         tr("Durchführungen durch Blech immer mit Kantenschutz bzw. Kabeltülle. Leitungen alle 30 cm befestigen."),
-        ...power.cables.map((c) => tr("{0}: {1} mm², Sicherung {2} A ({3} A, {4} m einfach).", tr(c.label), fmt(c.areaMm2), fmt(c.fuseA), fmt(c.currentA), fmt(c.lengthM))),
+        ...power.cables.map((c) =>
+          c.fuseA
+            ? tr("{0}: {1} mm², Sicherung {2} A ({3} A, {4} m einfach).", tr(c.label), `${c.parallel > 1 ? `${c.parallel} × ` : ""}${fmt(c.areaMm2)}`, `${c.parallel > 1 ? `${c.parallel} × ` : ""}${fmt(c.fuseA)}`, fmt(c.currentA), fmt(c.lengthM))
+            : tr("{0}: {1} mm² ({2} A, {3} m einfach).", tr(c.label), fmt(c.areaMm2), fmt(c.currentA), fmt(c.lengthM)),
+        ),
       ],
       parts: [],
       hardware: [
-        { label: tr("Fahrzeugleitung FLRY (rot/schwarz) laut Liste"), qty: tr("{0} m gesamt", fmt(power.cables.reduce((s, c) => s + c.lengthM * 2, 0) + 2)) },
+        ...(power.electrics ? electricsParts(power.electrics, chosenDevices(power.electrics.system)).filter((x) => x.group === "cables" && /mm²/.test(x.label)).map(({ label, qty }) => ({ label, qty })) : []),
+        ...(power.electrics ? [] : [{ label: tr("Fahrzeugleitung FLRY (rot/schwarz) laut Liste"), qty: tr("{0} m gesamt", fmt(power.cables.reduce((s, c) => s + c.lengthM * 2, 0) + 2)) }]),
         { label: tr("Leerrohr/Wellrohr NW 10–17"), qty: tr("ca. 10 m") },
         { label: tr("Aderendhülsen, Kabelschuhe, Schrumpfschlauch"), qty: tr("1 Set") },
       ],
       nodeIds: [],
     });
   }
+
+  const modules = productsOf("solar");
+  if (modules.length)
+    steps.push({
+      title: tr("Solarmodule montieren"),
+      phase: "Karosserie",
+      text: [
+        tr("Zulässige Dachlast im Fahrzeughandbuch prüfen: Module, Halter und Kleber zählen zusammen."),
+        tr("Halter an die Modulrahmen schrauben, Module auflegen und die Lage aus VanForge übertragen. Unter den Modulen bleibt Luft zum Kühlen."),
+        tr("Klebeflächen nach Anleitung des Klebers anschleifen, reinigen und grundieren, dann kleben. Erst nach der vollen Aushärtezeit fahren."),
+        tr("Kabel durch eine geklebte Dachdurchführung führen, Bohrkante gegen Rost schützen. Module bis zum Anschluss abdecken, sie liefern bei Licht sofort Spannung."),
+      ],
+      parts: groupParts(modules, project),
+      hardware: [
+        { label: tr("Modulhalter (Ecken oder Spoiler)"), qty: tr("{0} Satz", modules.length) },
+        { label: tr("Karosseriekleber für Solarhalter, Reiniger, Primer"), qty: tr("1 Set") },
+        { label: tr("Dachdurchführung für Solarkabel"), qty: "1" },
+      ],
+      nodeIds: modules.map((n) => n.id),
+    });
 
   const byKind = (pred: (matId: string) => boolean) => layers.filter((l) => pred(l.materialId));
   const butyl = byKind((m) => m === "alubutyl");
@@ -209,19 +235,27 @@ export function buildInstructions(project: Project): BuildStep[] {
       hardware: [{ label: tr("Kontaktkleber (z. B. Armaflex 520)"), qty: tr("ca. 1 l je 4 m²") }],
       nodeIds: [],
     });
-  if (battenLayers.length) {
-    let cuts: BattenCut[] = [];
+  const roofBattens = layers.filter((l) => l.zone === "ceiling" && l.battens);
+  let allCuts: BattenCut[] = [];
+  if (battenLayers.length || roofBattens.length) {
     try {
-      const ms = resolveMeasurements(getDefinition(project.vehicle.definitionId), project.vehicle.variant, project.vehicle.overrides);
-      cuts = battenCuts(project, buildVehicleGeometry(ms, project.layers, { bodyModel: bodyModelOf(project) }).solids);
+      allCuts = battenCuts(project, projectGeometry(project).solids);
     } catch {
-      cuts = [];
+      allCuts = [];
     }
-    const lenText = (c: BattenCut) => {
-      const counts = new Map<number, number>();
-      for (const v of c.lengths) counts.set(v, (counts.get(v) ?? 0) + 1);
-      return [...counts.entries()].map(([v, n]) => `${n} × ${fmt(v)} mm`).join(", ");
-    };
+  }
+  const lenText = (c: BattenCut) => {
+    const counts = new Map<number, number>();
+    for (const v of c.lengths) counts.set(v, (counts.get(v) ?? 0) + 1);
+    return [...counts.entries()].map(([v, n]) => `${n} × ${fmt(v)} mm`).join(", ");
+  };
+  const battenLines = (ls: BuildLayer[], cuts: BattenCut[]) => [
+    ...ls.map((l) => tr("{0}: Latten {1} × {2} mm, Achsabstand höchstens {3} mm", tr(l.label), fmt(l.thickness), fmt(l.battens!.width), fmt(l.battens!.spacing))),
+    ...cuts.map((c) => tr("Zuschnitt {0} {1} × {2} mm: {3} (zusammen {4} m)", c.materialName, fmt(c.thickness), fmt(c.width), lenText(c), fmt(c.totalM))),
+  ];
+  const battenHardware = (cuts: BattenCut[]) => cuts.map((c) => ({ label: tr("Latten {0} {1} × {2} mm", c.materialName, fmt(c.thickness), fmt(c.width)), qty: tr("{0} m (inkl. 10 % Verschnitt)", fmt(Math.ceil(c.totalM * 1.1 * 10) / 10)) }));
+  if (battenLayers.length) {
+    const cuts = allCuts.filter((c) => c.zone === "floor");
     steps.push({
       title: tr("Bodenunterkonstruktion: Latten und Armaflex"),
       phase: "Dämmung",
@@ -229,15 +263,33 @@ export function buildInstructions(project: Project): BuildStep[] {
         tr("Latten quer zur Fahrtrichtung auf die Sickenkuppen legen (nicht in die Täler), Randlatten direkt an Ladekante, Radkästen und Trennwandebene. Mit Karosseriekleber (z. B. Sikaflex) kleben – nicht ins Blech schrauben."),
         tr("Armaflex passgenau zwischen die Latten kleben (Kleber 520), Stöße dicht. Leitungen vorher in Leerrohr zwischen den Latten führen."),
         tr("Danach liegt die Bodenplatte vollflächig auf Latten und Dämmung auf; über den Latten mit der Platte verschrauben."),
-        ...battenLayers.map((l) => tr("{0}: Latten {1} × {2} mm, Achsabstand höchstens {3} mm", tr(l.label), fmt(l.thickness), fmt(l.battens!.width), fmt(l.battens!.spacing))),
-        ...cuts.map((c) => tr("Zuschnitt {0} {1} × {2} mm: {3} (zusammen {4} m)", c.materialName, fmt(c.thickness), fmt(c.width), lenText(c), fmt(c.totalM))),
+        ...battenLines(battenLayers, cuts),
       ],
       parts: [],
       hardware: [
-        ...cuts.map((c) => ({ label: tr("Latten {0} {1} × {2} mm", c.materialName, fmt(c.thickness), fmt(c.width)), qty: tr("{0} m (inkl. 10 % Verschnitt)", fmt(Math.ceil(c.totalM * 1.1 * 10) / 10)) })),
+        ...battenHardware(cuts),
         { label: tr("Karosseriekleber (z. B. Sikaflex 221)"), qty: tr("1–2 Kartuschen") },
         { label: tr("Kontaktkleber (z. B. Armaflex 520)"), qty: tr("ca. 1 l je 4 m²") },
       ],
+      nodeIds: [],
+    });
+  }
+  if (roofBattens.length) {
+    const cuts = allCuts.filter((c) => c.zone === "ceiling");
+    const lengthwise = roofBattens.every((l) => battenDirection(l) === "length");
+    steps.push({
+      title: tr("Dachunterkonstruktion: Latten und Armaflex"),
+      phase: "Dämmung",
+      text: [
+        lengthwise
+          ? tr("Latten längs unter die Dachspriegel setzen: je eine am linken und rechten Dachrand, die übrigen gleichmäßig dazwischen. Nur an den Spriegeln befestigen (Karosseriekleber oder Einnietmuttern), nie durch die Dachhaut bohren.")
+          : tr("Querlatten müssen der Dachwölbung folgen: aus dünnen Leisten schichtverleimen oder auf der Rückseite einsägen. Nur an den Spriegeln befestigen, nie durch die Dachhaut bohren."),
+        tr("Kabel für Licht und Dachhaube vor dem Schließen verlegen."),
+        tr("Armaflex passgenau zwischen die Latten kleben, die Hohlräume zwischen den Spriegeln zusätzlich füllen, Stöße dicht."),
+        ...battenLines(roofBattens, cuts),
+      ],
+      parts: [],
+      hardware: [...battenHardware(cuts), { label: tr("Karosseriekleber (z. B. Sikaflex 221)"), qty: tr("1–2 Kartuschen") }, { label: tr("Kontaktkleber (z. B. Armaflex 520)"), qty: tr("ca. 1 l je 4 m²") }],
       nodeIds: [],
     });
   }
@@ -251,7 +303,8 @@ export function buildInstructions(project: Project): BuildStep[] {
       hardware: [{ label: tr("Einnietmuttern M6 + Linsenkopfschrauben M6 × 30 mit Unterlegscheiben"), qty: tr("8–10 Stück") }],
       nodeIds: [],
     });
-  const lining = layers.filter((l) => (l.zone === "wall" || l.zone === "ceiling" || l.zone === "wheelarch") && !butyl.includes(l) && !insul.includes(l));
+  const lining = layers.filter((l) => (l.zone === "wall" || l.zone === "ceiling" || l.zone === "wheelarch") && !butyl.includes(l) && !insul.includes(l) && !l.battens);
+  const bentCeiling = lining.some((l) => l.zone === "ceiling" && l.curved !== false && mats.get(l.materialId)?.kind === "wood");
   const ceilingGroups = topGroups.filter((g) => /decke/i.test(g.name));
   if (lining.length || ceilingGroups.length) {
     const ps = ceilingGroups.flatMap((g) => partsUnder(project, g.id));
@@ -261,6 +314,7 @@ export function buildInstructions(project: Project): BuildStep[] {
       text: [
         tr("Verkleidungen nach Schablone zuschneiden und mit Kunststoff-Clips oder in Holzleisten verschrauben (nicht direkt in Blech ohne Abdichtung)."),
         tr("Filz mit Sprühkleber faltenfrei aufziehen, an Kanten umschlagen."),
+        ...(bentCeiling ? [tr("Deckenplatte quer zur Fahrt in Dachform biegen: dünnes Sperrholz (3–4 mm) nehmen, in der Mitte anschrauben und nach außen arbeiten.")] : []),
         ...lining.map((l) => `${l.label} (${fmt(l.thickness)} mm)`),
       ],
       parts: groupParts(ps, project),
@@ -301,11 +355,12 @@ export function buildInstructions(project: Project): BuildStep[] {
       phase: "Elektrik",
       text: [
         tr("12-V-Sicherungsverteiler und Hauptschalter montieren, Verbraucher einzeln absichern (Sicherungen laut Leitungsliste)."),
-        tr("Powerstation: {0}. Steckverbindung (XT60/Anderson) so legen, dass die Powerstation zum Entnehmen nur abgesteckt wird.", power.settings.batterySource),
+        ...(power.electrics ? safetyNotes(power.electrics.system) : []),
+        power.electrics ? tr("Batterie zuletzt anschließen: bei gezogener Hauptsicherung erst Plus, dann Minus, danach die Hauptsicherung einsetzen. Schaltplan: Planung → Elektrik.") : tr("Powerstation: {0}. Steckverbindung (XT60/Anderson) so legen, dass die Powerstation zum Entnehmen nur abgesteckt wird.", power.settings.batterySource),
         tr("Erst alles prüfen (Polarität, Durchgang), dann Hauptschalter ein. 230-V-Teil (Landstrom, FI/LS) nur von einer Elektrofachkraft anschließen lassen."),
       ],
       parts: [],
-      hardware: [
+      hardware: power.electrics ? electricsParts(power.electrics, chosenDevices(power.electrics.system)).filter((x) => x.group !== "cables").map(({ label, qty }) => ({ label, qty })) : [
         { label: tr("Sicherungsverteiler (Flachsicherungen) + Hauptschalter"), qty: "1" },
         ...power.cables.filter((c) => c.fuseA > 0).map((c) => ({ label: tr("Flachsicherung {0} A – {1}", fmt(c.fuseA), tr(c.label)), qty: "1" })),
       ],

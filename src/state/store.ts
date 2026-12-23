@@ -1,11 +1,17 @@
+import type { ProductCategoryId } from "../core/products";
 import { create } from "zustand";
 import { createProject } from "../core/project";
 import { withBuiltinMaterials } from "../core/materials";
 import { migrateFloorBattens } from "../core/floorBuild";
-import type { LivingMode, Project, SceneNode, Vec3 } from "../core/model";
+import { migrateCeiling } from "../core/buildUps";
+import { hasReferenceContour } from "../vehicle/contour";
+import { newProjectVehicle } from "./myVehicle";
+import type { LivingMode, Project, ProjectVersion, SceneNode, Vec3 } from "../core/model";
 import type { MeasureLine } from "../core/measure";
 import type { SketchPlane, SketchTool } from "../core/sketch";
 import { clampJointValue } from "../core/transforms";
+import type { Concept } from "../core/buildGenerator";
+import { saveVersion } from "../core/versions";
 import { applyMode, projectMode, splitModeEdit, isActiveInMode } from "../core/modes";
 import { stepsFor, animationLength } from "../core/modeAnimation";
 import { indexNodes } from "../core/transforms";
@@ -75,6 +81,8 @@ export interface UiState {
   /** Projekt wurde über einen geteilten Link geöffnet */
   sharedView: boolean;
   cabinetPreset: string | null;
+  /** Category the "new part" dialog opens with; null = general parts */
+  newPartCategory: ProductCategoryId | null;
   /** Zeichenwerkzeug: aktives Werkzeug (null = aus), Ebene, Farbe */
   sketchTool: SketchTool | null;
   /** Befestiger setzen: gewählter Typ (core/fasteners.ts), null = aus */
@@ -141,23 +149,36 @@ export interface Toast {
   text: string;
 }
 
-/** A proposed change shown in the viewport before it is accepted (AI advisor). */
+/** A proposed change shown in the viewport before it is accepted (AI advisor, generator concept). */
 export interface PreviewState {
   /** Project as it was before the preview; restored on discard. */
   base: Project;
   title: string;
   /** Operation log of the proposal (applied / skipped). */
   results: { text: string; ok: boolean }[];
+  /** Set when a generator concept is shown: it can be kept as a version without touching the user's own build. */
+  concept?: { letter: string; concept: Concept };
+  /** The proposal as it was started, without drawers opened or modes switched while looking at it. */
+  proposed: Project;
+  /** Editor state from before the preview; restored when the user's build comes back. */
+  before: { dirty: boolean; theme: UiState["theme"] };
+}
+
+/** Built-in materials and migrations every project gets before it is shown. */
+export function prepareProject(p: Project): Project {
+  return migrateCeiling(migrateFloorBattens(withBuiltinMaterials(p)));
 }
 
 interface State {
   project: Project;
   preview: PreviewState | null;
   /** Shows a proposed project in place of the current one (no undo step yet). */
-  startPreview: (proposed: Project, info: Omit<PreviewState, "base">) => void;
+  startPreview: (proposed: Project, info: Omit<PreviewState, "base" | "proposed" | "before">) => void;
   /** Keeps the previewed project as one undoable step. */
   acceptPreview: () => void;
   discardPreview: () => void;
+  /** Stores the previewed proposal as a version of the user's own build (one undo step), which is shown again. */
+  keepPreviewAsVersion: (name: string) => ProjectVersion | null;
   past: Project[];
   future: Project[];
   selection: string[];
@@ -241,8 +262,8 @@ const viewPrefs = readViewPrefs();
 
 /** Fresh start (no autosave): an empty project planned against the body contour of the reference model */
 function startProject(): Project {
-  const p = createProject();
-  p.vehicle.bodyModel = "contour";
+  const p = createProject(undefined, newProjectVehicle());
+  if (hasReferenceContour(p.vehicle)) p.vehicle.bodyModel = "contour";
   return p;
 }
 
@@ -272,6 +293,7 @@ export const useStore = create<State>((set, get) => ({
     leftTab: "library",
     dialog: null,
     cabinetPreset: null,
+    newPartCategory: null,
     sketchTool: null,
     fastenerTool: null,
     sketchPlane: { kind: "floor", offset: 0 },
@@ -312,7 +334,10 @@ export const useStore = create<State>((set, get) => ({
   startPreview: (proposed, info) => {
     const st = get();
     const base = st.preview?.base ?? st.project;
-    set({ project: proposed, preview: { base, ...info }, animations: {} });
+    const before = st.preview?.before ?? { dirty: st.dirty, theme: st.ui.theme };
+    modePlayback.finish?.();
+    const ids = new Set(proposed.nodes.map((n) => n.id));
+    set((s) => ({ project: proposed, preview: { base, proposed, before, ...info }, animations: {}, selection: s.selection.filter((i) => ids.has(i)) }));
   },
   acceptPreview: () => {
     const pv = get().preview;
@@ -325,8 +350,19 @@ export const useStore = create<State>((set, get) => ({
   discardPreview: () => {
     const pv = get().preview;
     if (!pv) return;
+    modePlayback.finish?.();
     const ids = new Set(pv.base.nodes.map((n) => n.id));
-    set((s) => ({ project: pv.base, preview: null, animations: {}, selection: s.selection.filter((i) => ids.has(i)) }));
+    set((s) => ({ project: pv.base, preview: null, animations: {}, dirty: pv.before.dirty, ui: { ...s.ui, theme: pv.before.theme }, selection: s.selection.filter((i) => ids.has(i)) }));
+  },
+  keepPreviewAsVersion: (name) => {
+    const pv = get().preview;
+    if (!pv) return null;
+    const draft = structuredClone(pv.base);
+    const version = saveVersion(draft, name.trim() || pv.title, undefined, new Date(), pv.proposed);
+    draft.meta.modifiedAt = version.createdAt;
+    get().discardPreview();
+    set((s) => ({ project: draft, past: [...s.past, pv.base].slice(-HISTORY_LIMIT), future: [], dirty: true }));
+    return version;
   },
   commit: (_label, fn) => {
     if (get().preview) {
@@ -485,7 +521,7 @@ export const useStore = create<State>((set, get) => ({
   },
   replaceProject: (p, path) => {
     modePlayback.finish?.();
-    set({ project: migrateFloorBattens(withBuiltinMaterials(p)), preview: null, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
+    set({ project: prepareProject(p), preview: null, past: [], future: [], selection: [], filePath: path, dirty: false, animations: {} });
   },
   markSaved: (path) => set({ filePath: path, dirty: false }),
   toast: (kind, text) => {

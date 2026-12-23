@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { loadLayout } from "./helpers";
 
 // Planungsfunktionen: Gewicht/Achslast live, Strom, Zuschnitt, Zulassung, Bauanleitung (PDF), Teilen per Link.
 test.beforeEach(async ({ page }) => {
@@ -14,13 +15,12 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => {
     localStorage.clear();
-    localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["presets"]));
+    localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["panels"]));
   });
   await page.reload();
   await expect(page.getByTestId("viewport").locator("canvas")).toBeVisible();
   page.on("dialog", (d) => d.accept());
-  await page.getByTestId("tab-library").click();
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
 });
 
@@ -31,6 +31,7 @@ test("PL1: live weight, power, cut list, registration, build instructions", asyn
   const before = await pill.textContent();
   // Live: Bauteil einfügen ändert die Reserve sofort
   await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-cat-cooling").click();
   await page.getByTestId("np-product-dometic-cfx3-45").click();
   await page.getByTestId("np-create").click();
   await expect(pill).not.toHaveText(before!);
@@ -48,8 +49,10 @@ test("PL1: live weight, power, cut list, registration, build instructions", asyn
 
   await page.getByTestId("plan-tab-power").click();
   await expect(page.getByTestId("power-autonomy")).toContainText("Tage");
-  await expect(page.getByTestId("cable-table")).toContainText("mm²");
+  await expect(page.getByTestId("season-table")).toContainText("Wh");
   await page.screenshot({ path: "docs/images/planning-power.png" });
+  await page.getByTestId("el-view-cables").click();
+  await expect(page.getByTestId("cable-table")).toContainText("mm²");
 
   await page.getByTestId("plan-tab-cut").click();
   await expect(page.getByTestId("cut-sheets")).toContainText("Pappelsperrholz");
@@ -119,8 +122,7 @@ test("PL6: project versions and weighted build comparison", async ({ page }) => 
   await expect(page.getByTestId("version-list")).toContainText("Klappsofa");
   // Change the build: load another preset, then compare both
   await page.locator(".modal-head button").first().click();
-  await page.getByTestId("tab-library").click();
-  await page.getByTestId("lib-preset-festbett").click();
+  await loadLayout(page, "festbett");
   await expect(page.getByTestId("project-notes")).toContainText("immer gebaut");
   await page.getByTestId("tb-planning").click();
   await page.getByTestId("plan-tab-versions").click();
