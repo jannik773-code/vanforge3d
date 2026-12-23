@@ -188,7 +188,8 @@ interface State {
   ui: UiState;
   toasts: Toast[];
   /** Bearbeitung mit Undo-Eintrag */
-  commit: (label: string, fn: (draft: Project) => void) => void;
+  /** bothModes: a structural change that applies by day and at night, even while day and night are edited separately. */
+  commit: (label: string, fn: (draft: Project) => void, opts?: { bothModes?: boolean }) => void;
   undo: () => void;
   redo: () => void;
   /** Gelenkwert ohne Undo-Eintrag (Bedienung/Simulation, kein Konstruktionsschritt) */
@@ -364,7 +365,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ project: draft, past: [...s.past, pv.base].slice(-HISTORY_LIMIT), future: [], dirty: true }));
     return version;
   },
-  commit: (_label, fn) => {
+  commit: (_label, fn, opts) => {
     if (get().preview) {
       get().toast("info", tr("Erst die Vorschau übernehmen oder verwerfen."));
       return;
@@ -377,7 +378,7 @@ export const useStore = create<State>((set, get) => ({
       get().toast("error", (e as Error).message);
       return;
     }
-    if (get().ui.modeSplit) splitModeEdit(cur, draft);
+    if (get().ui.modeSplit && !opts?.bothModes) splitModeEdit(cur, draft);
     draft.meta.modifiedAt = new Date().toISOString();
     const dIndex = indexNodes(draft.nodes);
     const dMode = projectMode(draft);

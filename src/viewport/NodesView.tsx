@@ -17,6 +17,7 @@ import { findFastener } from "../core/fasteners";
 import { useDevice } from "../state/device";
 import { LONG_PRESS_MS, classifyTouchHold } from "../core/touch";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
+import { actions } from "../ui/actions";
 import { tr } from "../core/i18n";
 
 interface Ctx {
@@ -408,6 +409,8 @@ function usePartPointer(node: PartNode) {
           s.animateJoint(joint.id, j.value > mid ? j.min : j.max);
           return;
         }
+        // The front of a cabinet without a joint yet (older projects): the handle makes it a flap and opens it
+        if (node.isHandle && !joint && !rightButton && !hasLockedAncestor(node.id) && actions.openFrontOf(node.id)) return;
         const additive = ev.ctrlKey || ev.metaKey || ev.shiftKey;
         const top = topLevel(node.id);
         // a second click on an already selected assembly, or Alt-click, selects the single part

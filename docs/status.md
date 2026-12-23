@@ -88,7 +88,7 @@ Planned next steps, in this order:
 | Placement | Snap to faces/edges/corners, align to furniture/vehicle surfaces, distance dimensions |
 | Sketches | Edit dimensions afterwards, move points, arcs, snap to furniture edges, DXF export of sketches |
 | Geometry | Cylinders, tubes, profiles, bevel cuts, CSG |
-| Mechanics | UI for custom joints (hinges/flaps); mouse drag only for linear slides |
+| Mechanics | UI for custom joints (flaps open up or down; side-hinged doors are missing); mouse drag only for linear slides |
 | Groups | Reusable group library across projects; mirroring creates no left/right variants |
 | Assembly | Exploded view and assembly animation in the 3D viewport (2D isometric player and PDF exist), drilling templates |
 | Material | Editor for custom materials and prices in the UI (data model exists) |

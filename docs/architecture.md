@@ -18,6 +18,7 @@ src/
     collision.ts       OBB/AABB, separating axis test (penetration depth / gap)
     analysis.ts        Static check and motion check
     generators.ts      Parametric cabinet with drawers
+    flaps.ts, flapJoint.ts  Cabinet flaps: hinge at the top or bottom edge, fixed front ↔ flap, stop before an obstacle
     furnitureKit.ts    Furniture kit types (slatted bed, bench, wheel-arch cabinet, cooler pull-out, kitchen, box):
                        parameters → parts, metrics, dimension lines; slat deflection; cut list of one piece
     bom.ts, cutlist.ts, weight.ts, registration.ts, instructions.ts   Planning

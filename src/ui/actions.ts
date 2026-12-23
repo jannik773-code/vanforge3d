@@ -18,6 +18,8 @@ import { hasReferenceContour } from "../vehicle/contour";
 import { newProjectVehicle } from "../state/myVehicle";
 import { findFastener } from "../core/fasteners";
 import { newId } from "../core/ids";
+import { fixFlap, flapInfo, frontOfHandle, naturalDirection, setFlapDirection } from "../core/flaps";
+import type { FlapDirection } from "../core/flapJoint";
 import { clearAutosave, exportFile, openProjectFile, saveProjectFile, writeAutosave } from "../io/files";
 import type { Concept } from "../core/buildGenerator";
 import { useGenerator } from "../state/generator";
@@ -476,6 +478,40 @@ export const actions = {
       const n = findNode(d, id);
       if (n) n.locked = !n.locked;
     });
+  },
+  /** Opening direction of flaps (fixed fronts become flaps); "fixed" turns them back into fixed fronts. */
+  setFlaps(ids: string[], dir: FlapDirection | "fixed"): string[] {
+    let geometry: ReturnType<typeof projectGeometry> | undefined;
+    try {
+      geometry = projectGeometry(st().project);
+    } catch {
+      /* without a vehicle geometry the flap simply opens fully */
+    }
+    const out: string[] = [];
+    st().commit(
+      tr("Klappe"),
+      (d) => {
+        for (const id of ids) {
+          const done = dir === "fixed" ? fixFlap(d, id) : setFlapDirection(d, id, dir, geometry);
+          if (done) out.push(done);
+        }
+      },
+      { bothModes: true },
+    );
+    return out;
+  },
+  /** Click on the handle of a front that is still fixed: it becomes a flap, hinged opposite its handle, and opens. */
+  openFrontOf(handleId: string): boolean {
+    const front = frontOfHandle(st().project, handleId);
+    if (!front) return false;
+    for (const id of actions.setFlaps([front], naturalDirection(st().project, front))) actions.moveFlaps([id], true);
+    return true;
+  },
+  moveFlaps(ids: string[], open: boolean) {
+    for (const id of ids) {
+      const f = flapInfo(st().project, id);
+      if (f) st().animateJoint(id, open ? f.group.joint!.max : f.group.joint!.min);
+    }
   },
   setAllJoints(open: boolean) {
     for (const n of st().project.nodes) if (n.type === "group" && n.joint) st().animateJoint(n.id, open ? n.joint.max : n.joint.min, 600);

@@ -42,6 +42,7 @@ export const cabinetParamsSchema = z.object({
   handleStyle: z.enum(["bar", "knob", "pushlock", "recess", "none"]).optional(),
   slideLength: z.number().min(0).optional(),
   topPanel: z.boolean().optional(),
+  flap: z.enum(["up", "down"]).optional(),
   frontMaterialId: z.string().optional(),
 });
 const base = {

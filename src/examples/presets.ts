@@ -1,3 +1,4 @@
+import { flapJoint } from "../core/flapJoint";
 import { newId } from "../core/ids";
 import { applyMode } from "../core/modes";
 import { generateModeAnimation } from "../core/modeAnimation";
@@ -755,8 +756,13 @@ function taperLocker(b: Builder, side: -1 | 1, y0: number, y1: number) {
   }
   for (let i = 0; i < bays; i++) {
     const ya = y0 + i * bw + 2;
-    b.part(g.id, `Klappe Dachkantenschrank ${lbl} ${i + 1}`, [X(xi, 12), ya, z0 + 12], [12, bw - 4, z1 - z0 - 24], "poplar", { edges: true });
-    b.part(g.id, `Push-Lock Klappe ${lbl} ${i + 1}`, [X(xi - 10, 10), ya + bw / 2 - 20, z0 + 30], [10, 40, 20], "alu", { category: "hardware", isHandle: true });
+    // Opens upwards: the contents stay in reach and nothing hangs into the lying area
+    const name = `Klappe Dachkantenschrank ${lbl} ${i + 1}`;
+    const h = z1 - z0 - 24;
+    const hinge = flapJoint({ x: 12, y: bw - 4, z: h }, { axis: "x", sign: side < 0 ? 1 : -1 }, "up");
+    const f = b.group(name, g.id, { ...hinge, pivot: { x: X(xi, 12) + hinge.pivot.x, y: 0, z: z0 + 12 + hinge.pivot.z } });
+    b.part(f.id, name, [X(xi, 12), ya, z0 + 12], [12, bw - 4, h], "poplar", { edges: true });
+    b.part(f.id, `Push-Lock Klappe ${lbl} ${i + 1}`, [X(xi - 10, 10), ya + bw / 2 - 20, z0 + 30], [10, 40, 20], "alu", { category: "hardware", isHandle: true });
   }
 }
 
