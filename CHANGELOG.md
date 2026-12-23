@@ -7,6 +7,12 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
 
 ## [Unreleased]
 
+### Added
+- **Legal notice, privacy policy, terms and licenses.** A new *Rechtliches* dialog (links in the status bar, the
+  info dialog and the phone menu; direct links `#impressum`, `#datenschutz`, `#nutzung`, `#lizenzen`) in German and
+  English. The licenses of all bundled libraries are generated from the installed packages on every build. The
+  AI chat now says what is sent to Google and links to the privacy policy. VanForge is freeware (`LICENSE`).
+
 ### Changed
 - **Dropdowns in the parts library.** Long lists no longer stretch the panel: power stations, batteries, inverters,
   furniture, screws and all other groups open as compact floating menus. Parts can still be clicked or dragged into the

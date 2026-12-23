@@ -14,6 +14,7 @@ import { CABINET_PRESETS } from "./LeftPanel";
 import { NumberField, fmtNum } from "./NumberField";
 import { MaterialPicker } from "./MaterialPicker";
 import { tr } from "../core/i18n";
+import { LEGAL_TABS, type LegalTab } from "../core/legal";
 import { solidArea, solidVolume } from "../vehicle/geometry";
 
 export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
@@ -366,6 +367,13 @@ export function BomDialog() {
   );
 }
 
+const LEGAL_TAB_LABEL: Record<LegalTab, string> = {
+  impressum: tr("Impressum"),
+  datenschutz: tr("Datenschutz"),
+  nutzung: tr("Nutzung & Haftung"),
+  lizenzen: tr("Lizenzen"),
+};
+
 export function AboutDialog() {
   const setUi = useStore((s) => s.setUi);
   return (
@@ -394,6 +402,14 @@ export function AboutDialog() {
         <li>{tr("Grün transparent: Freihaltezonen von Türöffnungen")}</li>
       </ul>
       <p className="hint">{tr("Hinweis: VanForge ersetzt keine statische Berechnung, keine technische Abnahme und keine fachgerechte Elektro- oder Gasinstallation.")}</p>
+      <h4>{tr("Rechtliches")}</h4>
+      <div className="row legal-about">
+        {LEGAL_TABS.map((k) => (
+          <button key={k} onClick={() => setUi({ dialog: "legal", legalTab: k })} data-testid={`about-legal-${k}`}>
+            {LEGAL_TAB_LABEL[k]}
+          </button>
+        ))}
+      </div>
     </Modal>
   );
 }

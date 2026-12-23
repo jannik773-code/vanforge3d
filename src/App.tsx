@@ -6,6 +6,8 @@ import { Toolbar } from "./ui/Toolbar";
 import { LeftPanel, handleLibraryDrop } from "./ui/LeftPanel";
 import { RightPanel } from "./ui/RightPanel";
 import { AboutDialog, BomDialog, CabinetWizard, NewPartDialog } from "./ui/Dialogs";
+import { LegalDialog } from "./ui/legal/LegalDialog";
+import { legalTabFromHash } from "./core/legal";
 import { DrawerEditor } from "./ui/DrawerEditor";
 import { Viewport } from "./viewport/Viewport";
 import { useStore } from "./state/store";
@@ -66,7 +68,20 @@ function StatusBar() {
       {measure && <span className="st-info">{MEASURE_TEXT.status}</span>}
       <span className="grow" />
       <span>{tr("{0} · offline", isTauri() ? tr("Desktop") : tr("Browser"))}</span>
+      <LegalLinks />
     </div>
+  );
+}
+
+/** Always-visible links to the legal notice and privacy policy (required to be reachable from every page). */
+function LegalLinks() {
+  const setUi = useStore((s) => s.setUi);
+  const open = (legalTab: "impressum" | "datenschutz") => () => setUi({ dialog: "legal", legalTab });
+  return (
+    <span className="legal-links">
+      <button className="linkish" onClick={open("impressum")} data-testid="status-impressum">{tr("Impressum")}</button>
+      <button className="linkish" onClick={open("datenschutz")} data-testid="status-datenschutz">{tr("Datenschutz")}</button>
+    </span>
   );
 }
 
@@ -194,6 +209,19 @@ function useRestoreOnStart() {
   }, []);
 }
 
+/** `#impressum`, `#datenschutz`, `#nutzung`, `#lizenzen` open the legal dialog (direct links from the website). */
+function useLegalHash() {
+  useEffect(() => {
+    const open = () => {
+      const tab = legalTabFromHash(location.hash);
+      if (tab) useStore.getState().setUi({ dialog: "legal", legalTab: tab });
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+}
+
 /** Shared build from a link (#vf-…) or a viewer file: load on start and when the fragment changes. */
 function useSharedLink() {
   useEffect(() => {
@@ -240,6 +268,7 @@ function Dialogs() {
       {dialog === "cabinet" && <CabinetWizard />}
       {dialog === "bom" && <BomDialog />}
       {dialog === "about" && <AboutDialog />}
+      {dialog === "legal" && <LegalDialog />}
       {dialog === "newPart" && <NewPartDialog />}
       {dialog === "drawer" && <DrawerEditor />}
       {dialog === "planning" && <PlanningDialog />}
@@ -302,6 +331,7 @@ export function App() {
   useKeyboard();
   useAutosave();
   useSharedLink();
+  useLegalHash();
   useTouchHint();
   return compact ? <CompactApp /> : <DesktopApp />;
 }

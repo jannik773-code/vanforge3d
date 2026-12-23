@@ -17,6 +17,7 @@ import { stepsFor, animationLength } from "../core/modeAnimation";
 import { indexNodes } from "../core/transforms";
 import { modePlayback, type PlaybackItem } from "./modePlayback";
 import { tr } from "../core/i18n";
+import type { LegalTab } from "../core/legal";
 import { startupBudget, useDevice } from "./device";
 
 export type PlanningTab = "weight" | "costs" | "versions" | "power" | "cut" | "registration" | "instructions" | "share";
@@ -76,8 +77,10 @@ export interface UiState {
   showDimensions: boolean;
   section: { enabled: boolean; axis: "x" | "y" | "z"; value: number; flip: boolean };
   leftTab: "library" | "material" | "tree" | "vehicle" | "layers";
-  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim" | "cut" | "generator" | "workbench";
+  dialog: null | "cabinet" | "bom" | "about" | "newPart" | "drawer" | "planning" | "modeAnim" | "cut" | "generator" | "workbench" | "legal";
   planningTab: PlanningTab;
+  /** "Rechtliches" dialog: active tab */
+  legalTab: LegalTab;
   /** Projekt wurde über einen geteilten Link geöffnet */
   sharedView: boolean;
   cabinetPreset: string | null;
@@ -324,6 +327,7 @@ export const useStore = create<State>((set, get) => ({
     cutEditorTarget: null,
     drawerEditorTemplate: null,
     planningTab: "weight",
+    legalTab: "impressum",
     sharedView: false,
     ...viewPrefs,
     hidden: {

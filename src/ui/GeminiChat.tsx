@@ -339,7 +339,11 @@ export function GeminiChat() {
           </div>
           {modelsMsg && <div className="chat-note">{modelsMsg}</div>}
           <div className="chat-note">
-            {tr("Kostenlosen Schlüssel erstellen:")} <a href={KEY_URL} target="_blank" rel="noreferrer noopener">{tr("Google AI Studio → „Create API key“")}</a>{tr(". Der Schlüssel bleibt nur auf diesem Gerät (Browser-Speicher) und wird ausschließlich an Google gesendet.")}
+            {tr("Kostenlosen Schlüssel erstellen:")} <a href={KEY_URL} target="_blank" rel="noreferrer noopener">{tr("Google AI Studio → „Create API key“")}</a>{tr(". Der Schlüssel bleibt nur auf diesem Gerät (Browser-Speicher) und wird ausschließlich an Google gesendet.")}{" "}
+            {tr("Deine Nachrichten und (falls aktiviert) eine Projektzusammenfassung gehen direkt an Google; es gelten die Bedingungen von Google.")}{" "}
+            <button className="linkish" onClick={() => setUi({ dialog: "legal", legalTab: "datenschutz" })} data-testid="chat-privacy">
+              {tr("Mehr in der Datenschutzerklärung")}
+            </button>
           </div>
           <label>
             {tr("Modell")}
