@@ -1,3 +1,4 @@
+import { minCeiling } from "../vehicle/contour";
 import type { VehicleGeometry } from "../vehicle/geometry";
 import type { Axis, PartNode, Vec3 } from "./model";
 import { tr } from "./i18n";
@@ -11,6 +12,12 @@ export type GlueSurface = "wallLeft" | "wallRight" | "roof" | "floor";
 export const GLUE_LABEL: Record<GlueSurface, string> = { wallLeft: tr("Wand links"), wallRight: tr("Wand rechts"), roof: tr("Dach (von unten)"), floor: tr("Boden") };
 
 const SURFACE_AXIS: Record<GlueSurface, Axis> = { wallLeft: "x", wallRight: "x", roof: "z", floor: "z" };
+
+/** Underside of the roof over a footprint: a glued piece may not reach into the curve or a bow */
+function roofOver(g: VehicleGeometry, x0: number, x1: number, y0: number, y1: number): number {
+  if (g.contour) return minCeiling(g.contour, x0, x1, y0, y1) ?? g.dims.H;
+  return g.dims.roofEdgeZ < g.dims.H ? Math.min(g.roof(x0), g.roof(x1)) : g.dims.H;
+}
 
 /** Lage der Blechfläche (innen) */
 export function surfacePlane(geometry: VehicleGeometry, s: GlueSurface): number {
@@ -67,6 +74,7 @@ export function glueToSurface(n: PartNode, geometry: VehicleGeometry, s: GlueSur
     p.x = Math.min(Math.max(p.x, -half), half - n.size.x);
   }
   p.y = Math.min(Math.max(p.y, 0), Math.max(0, L - n.size.y));
+  if (s === "roof") p.z = roofOver(geometry, p.x, p.x + n.size.x, p.y, p.y + n.size.y) - t;
   n.transform.position = p;
   n.mount = "body";
 }

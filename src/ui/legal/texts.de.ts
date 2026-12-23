@@ -69,7 +69,7 @@ export const DE: LegalTexts = {
             [
               "automatische Sicherung des aktuellen Projekts und Projektversionen",
               "Einstellungen wie Sprache, Ansicht, Darstellungsqualität und Bedienhinweise",
-              "eigene Vorlagen, Auszüge, Preset-Anpassungen und die Stauraum-Inventarliste",
+              "eigene Fahrzeuge, Vorlagen, Auszüge, Preset-Anpassungen und die Stauraum-Inventarliste",
               "falls du den KI-Berater nutzt: deinen Gemini-API-Schlüssel, das gewählte Modell und den Chatverlauf",
             ],
             "Diese Daten werden nicht an uns übertragen. Die Speicherung ist für die von dir ausdrücklich genutzten Funktionen unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); soweit personenbezogene Daten betroffen sind, ist Rechtsgrundlage Art. 6 Abs. 1 lit. f DSGVO. Du kannst sie jederzeit löschen, indem du die Website-Daten in deinem Browser löschst bzw. die Desktop-App deinstallierst. Projektdateien, die du speicherst oder exportierst, liegen allein in deiner Hand.",

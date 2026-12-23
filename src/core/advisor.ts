@@ -317,7 +317,7 @@ export function advisorInstructions(project: Pick<Project, "materials">): string
 /** Prompt suggestions for the advisor (J's examples). */
 export const ADVISOR_PROMPTS = [
   "Optimiere den Stauraum unter meinem Bett.",
-  "Vergrößere Mikas Liegeplatz, ohne die Bettbreite zu reduzieren.",
+  "Vergrößere den Hundeplatz, ohne die Bettbreite zu reduzieren.",
   "Reduziere das Gesamtgewicht um 10 kg.",
   "Ersetze diese Konstruktion durch eine einfacher zu bauende Variante.",
   "Nutze die noch ungenutzten Hohlräume sinnvoll.",

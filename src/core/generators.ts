@@ -1,5 +1,6 @@
 import type { CabinetParams, GroupNode, PartNode, SceneNode, Vec3 } from "./model";
 import { tr } from "./i18n";
+import { flapJoint } from "./flapJoint";
 
 export interface GeneratorIssue {
   level: "error" | "warning";
@@ -218,6 +219,36 @@ export function generateCabinet(group: Pick<GroupNode, "id" | "name">, p: Cabine
         children.push(part(`runner-right-${k}`, `${runnerName} rechts S${k}`, gid, { x: x0 + colW - p.runnerClearance, y: by, z: rz }, { x: p.runnerClearance, y: slideLen, z: rh }, "x", "steel", { category: "hardware" }));
       }
     }
+  }
+
+  // Cabinet without drawers: one flap over the whole opening
+  if (n === 0 && p.flap) {
+    const did = `${gid}:flap`;
+    const ft = p.frontThickness;
+    const top = hasTop ? H - t : H;
+    const size = overlay ? { x: W - p.frontGap, y: ft, z: H - p.frontGap } : { x: innerW - 2 * p.frontGap, y: ft, z: top - t - 2 * p.frontGap };
+    const at = overlay ? { x: p.frontGap / 2, y: -ft, z: p.frontGap / 2 } : { x: t + p.frontGap, y: 0, z: t + p.frontGap };
+    if (size.x <= 0 || size.z <= 0) issues.push({ level: "error", message: tr("Außenmaße sind kleiner als die Summe der Plattenstärken.") });
+    children.push({
+      id: did,
+      type: "group",
+      name: "Klappe",
+      parentId: gid,
+      role: "flap",
+      transform: { position: at, rotation: { x: 0, y: 0, z: 0 } },
+      visible: true,
+      locked: false,
+      joint: flapJoint(size, { axis: "y", sign: -1 }, p.flap),
+    });
+    children.push(part("front", "Front Klappe", did, { x: 0, y: 0, z: 0 }, size, "y", frontMat, { edges: { front: true, back: true, left: true, right: true } }));
+    // The handle sits on the free edge: below on a flap that opens upwards, above on one that opens downwards
+    const handle = (name: string, w: number, d: number, h: number, material: string) => {
+      const inset = Math.min(20, Math.max(0, (size.z - h) / 2));
+      children.push(part("handle", name, did, { x: (size.x - w) / 2, y: -d, z: p.flap === "up" ? inset : size.z - inset - h }, { x: w, y: d, z: h }, "z", material, { category: "hardware", isHandle: true }));
+    };
+    if (handleStyle === "bar") handle("Griff Klappe", Math.min(160, size.x * 0.4), 25, 12, "alu");
+    else if (handleStyle === "knob") handle("Knopf Klappe", 30, 25, 30, "alu");
+    else if (handleStyle === "pushlock") handle("Push-Lock Klappe", 38, 12, 38, "steel");
   }
 
   return {

@@ -1,10 +1,10 @@
-import type { VehicleGeometry } from "../vehicle/geometry";
+import { solidVolume, type VehicleGeometry } from "../vehicle/geometry";
 import { computeBom } from "./bom";
 import { computeCutPlan } from "./cutlist";
 import type { MaterialCategory } from "./materials";
 import type { CostCategory, CostEntry, Material, PartNode, Project } from "./model";
 import { areaFactor } from "./panelCut";
-import { findProduct } from "./products";
+import { findProduct, isElectricProduct, productLabel } from "./products";
 import { tr } from "./i18n";
 
 /**
@@ -170,7 +170,7 @@ export function estimateCosts(project: Project, geom: VehicleGeometry | null = n
     if (n.type !== "part" || n.modeOnly === "day" || n.fastenerId) continue;
     const product = findProduct(n.productId);
     if (product) {
-      const cur = products.get(product.id) ?? { label: `${tr(product.manufacturer)} ${tr(product.model)}`, n: 0, each: product.priceEur, electrics: product.kind === "power" };
+      const cur = products.get(product.id) ?? { label: productLabel(product), n: 0, each: product.priceEur, electrics: isElectricProduct(product) };
       cur.n += 1;
       products.set(product.id, cur);
       continue;
@@ -218,7 +218,7 @@ export function estimateCosts(project: Project, geom: VehicleGeometry | null = n
       if (s.kind !== "layer" || s.proxy || !s.layerId || s.layerPart === "batten") continue;
       const layer = project.layers.find((l) => l.id === s.layerId);
       if (!layer || !layer.enabled || layer.thickness <= 0) continue;
-      const m2 = (s.size.x * s.size.y * s.size.z) / layer.thickness / 1e6;
+      const m2 = solidVolume(s) / layer.thickness / 1e6;
       area.set(layer.id, (area.get(layer.id) ?? 0) + m2);
     }
     for (const [id, m2] of area) {

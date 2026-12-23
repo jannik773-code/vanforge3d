@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SCHEMA_VERSION } from "./project";
 import type { Project } from "./model";
+import { VEHICLE_DEFINITIONS } from "../vehicle/resolve";
 import { tr } from "./i18n";
 
 const vec3 = z.object({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
@@ -41,6 +42,7 @@ export const cabinetParamsSchema = z.object({
   handleStyle: z.enum(["bar", "knob", "pushlock", "recess", "none"]).optional(),
   slideLength: z.number().min(0).optional(),
   topPanel: z.boolean().optional(),
+  flap: z.enum(["up", "down"]).optional(),
   frontMaterialId: z.string().optional(),
 });
 const base = {
@@ -108,7 +110,28 @@ const consumer = z.object({
   voltage: z.union([z.literal(12), z.literal(230)]),
   cableM: z.number().min(0),
   enabled: z.boolean(),
+  time: z.enum(["always", "day", "evening", "night", "meals"]).optional(),
 });
+const amount = z.number().finite().min(0);
+const electricSystem = z.object({
+  systemVoltage: z.union([z.literal(12), z.literal(24)]),
+  battery: z.object({
+    chemistry: z.enum(["lifepo4", "agm", "gel"]),
+    ah: z.number().finite().positive(),
+    count: z.number().int().min(1).max(16),
+    maxDischargeA: z.number().finite().positive().optional(),
+    maxChargeA: z.number().finite().positive().optional(),
+  }),
+  inverter: z.object({ watts: amount, combi: z.boolean(), idleW: amount, hoursOn: amount.max(24) }).optional(),
+  solar: z.object({ moduleWp: amount, vocV: amount, iscA: amount, series: z.number().int().min(1).max(10), parallel: z.number().int().min(1).max(10), mpptMaxV: amount, mpptMaxA: amount }).optional(),
+  booster: z.object({ amps: amount, hoursPerDay: amount.max(24) }).optional(),
+  shore: z.object({ chargerA: amount, hoursPerDay: amount.max(24) }).optional(),
+  ambientC: z.number().min(0).max(65).optional(),
+  bundled: z.boolean().optional(),
+  devices: z.object({ battery: z.string(), inverter: z.string(), solar: z.string(), mppt: z.string(), booster: z.string(), charger: z.string() }).partial().optional(),
+  circuits: z.record(z.string(), z.object({ lengthM: amount.optional(), areaMm2: z.number().finite().positive().optional(), fuseA: amount.optional() })).optional(),
+});
+const schematicLayout = z.record(z.string(), z.object({ x: z.number().finite(), y: z.number().finite() }));
 const costEntry = z.object({
   id: z.string(),
   label: z.string(),
@@ -144,6 +167,11 @@ const planningSchema = z.object({
     .optional(),
   power: z
     .object({
+      kind: z.enum(["station", "fixed"]).optional(),
+      system: electricSystem.optional(),
+      layout: z.object({ station: schematicLayout.optional(), fixed: schematicLayout.optional() }).optional(),
+      targetDays: z.number().min(0).max(60).optional(),
+      shadePct: z.number().min(0).max(100).optional(),
       batteryWh: z.number().min(0).optional(),
       inverterW: z.number().min(0).optional(),
       usablePct: z.number().min(0).max(100).optional(),
@@ -180,12 +208,13 @@ const baseProjectSchema = z.object({
   vehicle: z.object({
     definitionId: z.string(),
     definitionVersion: z.string(),
-    variant: z.enum(["L1", "L2"]),
+    variant: z.string().min(1),
+    name: z.string().optional(),
     overrides: z.record(z.string(), z.object({ value: z.number().finite(), status, note: z.string().optional(), verifiedAt: z.string(), tolerance: z.number().min(0) })),
     bodyModel: z.enum(["nominal", "contour"]).optional(),
   }),
   layers: z.array(
-    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean(), direction: z.enum(["length", "cross"]).optional(), upperMaterialId: z.string().optional(), splitHeight: z.number().min(0).optional(), battens: z.object({ width: z.number().positive(), spacing: z.number().positive(), materialId: z.string() }).nullable().optional() }),
+    z.object({ id: z.string(), label: z.string(), zone: z.enum(["floor", "wall", "ceiling", "wheelarch"]), thickness: z.number().min(0), materialId: z.string(), enabled: z.boolean(), visible: z.boolean(), direction: z.enum(["length", "cross"]).optional(), upperMaterialId: z.string().optional(), splitHeight: z.number().min(0).optional(), battens: z.object({ width: z.number().positive(), spacing: z.number().positive(), materialId: z.string() }).nullable().optional(), curved: z.boolean().optional() }),
   ),
   materials: z.array(
     z.object({
@@ -299,6 +328,8 @@ export function parseProjectFile(text: string): Project {
     throw new ProjectFileError(tr("Projektdatei ist beschädigt oder unvollständig ({0}).", first));
   }
   const project = res.data as Project;
+  for (const v of [project.vehicle, ...(project.versions ?? []).map((x) => x.content.vehicle)])
+    if (!VEHICLE_DEFINITIONS[v.definitionId]) throw new ProjectFileError(tr("Diese VanForge-Version kennt den Fahrzeugtyp „{0}“ nicht. Bitte VanForge aktualisieren.", v.definitionId));
   // Referenzielle Integrität
   const ids = new Set(project.nodes.map((n) => n.id));
   if (ids.size !== project.nodes.length) throw new ProjectFileError(tr("Projektdatei enthält doppelte Bauteil-IDs."));

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Box3, Vector3 } from "three";
 import { useStore } from "../state/store";
 import { useVehicle } from "../state/derived";
-import { buildContour, clearanceToBody } from "../vehicle/contour";
+import { referenceContour, clearanceToBody } from "../vehicle/contour";
 import { descendantIds, indexNodes, worldMatrix } from "../core/transforms";
 import type { SceneNode } from "../core/model";
 import { numberLocale, tr } from "../core/i18n";
@@ -16,8 +16,7 @@ const fmt = (v: number | null) => (v === null ? "–" : Math.round(v).toLocaleSt
 export function BodyClearance({ node }: { node: SceneNode }) {
   const project = useStore((s) => s.project);
   const { measurements, geometry } = useVehicle();
-  const variant = project.vehicle.variant;
-  const contour = useMemo(() => (variant === "L2" ? (geometry?.contour ?? buildContour(measurements)) : null), [variant, geometry, measurements]);
+  const contour = useMemo(() => (geometry?.contour ?? referenceContour(project.vehicle, measurements)), [project.vehicle, geometry, measurements]);
   const box = useMemo(() => {
     const index = indexNodes(project.nodes);
     const ids = new Set([node.id, ...descendantIds(project.nodes, node.id)]);

@@ -70,7 +70,7 @@ export const EN: LegalTexts = {
             [
               "automatic backup of the current project and project versions",
               "settings such as language, view, render quality and usage hints",
-              "your own templates, drawers, preset changes and the storage inventory list",
+              "your own vehicles, templates, drawers, preset changes and the storage inventory list",
               "if you use the AI advisor: your Gemini API key, the chosen model and the chat history",
             ],
             "This data is not transferred to us. Storing it is strictly necessary for the features you explicitly use (§ 25(2) no. 2 TDDDG); where personal data is involved, the legal basis is Art. 6(1)(f) GDPR. You can delete it at any time by clearing the site data in your browser or uninstalling the desktop app. Project files you save or export are entirely in your hands.",

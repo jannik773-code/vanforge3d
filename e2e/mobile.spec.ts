@@ -11,7 +11,6 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => {
     localStorage.clear();
-    localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["objects"]));
     localStorage.setItem("vanforge.touchHint", "1");
   });
   await page.reload();
@@ -55,6 +54,7 @@ test("M1: phone layout with bottom navigation; library sheet adds a part and clo
 
   await page.getByTestId("nav-library").tap();
   await expect(page.getByTestId("sheet-library")).toBeVisible();
+  await page.getByTestId("lib-head-objects").tap();
   await page.getByTestId("lib-solid").tap();
   await expect(page.getByTestId("sheet-library")).toHaveCount(0);
   await expect(page.getByTestId("touch-selbar")).toBeVisible();
@@ -77,6 +77,7 @@ async function partPosition(page: Page) {
 
 test("M2: a swipe turns the view, a long press drags the part", async ({ page }) => {
   await page.getByTestId("nav-library").tap();
+  await page.getByTestId("lib-head-objects").tap();
   await page.getByTestId("lib-solid").tap();
   await page.waitForTimeout(800);
   const before = await partPosition(page);

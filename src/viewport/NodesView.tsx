@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
+import { DeviceDetails } from "./DeviceDetails";
 import { findProduct } from "../core/products";
 import { useRenderInfo } from "./render/quality";
 import { familyOf, grainAxis, lookOf, makeBoxGeometry, makeCutGeometry, surfaceOf, texturesFor, tileOf, type Look } from "./materialLook";
@@ -16,6 +17,7 @@ import { findFastener } from "../core/fasteners";
 import { useDevice } from "../state/device";
 import { LONG_PRESS_MS, classifyTouchHold } from "../core/touch";
 import { objectRegistry, partPointer, useRegistryVersion, worldToCad } from "./registry";
+import { actions } from "../ui/actions";
 import { tr } from "../core/i18n";
 
 interface Ctx {
@@ -135,7 +137,7 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
       </WindowModel>
     );
   }
-  return (
+  const mesh = (
     <mesh position={meshPos} geometry={geometry} castShadow receiveShadow onPointerDown={onPointerDown} userData={{ nodeId: node.id }}>
       <meshStandardMaterial
         key={map ? "tex" : "plain"}
@@ -151,6 +153,13 @@ const BoxPart = memo(function BoxPart({ node, ctx }: { node: PartNode; ctx: Ctx 
       />
       {(selected || collided || !high) && <Edges color={selected ? "#2f7dff" : collided ? "#d92d33" : edgeColor(look)} threshold={10} />}
     </mesh>
+  );
+  if (!product?.electric) return mesh;
+  return (
+    <>
+      {mesh}
+      <DeviceDetails product={product} size={node.size} />
+    </>
   );
 });
 
@@ -400,6 +409,8 @@ function usePartPointer(node: PartNode) {
           s.animateJoint(joint.id, j.value > mid ? j.min : j.max);
           return;
         }
+        // The front of a cabinet without a joint yet (older projects): the handle makes it a flap and opens it
+        if (node.isHandle && !joint && !rightButton && !hasLockedAncestor(node.id) && actions.openFrontOf(node.id)) return;
         const additive = ev.ctrlKey || ev.metaKey || ev.shiftKey;
         const top = topLevel(node.id);
         // a second click on an already selected assembly, or Alt-click, selects the single part

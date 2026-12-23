@@ -43,7 +43,7 @@ describe("Project versions", () => {
     const b = measureBuild("b", "Festbett", fixed);
     expect(a.metrics.storageL).toBeGreaterThan(50);
     expect(a.costEur).toBeGreaterThan(500);
-    const req = defaultRequirements();
+    const req = { ...defaultRequirements(), dog: { enabled: true, name: "Mika", lengthCm: 80 } };
     const res = compareBuilds([a, b], req);
     expect(res.map((r) => r.rank).sort()).toEqual([1, 2]);
     for (const r of res) {

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadLayout, openLibrary, pickPart } from "./helpers";
 
 // Ausgabepfade mit ASCII-Namen (Testtitel enthalten Umlaute, die Datei-Uploads stören können)
 const asciiPath = (name: string) => join(mkdtempSync(join(tmpdir(), "vf-")), name);
@@ -19,9 +20,6 @@ test.beforeEach(async ({ page }) => {
   // Datei-Dialoge des Browsers (File System Access API) lassen sich headless nicht bedienen:
   // Standardtests prüfen den Download-/Dateiauswahl-Weg; W1 prüft den Dialog-Weg mit nachgebauter API.
   await page.addInitScript(() => {
-    // Bibliothek-Kategorien sind standardmäßig zugeklappt – in den Tests alle offen
-    if (!localStorage.getItem("vanforge.libraryOpen"))
-      localStorage.setItem("vanforge.libraryOpen", JSON.stringify(["mydrawers", "panels", "cabinets", "products", "objects", "presets"]));
     const w = window as unknown as Record<string, unknown>;
     if (!w.__keepFsApi) {
       delete w.showSaveFilePicker;
@@ -36,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 
 test("A: create a wooden panel, save, reopen – unchanged", async ({ page }, info) => {
   test.setTimeout(120_000); // zwei Starts mit Software-Rendering
-  await page.getByTestId("lib-panel-18").click();
+  await pickPart(page, "panel-18", "panels");
   await setField(page, "size-x", "812,5");
   await setField(page, "size-y", "433");
   await setField(page, "pos-x", "-400,25");
@@ -71,7 +69,7 @@ test("A: create a wooden panel, save, reopen – unchanged", async ({ page }, in
 });
 
 test("C: cabinet with drawer – extension clamped, motion check, close", async ({ page }) => {
-  await page.getByTestId("lib-drawer1").click();
+  await pickPart(page, "drawer1", "cabinets");
   await setField(page, "wiz-width", "500");
   await setField(page, "wiz-extension", "400");
   await page.getByTestId("wiz-create").click();
@@ -93,7 +91,7 @@ test("C: cabinet with drawer – extension clamped, motion check, close", async 
 test("C2: obstacle in the drawer path is detected", async ({ page }) => {
   await page.evaluate(() => (window as unknown as { __vanforgeLoadExample: () => void }).__vanforgeLoadExample());
   // Quader vor das Küchenmodul links setzen (Front zeigt nach +X bei x=-355)
-  await page.getByTestId("lib-solid").click();
+  await pickPart(page, "solid", "objects");
   await setField(page, "pos-x", "-200");
   await setField(page, "pos-y", "1300");
   await expect(page.getByTestId("statusbar")).toContainText("Konflikte");
@@ -103,7 +101,7 @@ test("C2: obstacle in the drawer path is detected", async ({ page }) => {
 });
 
 test("D: vehicle – calibration changes geometry and conflicts", async ({ page }) => {
-  await page.getByTestId("lib-panel-v").click();
+  await pickPart(page, "panel-v", "panels");
   await setField(page, "pos-x", "-590");
   await setField(page, "pos-y", "700");
   await expect(page.getByTestId("status-errors")).toHaveText("0 Konflikte");
@@ -115,7 +113,7 @@ test("D: vehicle – calibration changes geometry and conflicts", async ({ page 
 });
 
 test("F: BOM updates and exports CSV", async ({ page }, info) => {
-  await page.getByTestId("lib-box").click();
+  await pickPart(page, "box", "cabinets");
   await page.getByTestId("wiz-create").click();
   await page.getByTestId("tb-bom").click();
   await expect(page.getByTestId("bom-table")).toContainText("Seitenwand links");
@@ -196,6 +194,7 @@ test("C3: pull a drawer out with the mouse (limit is respected)", async ({ page 
 
 test('N1: "+ New part" – insert a cool box with custom size and material', async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-cat-cooling").click();
   await page.getByTestId("np-type-fridge").click();
   await setField(page, "np-x", "640");
   await setField(page, "np-y", "380");
@@ -254,6 +253,7 @@ test("N2: move furniture on the floor with the right mouse button (grid) and arr
 
 test("N3: insert a purchased cool box (Dometic CFX3 35) with manufacturer size and source", async ({ page }) => {
   await page.getByTestId("tb-new-part").click();
+  await page.getByTestId("np-cat-cooling").click();
   await page.getByTestId("np-product-dometic-cfx3-35").click();
   await page.getByTestId("np-create").click();
   await expect(page.getByTestId("prop-name")).toHaveValue("Dometic CFX3 35");
@@ -356,9 +356,9 @@ test("S4: open/close rear doors, hide door zones", async ({ page }) => {
 
 test("K1: toggle collision check with K or the toolbar (persisted)", async ({ page }) => {
   // Zwei Schränke an derselben Stelle -> Konflikt
-  await page.getByTestId("lib-drawer1").click();
+  await pickPart(page, "drawer1", "cabinets");
   await page.getByTestId("wiz-create").click();
-  await page.getByTestId("lib-drawer1").click();
+  await pickPart(page, "drawer1", "cabinets");
   await page.getByTestId("wiz-create").click();
   await expect(page.getByTestId("status-errors")).not.toHaveText(/^0 Konflikte/);
   await page.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => undefined);
@@ -389,7 +389,9 @@ test('Z1: drawer editor – create double drawer, save as template, insert from 
   await page.getByTestId("dz-save-template").click();
   await page.getByTestId("dz-insert").click();
   await expect(page.getByTestId("prop-name")).toHaveValue("Doppelauszug");
+  await openLibrary(page, "mydrawers");
   await expect(page.getByTestId("lib-tpl-Doppelauszug")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByTestId("rear-door-toggle").click();
   await page.getByTestId("tb-open-all").click();
   await page.getByTestId("tb-view").selectOption("rear");
@@ -398,7 +400,7 @@ test('Z1: drawer editor – create double drawer, save as template, insert from 
   // Vorlage bleibt nach Neustart erhalten und lässt sich einfügen
   page.on("dialog", (d) => d.accept());
   await page.reload();
-  await page.getByTestId("lib-tpl-Doppelauszug").click();
+  await pickPart(page, "tpl-Doppelauszug", "mydrawers");
   await expect(page.getByTestId("prop-name")).toHaveValue("Doppelauszug");
   // Im Editor bearbeiten: 3 nebeneinander
   await page.getByTestId("cab-open-editor").click();
@@ -426,8 +428,7 @@ for (const [key, ids] of Object.entries(PRESET_GROUPS)) test(`${key}: load build
   test.setTimeout(480_000); // six presets with software rendering
   page.on("dialog", (d) => d.accept());
   for (const id of ids) {
-    await page.getByTestId("tab-library").click();
-    await page.getByTestId(`lib-preset-${id}`).click();
+    await loadLayout(page, id);
     await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
     await expect(page.getByTestId("tb-mode-day")).toHaveClass(/active/);
     await page.getByTestId("tb-mode-night").click();
@@ -443,8 +444,7 @@ for (const [key, ids] of Object.entries(PRESET_GROUPS)) test(`${key}: load build
 test("F1: open and close the pop-up window in a preset", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
   await expect(page.getByTestId("windows-toggle")).toHaveCount(0);
-  await page.getByTestId("tab-library").click();
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
   await page.getByTestId("windows-toggle").click();
   await expect(page.getByTestId("windows-toggle")).toHaveText("Fenster schließen");
@@ -475,7 +475,7 @@ test("W1: browser – save via file dialog, saving again writes to the same file
     w.showOpenFilePicker = async () => [handle];
   });
   await page.reload();
-  await page.getByTestId("lib-panel-18").click();
+  await pickPart(page, "panel-18", "panels");
   await page.getByTestId("tb-save").click();
   await expect(page.locator("body")).toContainText("Gespeichert: MeinVan.vanforge");
   await setField(page, "size-x", "777");
@@ -535,23 +535,62 @@ test("N4: Ctrl + right mouse moves furniture vertically (grid), switching during
   expect((await num("pos-z")) - z1).toBeGreaterThan(20);
 });
 
-test("library: collapse/expand categories, state persisted, search", async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem("vanforge.libraryOpen", "[]"));
-  await page.reload();
-  await expect(page.getByTestId("lib-head-panels")).toBeVisible();
+test("library: categories open as dropdowns, open category persisted, search lists hits directly", async ({ page }) => {
   await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
-  await page.getByTestId("lib-head-panels").click();
+  await openLibrary(page, "panels");
   await expect(page.getByTestId("lib-panel-18")).toBeVisible();
-  await page.reload();
-  await expect(page.getByTestId("lib-panel-18")).toBeVisible();
+  // only one dropdown at a time; Escape and a click elsewhere close it
+  await openLibrary(page, "cabinets");
+  await expect(page.getByTestId("lib-drawer1")).toBeVisible();
+  await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("lib-drawer1")).toHaveCount(0);
+  await expect(page.getByTestId("lib-head-cabinets")).toBeFocused();
+  // keyboard: arrow key + Enter inserts and closes
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("lib-drawer1")).toBeFocused();
+  await page.keyboard.press("Escape");
+  // a category with sub-categories shows one dropdown each and stays open after a restart
+  await openLibrary(page, "products-electrics");
+  await openLibrary(page, "products-electrics-1");
+  const menu = page.getByTestId("lib-menu-products-electrics-1");
+  await expect(menu).toContainText("Ah");
+  const box = (await menu.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(1080);
+  await page.reload();
+  await expect(page.getByTestId("lib-head-products-electrics-1")).toBeVisible();
+  await page.getByTestId("lib-collapse-all").click();
+  await expect(page.getByTestId("lib-head-products-electrics-1")).toHaveCount(0);
   await page.getByTestId("lib-search").fill("küche");
   await expect(page.getByTestId("lib-kitchen")).toBeVisible();
   await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
   await page.getByTestId("lib-search").fill("");
   await expect(page.getByTestId("lib-kitchen")).toHaveCount(0);
-  await page.getByTestId("lib-collapse-all").click();
-  await expect(page.getByTestId("lib-panel-18")).toHaveCount(0);
+});
+
+test("library: dragging a part out of a dropdown inserts it and closes the dropdown", async ({ page }) => {
+  await openLibrary(page, "panels");
+  await page.getByTestId("lib-panel-18").dragTo(page.getByTestId("viewport"));
+  await expect(page.getByTestId("prop-name")).toBeVisible();
+  await expect(page.getByTestId("lib-menu-panels")).toHaveCount(0);
+});
+
+test("library: no build presets; device categories lead to the new-part dialog in the same category", async ({ page }) => {
+  await expect(page.getByTestId("lib-area-devices")).toBeVisible();
+  await expect(page.getByTestId("lib-head-presets")).toHaveCount(0);
+  await openLibrary(page, "products-electrics");
+  await openLibrary(page, "products-electrics-0");
+  await expect(page.getByTestId("lib-product-berger-beps-1200")).toContainText("Wh");
+  await page.getByTestId("lib-custom-electrics").click();
+  await expect(page.getByTestId("np-cat-electrics")).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId("np-type-battery").click();
+  await page.getByTestId("np-create").click();
+  await expect(page.getByTestId("prop-name")).toHaveValue("Bordbatterie");
+  // the category only applies to that one opening
+  await page.getByTestId("tb-new-part").click();
+  await expect(page.getByTestId("np-cat-general")).toHaveAttribute("aria-selected", "true");
 });
 
 test("AI chat: Gemini side panel with key, model list, build context and streaming (API mocked)", async ({ page }) => {
@@ -575,7 +614,7 @@ test("AI chat: Gemini side panel with key, model list, build context and streami
     const chunk = (t: string) => `data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: t }] } }] })}\r\n\r\n`;
     await route.fulfill({ contentType: "text/event-stream", headers: { "access-control-allow-origin": "*" }, body: chunk("Dein Ausbau sieht **gut** aus.\n\n") + chunk("- Punkt eins\n- Punkt zwei") });
   });
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await page.getByTestId("tb-chat").click();
   await expect(page.getByTestId("chat-panel")).toBeVisible();
   await expect(page.getByTestId("chat-settings-box")).toBeVisible();
@@ -605,9 +644,9 @@ test("AI chat: Gemini side panel with key, model list, build context and streami
   await expect(page.getByTestId("chat-panel")).toHaveCount(0);
 });
 
-test("P2: expanding presets loads nothing; preset only after confirmation, undo; reload keeps state and view", async ({ page }) => {
+test("P2: expanding a category loads nothing; a layout replaces the build only after confirmation, undo; reload keeps state and view", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.getByTestId("lib-panel-v").click();
+  await pickPart(page, "panel-v", "panels");
   await page.getByRole("button", { name: "Maße", exact: true }).click();
   await page.getByTestId("tab-tree").click();
   const rows = page.locator("[data-testid^='tree-']");
@@ -615,20 +654,18 @@ test("P2: expanding presets loads nothing; preset only after confirmation, undo;
   expect(before).toBeGreaterThan(0);
   // nur die Rubrik auf- und zuklappen: Projekt und Ansicht bleiben
   await page.getByTestId("tab-library").click();
-  for (let i = 0; i < 4; i++) await page.getByTestId("lib-head-presets").click();
+  for (let i = 0; i < 4; i++) await page.getByTestId("lib-head-cabinets").click();
   await page.getByTestId("tab-tree").click();
   await expect(rows).toHaveCount(before);
   await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
-  // Preset laden: Rückfrage ablehnen → nichts passiert
-  await page.getByTestId("tab-library").click();
+  // Load a layout: decline the question → nothing happens
   page.once("dialog", (d) => d.dismiss());
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await page.getByTestId("tab-tree").click();
   await expect(rows).toHaveCount(before);
-  // annehmen → Preset geladen, Maße bleiben aus, Strg+Z holt den alten Stand zurück
-  await page.getByTestId("tab-library").click();
+  // accept → layout loaded, dimensions stay off, Ctrl+Z restores the previous build
   page.once("dialog", (d) => d.accept());
-  await page.getByTestId("lib-preset-klappsofa").click();
+  await loadLayout(page, "klappsofa");
   await expect(page.getByTestId("project-notes")).toContainText("KONZEPT");
   await expect(page.getByRole("button", { name: "Maße", exact: true })).not.toHaveClass(/active/);
   await page.keyboard.press("Control+z");
@@ -647,6 +684,7 @@ test("B1: floor board rests on battens with Armaflex (build tab), BOM shows cut 
   // Bodenplatte allein einschalten: Unterkonstruktion wird automatisch ergänzt
   await page.getByTestId("layer-floorboard").locator("input[type=checkbox]").check();
   await expect(page.getByTestId("layer-subfloor").locator("input[type=checkbox]")).toBeChecked();
+  await page.getByTestId("layer-edit-subfloor").click();
   await expect(page.getByTestId("battens-toggle-subfloor")).toBeChecked();
   await expect(page.getByTestId("usable")).toContainText("32 mm");
   // Achsabstand ändern
@@ -656,13 +694,41 @@ test("B1: floor board rests on battens with Armaflex (build tab), BOM shows cut 
   await expect(page.getByTestId("bom-battens")).toContainText("Armaflex");
 });
 
+test("B2: ceiling build-up brings battens, Armaflex and a curved board; layers can be added and deleted", async ({ page }) => {
+  await page.getByTestId("tab-layers").click();
+  await page.getByTestId("buildup-ceiling").selectOption("ceiling-battens");
+  const zone = page.getByTestId("zone-ceiling");
+  await expect(zone.locator(".layer-row")).toHaveCount(2);
+  await expect(zone).toContainText("24 mm Aufbau");
+  await expect(page.getByTestId("usable")).toContainText("Lichte Höhe (Dachrand)");
+  await page.getByTestId("layer-add-ceiling").click();
+  await expect(zone.locator(".layer-row")).toHaveCount(3);
+  await page.getByRole("button", { name: "Schicht löschen" }).click();
+  await expect(zone.locator(".layer-row")).toHaveCount(2);
+  await page.getByRole("button", { name: "Stückliste" }).click();
+  await expect(page.getByTestId("bom-battens")).toContainText("20 × 40 mm");
+});
+
+test("D2: other vehicle type – sizes, own name, remembered for new projects", async ({ page }) => {
+  await page.getByTestId("tab-vehicle").click();
+  await page.getByTestId("vehicle-type").selectOption("custom-van");
+  await page.getByTestId("variant").selectOption("large");
+  await page.getByTestId("vehicle-name").fill("Unser Bus");
+  await expect(page.locator(".veh-head")).toContainText("Unser Bus");
+  await page.getByTestId("my-vehicle-save").click();
+  await expect(page.getByTestId("my-vehicle-forget")).toBeVisible();
+  await expect(page.getByTestId("status-errors")).toHaveText("0 Konflikte");
+  await page.getByTestId("tab-layers").click();
+  await page.getByTestId("buildup-ceiling").selectOption("ceiling-battens");
+  await expect(page.getByTestId("status-errors")).toHaveText("0 Konflikte");
+});
+
 test("BF: screws/rivets – pick type, click on panel, row, BOM", async ({ page }) => {
   // Platte in die Mitte, Kamera darauf
-  await page.getByTestId("lib-panel-18").click();
+  await pickPart(page, "panel-18", "panels");
   await page.keyboard.press("g");
   await page.waitForTimeout(800);
-  await page.getByTestId("lib-head-fasteners").click();
-  await page.getByTestId("lib-fastener-spax-4x30").click();
+  await pickPart(page, "fastener-spax-4x30", "fasteners", "fasteners-0");
   await expect(page.getByTestId("fastener-bar")).toBeVisible();
   const at = await page.evaluate(() => {
     const id = (window as unknown as { __vanforgeNodes: () => { id: string; name: string }[] }).__vanforgeNodes()[0]!.id;

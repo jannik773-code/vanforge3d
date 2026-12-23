@@ -1,6 +1,7 @@
 import type { Axis, GroupNode, Joint, LivingMode, Material, PanelCut, PartCategory, PartNode, SceneNode, Vec3 } from "./model";
 import type { VehicleGeometry } from "../vehicle/geometry";
-import { findProduct } from "./products";
+import { flapJoint } from "./flapJoint";
+import { findProduct, productName } from "./products";
 import { numberLocale, tr } from "./i18n";
 
 /*
@@ -450,6 +451,7 @@ const wheelArchCabinet: TypeDef = {
     { key: "board", label: tr("Plattenstärke"), group: G_BUILD, def: 15, min: 6, max: 40 },
     { key: "shelves", label: tr("Fachböden oben"), group: G_BUILD, def: 1, min: 0, max: 5, unit: tr("Stk") },
     { key: "frontThickness", label: tr("Klappenstärke"), group: G_BUILD, def: 12, min: 4, max: 30 },
+    { key: "flapUp", label: tr("Klappen öffnen nach oben"), group: G_BUILD, def: 0, min: 0, max: 1, kind: "toggle", hint: tr("aus = Klappen öffnen nach unten") },
   ],
   build: (k, v, p) => {
     const W = v.width!;
@@ -486,11 +488,13 @@ const wheelArchCabinet: TypeDef = {
     const upperH = H - t - upper0;
     const ns = Math.round(v.shelves!);
     for (let i = 1; i <= ns; i++) k.part(gid, `shelf-${i}`, `Fachboden ${i}`, [t, 20, upper0 + (i * upperH) / (ns + 1) - t / 2], [W - 2 * t, D - t - 20, t], mat, { axis: "z", edges: true });
-    // Flaps hinged at the bottom front edge, open outwards (push-lock catch at the top)
+    // Flaps hinged at the bottom or top front edge, open outwards (push-lock catch at the free edge)
+    const flapDir = v.flapUp ? "up" : "down";
     const flap = (role: string, name: string, z0: number, z1: number) => {
-      const g = k.group(gid, role, name, { type: "revolute", axis: { x: 1, y: 0, z: 0 }, pivot: { x: 0, y: -ft, z: z0 }, min: 0, max: 90, value: 0, label: "Klappe" });
+      const hinge = flapJoint({ x: W, y: ft, z: z1 - z0 }, { axis: "y", sign: -1 }, flapDir);
+      const g = k.group(gid, role, name, { ...hinge, pivot: { x: 0, y: -ft, z: z0 + hinge.pivot.z } });
       k.part(g.id, "front", `Front ${name}`, [1.5, -ft, z0], [W - 3, ft, z1 - z0], fmat, { axis: "y", edges: true });
-      k.part(g.id, "handle", `Push-Lock ${name}`, [W / 2 - 19, -ft - 12, z1 - 50], [38, 12, 38], "steel", { category: "hardware", isHandle: true, axis: "y" });
+      k.part(g.id, "handle", `Push-Lock ${name}`, [W / 2 - 19, -ft - 12, flapDir === "up" ? z0 + 12 : z1 - 50], [38, 12, 38], "steel", { category: "hardware", isHandle: true, axis: "y" });
     };
     flap("flap-top", "Klappe oben", upper0 - t + 1.5, H - 1.5);
     if (ah > 0 && lowD > 60) flap("flap-low", "Klappe unten", 10, sz - 1.5);
@@ -561,7 +565,7 @@ const coolerPullout: TypeDef = {
     k.part(g.id, "stop-front", "Anschlagleiste vorne", [tx0, 0, t + 12 + tray], [tw, 18, 60], p.accentMaterialId ?? mat, { axis: "y", edges: true });
     k.part(g.id, "stop-back", "Anschlagleiste hinten", [tx0, D - 15 - 18, t + 12 + tray], [tw, 18, 40], p.accentMaterialId ?? mat, { axis: "y" });
     const product = p.productId ? findProduct(p.productId) : undefined;
-    k.part(g.id, "cooler", product ? `Kühlbox ${product.manufacturer} ${product.model}` : "Kühlbox", [tx0 + air, 22, t + 12 + tray], [cw, cd, ch], "plastic", { category: "solid", ...(p.productId ? { productId: p.productId } : {}) });
+    k.part(g.id, "cooler", product ? `Kühlbox ${productName(product)}` : "Kühlbox", [tx0 + air, 22, t + 12 + tray], [cw, cd, ch], "plastic", { category: "solid", ...(p.productId ? { productId: p.productId } : {}) });
     k.part(g.id, "handle", "Griffleiste", [W / 2 - 70, -14, t + 12 + tray + 20], [140, 14, 14], "alu", { category: "hardware", isHandle: true, axis: "z" });
     k.part(g.id, "strap", "Spanngurt (Zurrösen am Auszugsboden)", [tx0 + 10, cd / 2, t + 12 + tray], [tw - 20, 25, 2], "plastic", { category: "hardware", axis: "z" });
     const lidFree = ext - (cd + 40) + 22;

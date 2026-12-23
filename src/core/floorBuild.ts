@@ -1,5 +1,6 @@
 import type { BuildLayer, Material, Project } from "./model";
 import { DEFAULT_BATTENS } from "../vehicle/geometry";
+import { sweepWidth, type Sweep } from "../vehicle/roof";
 import { tr } from "./i18n";
 
 /**
@@ -12,6 +13,13 @@ const isInsulation = (m: Material | undefined) => m?.kind === "foam" && m.id !==
 
 export function battenLabel(thickness: number, width: number, insulationName: string): string {
   return tr("Unterkonstruktion: Latten {0} × {1} mm + {2} dazwischen", Math.round(thickness), Math.round(width), insulationName);
+}
+
+/** Keeps the generated name of a substructure in step with its thickness, batten width and insulation. */
+export function relabelBattens(l: BuildLayer, materials: Material[]): void {
+  if (!/^(Unterkonstruktion|Substructure)/.test(l.label)) return;
+  const name = shortName(materials.find((m) => m.id === l.materialId));
+  l.label = l.battens ? battenLabel(l.thickness, l.battens.width, name) : tr("Dämmung");
 }
 
 function shortName(m: Material | undefined): string {
@@ -107,23 +115,24 @@ export interface BattenCut {
   materialName: string;
   thickness: number;
   width: number;
+  zone: "floor" | "ceiling";
   /** Zuschnittlängen in mm (eine je Latte) */
   lengths: number[];
   totalM: number;
 }
 
-/** Zuschnittliste der Bodenlatten aus der Fahrzeuggeometrie. */
-export function battenCuts(project: Project, solids: { layerId?: string; layerPart?: string; size: { x: number; y: number; z: number } }[]): BattenCut[] {
+/** Cut list of the floor and ceiling battens from the vehicle geometry. */
+export function battenCuts(project: Project, solids: { layerId?: string; layerPart?: string; size: { x: number; y: number; z: number }; sweep?: Sweep }[]): BattenCut[] {
   const mats = new Map(project.materials.map((m) => [m.id, m]));
   const out: BattenCut[] = [];
   for (const l of project.layers) {
-    if (!l.enabled || l.zone !== "floor" || !l.battens) continue;
+    if (!l.enabled || (l.zone !== "floor" && l.zone !== "ceiling") || !l.battens) continue;
     const lengths = solids
       .filter((s) => s.layerId === l.id && s.layerPart === "batten")
-      .map((s) => Math.round(Math.max(s.size.x, s.size.y)))
+      .map((s) => Math.round(Math.max(s.sweep ? sweepWidth(s.sweep) : s.size.x, s.size.y)))
       .sort((a, b) => b - a);
     if (!lengths.length) continue;
-    out.push({ layerLabel: l.label, materialName: mats.get(l.battens.materialId)?.name ?? l.battens.materialId, thickness: l.thickness, width: l.battens.width, lengths, totalM: lengths.reduce((s, v) => s + v, 0) / 1000 });
+    out.push({ zone: l.zone, layerLabel: l.label, materialName: mats.get(l.battens.materialId)?.name ?? l.battens.materialId, thickness: l.thickness, width: l.battens.width, lengths, totalM: lengths.reduce((s, v) => s + v, 0) / 1000 });
   }
   return out;
 }
