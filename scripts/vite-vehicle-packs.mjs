@@ -16,6 +16,29 @@ export function packSource(name, bytes) {
   return `(globalThis.${PACK_GLOBAL}=globalThis.${PACK_GLOBAL}||{})[${JSON.stringify(name)}]="${b64}";\n`;
 }
 
+/** Attribute that marks a pack embedded in the standalone HTML file; read by src/viewport/assetPack.ts */
+export const EMBED_ATTR = "data-asset-pack";
+
+/**
+ * Embeds packs ({ "<name>.glb": base64 }) in the built HTML as inert data blocks, so that the single file needs no
+ * vehicles/ folder. The browser does not execute the blocks; the app decodes one only when the model is shown.
+ */
+export function embedPacks(html, packs) {
+  const at = html.lastIndexOf("</body>");
+  if (at < 0) throw new Error("embedPacks: no </body> in the HTML file");
+  const blocks = Object.entries(packs).map(
+    ([name, b64]) => `<script type="application/octet-stream" ${EMBED_ATTR}="${name}">${b64}</script>\n`,
+  );
+  return html.slice(0, at) + blocks.join("") + html.slice(at);
+}
+
+/** Reads the packs back from the text of a pack script written by packSource(). */
+export function parsePackSource(source) {
+  const m = /\)\["([^"]+)"\]="([A-Za-z0-9+/=]+)";\s*$/.exec(source);
+  if (!m) throw new Error("parsePackSource: not an asset pack");
+  return { name: m[1], b64: m[2] };
+}
+
 /** Turns `*.glb?url` imports into the relative URL of a pack and emits the pack file. */
 export function vehiclePacks() {
   return {

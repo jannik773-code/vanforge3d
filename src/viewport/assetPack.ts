@@ -1,7 +1,8 @@
 /**
  * Loads vehicle model "asset packs" of the browser build (scripts/vite-vehicle-packs.mjs): vehicles/<name>.js next to
  * VanForge3D.html, a script that stores the base64 GLB in a global table. Script tags load from file://, from the
- * claude.ai artifact sandbox (which blocks fetch()) and from any web server alike.
+ * claude.ai artifact sandbox (which blocks fetch()) and from any web server alike. The standalone HTML file carries the
+ * packs as inert data blocks instead and needs no folder.
  */
 const PACK_GLOBAL = "__vanforgeAssetPacks";
 
@@ -34,6 +35,14 @@ export class AssetPackMissingError extends Error {
   }
 }
 
+/** Base64 data of a pack embedded in the page (standalone HTML file), if any */
+export function embeddedPack(key: string, root: ParentNode = document): string | undefined {
+  for (const el of root.querySelectorAll("script[data-asset-pack]")) {
+    if (el.getAttribute("data-asset-pack") === key) return el.textContent || undefined;
+  }
+  return undefined;
+}
+
 const pending = new Map<string, Promise<ArrayBuffer>>();
 
 function takeFromTable(key: string): string | undefined {
@@ -44,11 +53,14 @@ function takeFromTable(key: string): string | undefined {
   return data;
 }
 
-/** Loads one pack by injecting a script tag and returns the decoded file. */
+/** Loads one pack, embedded in the page or by injecting a script tag, and returns the decoded file. */
 export function loadAssetPack(url: string): Promise<ArrayBuffer> {
   const running = pending.get(url);
   if (running) return running;
   const key = assetPackKey(url);
+  const embedded = embeddedPack(key);
+  // Asynchronous like a loaded pack, so the UI can show "loading" before the synchronous decode
+  if (embedded) return new Promise((resolve) => setTimeout(resolve, 0)).then(() => base64ToArrayBuffer(embedded));
   const promise = new Promise<ArrayBuffer>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = url;

@@ -37,6 +37,8 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   numbers or details of one owner's dog.
 
 ### Added
+- **Single HTML file is back in the releases.** `VanForge3D.html` now contains the vehicle models and opens by
+  double-click without unpacking a zip or keeping a `vehicles` folder next to it.
 - **Cabinet flaps open upwards or downwards.** Click the handle of an overhead cabinet to open and close it, also in
   existing projects. The properties panel sets the direction per flap or for the whole cabinet; a flap stops before it
   hits the roof. Plain cabinets can get a flap as front, and the wheel-arch cabinet has the same choice.

@@ -10,7 +10,7 @@ repo="${GITHUB_REPOSITORY:?}"; sha="${GITHUB_SHA:?}"
 if [[ "$tag" == nightly ]]; then
   notes="Latest build of \`main\` ($version, ${sha:0:7}). Not a stable release.
 
-Windows: \`*_Update.exe\` (small) or \`*_Vollversion.exe\` (offline) or \`.msi\`. Mac: \`.dmg\` (Apple Silicon + Intel). Browser: \`VanForge3D-Browser.zip\` (unpack, open \`VanForge3D.html\`)."
+Windows: \`*_Update.exe\` (small) or \`*_Vollversion.exe\` (offline) or \`.msi\`. Mac: \`.dmg\` (Apple Silicon + Intel). Browser: \`VanForge3D.html\` (one file, open by double-click) or \`VanForge3D-Browser.zip\` (models in a separate folder)."
   if gh api "repos/$repo/git/refs/tags/nightly" >/dev/null 2>&1; then
     gh api -X PATCH "repos/$repo/git/refs/tags/nightly" -f sha="$sha" -F force=true >/dev/null
   fi
