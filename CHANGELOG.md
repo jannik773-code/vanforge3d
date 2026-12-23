@@ -37,6 +37,9 @@ but project files (`.vanforge`, schema version 1) stay backward compatible.
   numbers or details of one owner's dog.
 
 ### Added
+- **Cabinet flaps open upwards or downwards.** Click the handle of an overhead cabinet to open and close it, also in
+  existing projects. The properties panel sets the direction per flap or for the whole cabinet; a flap stops before it
+  hits the roof. Plain cabinets can get a flap as front, and the wheel-arch cabinet has the same choice.
 - **Electrics planner for fixed installations** (Planning → Electrics). Switch from "power station" to "fixed system" and
   set battery bank (LiFePO₄/AGM/gel, 12 or 24 V), inverter or combi, solar array with MPPT controller, DC-DC charger
   and shore power, or start from one of three templates. VanForge calculates current, cable cross-section, fuse and

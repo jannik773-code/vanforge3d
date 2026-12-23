@@ -9,6 +9,8 @@ import { CutPreview } from "./CutEditor";
 import { FASTENERS, FASTENER_KIND_LABEL, FINISH_LABEL, fastenerGrams, findFastener, type FastenerKind } from "../core/fasteners";
 import { Matrix4, Vector3 } from "three";
 import { useState } from "react";
+import { canBeFlap, flapInfo, flapsOf } from "../core/flaps";
+import { FLAP_ANGLE, type FlapDirection } from "../core/flapJoint";
 import { useAnalysis } from "../state/derived";
 import { BodyClearance } from "./BodyClearance";
 import { useStore } from "../state/store";
@@ -379,6 +381,31 @@ function CabinetEditor({ node, expert }: { node: GroupNode; expert: boolean }) {
       </label>
       <h4>{tr("Schubladen")}</h4>
       <NumberField label={tr("Anzahl")} unit={tr("Stk")} value={p.drawerCount} min={0} max={8} onCommit={(v) => upd({ drawerCount: Math.round(v) })} disabled={dis} testId="cab-drawers" />
+      {p.drawerCount === 0 && (
+        <label className="field">
+          <span className="field-label">{tr("Front")}</span>
+          <select
+            value={p.flap ?? "open"}
+            disabled={dis}
+            data-testid="cab-flap"
+            onChange={(e) => {
+              const flap = e.target.value;
+              commit(tr("Möbelparameter"), (d) => {
+                const g = findNode(d, node.id);
+                if (g?.type !== "group" || !g.generator) return;
+                if (flap === "up" || flap === "down") g.generator.flap = flap;
+                else delete g.generator.flap;
+                const err = regenerate(d, g.id).find((i) => i.level === "error");
+                if (err) throw new Error(err.message);
+              });
+            }}
+          >
+            <option value="open">{tr("offen, ohne Front")}</option>
+            <option value="up">{tr("Klappe, öffnet nach oben")}</option>
+            <option value="down">{tr("Klappe, öffnet nach unten")}</option>
+          </select>
+        </label>
+      )}
       {p.drawerCount > 0 && (
         <>
           <NumberField label={tr("Auszugslänge")} value={p.extension} min={0} max={2000} onCommit={(v) => upd({ extension: v })} disabled={dis} testId="cab-extension" />
@@ -486,24 +513,84 @@ function DayNightEditor({ node, jointNode }: { node: SceneNode; jointNode: Group
   );
 }
 
+/** Fixed / opens upwards / opens downwards. onFixed is missing where the front always is a flap. */
+function FlapDirectionPicker({ value, onPick, onFixed, disabled }: { value: FlapDirection | "fixed" | null; onPick: (dir: FlapDirection) => void; onFixed?: () => void; disabled?: boolean }) {
+  const btn = (key: FlapDirection | "fixed", label: string, title: string, onClick: () => void) => (
+    <button className={value === key ? "active" : ""} aria-pressed={value === key} disabled={disabled} title={title} onClick={onClick} data-testid={`flap-${key}`}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="seg" role="group" aria-label={tr("Öffnungsrichtung")}>
+      {onFixed && btn("fixed", tr("Fest"), tr("Front lässt sich nicht öffnen"), onFixed)}
+      {btn("up", tr("↑ Nach oben"), tr("Scharnier an der Oberkante"), () => onPick("up"))}
+      {btn("down", tr("↓ Nach unten"), tr("Scharnier an der Unterkante"), () => onPick("down"))}
+    </div>
+  );
+}
+
+/** Opening direction of a single front, or of all flaps of a cabinet at once. */
+function FlapSection({ node }: { node: SceneNode }) {
+  const project = useStore((s) => s.project);
+  if (node.type === "part") {
+    if (!canBeFlap(project, node.id)) return null;
+    return (
+      <section data-testid="flap-section">
+        <h4>{tr("Als Klappe öffnen")}</h4>
+        <FlapDirectionPicker value="fixed" onFixed={() => undefined} onPick={(dir) => actions.moveFlaps(actions.setFlaps([node.id], dir), true)} disabled={node.locked} />
+      </section>
+    );
+  }
+  if (node.joint) return null;
+  const { movable, fixed } = flapsOf(project, node.id);
+  const count = movable.length + fixed.length;
+  if (!count) return null;
+  const dirs = new Set(movable.map((f) => f.direction));
+  const value = fixed.length ? (movable.length ? null : "fixed") : dirs.size === 1 ? [...dirs][0]! : null;
+  const ids = [...movable.map((f) => f.group.id), ...fixed];
+  return (
+    <section data-testid="flap-section">
+      <h4>{count === 1 ? tr("Klappe") : tr("Alle {0} Klappen", count)}</h4>
+      <FlapDirectionPicker value={value} onPick={(dir) => actions.moveFlaps(actions.setFlaps(ids, dir), true)} disabled={node.locked} />
+      {movable.length > 0 && (
+        <div className="btnrow">
+          <button onClick={() => actions.moveFlaps(ids, false)} data-testid="flaps-close">{tr("Schließen")}</button>
+          <button onClick={() => actions.moveFlaps(ids, true)} data-testid="flaps-open">{tr("Öffnen")}</button>
+        </div>
+      )}
+      <p className="hint">{tr("In der 3D-Ansicht öffnet und schließt ein Klick auf den Griff die Klappe.")}</p>
+    </section>
+  );
+}
+
 function JointEditor({ node, expert, motion }: { node: GroupNode; expert: boolean; motion: MotionResult | undefined }) {
   const setJoint = useStore((s) => s.setJointValue);
   const animate = useStore((s) => s.animateJoint);
   const commit = useStore((s) => s.commit);
   const j = node.joint!;
   const unit = j.type === "prismatic" ? "mm" : "°";
+  const slide = j.type === "prismatic";
+  const flap = useStore((s) => (slide ? null : flapInfo(s.project, node.id)?.direction ?? null));
   return (
     <section className="joint">
       <h4>
         {tr("Bewegung: {0} – {1}", j.label ? tr(j.label) : j.type === "prismatic" ? tr("Linearführung") : tr("Scharnier"), tr(node.name))}
       </h4>
+      {flap && (
+        <FlapDirectionPicker
+          value={flap}
+          onPick={(dir) => actions.moveFlaps(actions.setFlaps([node.id], dir), true)}
+          {...(isGenerated(node.id) ? {} : { onFixed: () => actions.setFlaps([node.id], "fixed") })}
+          disabled={node.locked}
+        />
+      )}
       <input type="range" min={j.min} max={j.max} step={1} value={j.value} onChange={(e) => setJoint(node.id, Number(e.target.value))} data-testid="joint-slider" />
-      <NumberField label={tr("Auszugsweg")} unit={unit} value={Math.round(j.value * 10) / 10} min={j.min} max={j.max} onCommit={(v) => setJoint(node.id, v)} testId="joint-value" />
+      <NumberField label={slide ? tr("Auszugsweg") : tr("Öffnungswinkel")} unit={unit} value={Math.round(j.value * 10) / 10} min={j.min} max={j.max} onCommit={(v) => setJoint(node.id, v)} testId="joint-value" />
       <div className="btnrow">
         <button onClick={() => animate(node.id, j.min)}>{tr("Schließen")}</button>
-        <button onClick={() => animate(node.id, (j.min + j.max) / 2)}>{tr("Teilauszug")}</button>
+        <button onClick={() => animate(node.id, (j.min + j.max) / 2)}>{slide ? tr("Teilauszug") : tr("Halb öffnen")}</button>
         <button onClick={() => animate(node.id, j.max)} data-testid="joint-open">
-          {tr("Vollauszug")}
+          {slide ? tr("Vollauszug") : tr("Ganz öffnen")}
         </button>
       </div>
       {expert && (
@@ -512,7 +599,8 @@ function JointEditor({ node, expert, motion }: { node: GroupNode; expert: boolea
           <NumberField label={tr("Grenze max")} unit={unit} value={j.max} onCommit={(v) => commit(tr("Gelenkgrenze"), (d) => { const n = findNode(d, node.id); if (n?.type === "group" && n.joint) { n.joint.max = Math.max(v, n.joint.min); n.joint.value = Math.min(n.joint.value, n.joint.max); } })} />
         </div>
       )}
-      <p className="hint">{tr("Schublade direkt in der 3D-Ansicht mit der rechten Maustaste ziehen oder auf den Griff klicken. Grenzen werden eingehalten.")}</p>
+      {flap && j.max < FLAP_ANGLE && <p className="hint">{tr("Die Klappe hält bei {0}°, damit sie nirgends anstößt.", fmtNum(j.max))}</p>}
+      <p className="hint">{slide ? tr("Schublade direkt in der 3D-Ansicht mit der rechten Maustaste ziehen oder auf den Griff klicken. Grenzen werden eingehalten.") : tr("In der 3D-Ansicht öffnet und schließt ein Klick auf den Griff die Klappe.")}</p>
       {motion && (
         <div className={`issue ${motion.blocked ? (motion.firstHit?.doorLeaf ? "warning" : "error") : "ok"}`} data-testid="motion-result">
           {motion.blocked && motion.firstHit?.doorLeaf ? `${tr("Geht nur {0} ganz auf.", motion.firstHit.doorLeaf === "rear" ? tr("bei geöffneten Hecktüren") : tr("bei geöffneter Schiebetür"))} ` : ""}
@@ -607,6 +695,7 @@ export function RightPanel() {
             {primary.type === "part" && !primary.fastenerId && <PartEditor node={primary} project={project} expert={expert} generated={isGenerated(primary.id)} />}
             {primary.type === "group" && primary.generator && <CabinetEditor node={primary} expert={expert} />}
             {primary.type === "group" && primary.furniture && <FurnitureSummary node={primary} />}
+            <FlapSection node={primary} />
             {jointNode && <JointEditor node={jointNode} expert={expert} motion={motion.find((m) => m.jointId === jointNode!.id)} />}
             <DayNightEditor node={primary} jointNode={jointNode} />
             {drawerJoints.map((d) => (

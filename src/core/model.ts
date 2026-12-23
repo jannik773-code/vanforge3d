@@ -92,6 +92,8 @@ export interface CabinetParams {
   slideLength?: number;
   /** Deckel (Standard true). false z. B. unter einer Bettplatte, die selbst den Deckel bildet. */
   topPanel?: boolean;
+  /** Cabinet without drawers: one flap as front, opening upwards or downwards; missing = open front. */
+  flap?: "up" | "down";
   /** Eigenes Material für Fronten (Standard = Korpusmaterial). */
   frontMaterialId?: string;
 }
